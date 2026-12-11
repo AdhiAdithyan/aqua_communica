@@ -1,0 +1,159 @@
+import 'dart:async';
+
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../ble/rx_frames.dart';
+import '../../ble/rx_link.dart';
+import '../../core/result_texts.dart';
+import '../../data/providers.dart';
+import '../common/widgets.dart';
+
+/// Pump START/STOP next to the Receiver over Bluetooth, with the frame
+/// signed by the server. Needs internet; the app holds no key.
+class RxControlScreen extends ConsumerStatefulWidget {
+  const RxControlScreen({super.key, required this.device});
+  final BluetoothDevice device;
+
+  @override
+  ConsumerState<RxControlScreen> createState() => _RxControlScreenState();
+}
+
+class _RxControlScreenState extends ConsumerState<RxControlScreen> {
+  late final RxLink _link = RxLink(widget.device);
+  RxStatus? _st;
+  StreamSubscription<RxStatus>? _sub;
+  bool _connecting = true, _busy = false;
+  String? _error, _result;
+  bool? _ok;
+
+  @override
+  void initState() {
+    super.initState();
+    _connect();
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _link.disconnect();
+    super.dispose();
+  }
+
+  Future<void> _connect() async {
+    setState(() {
+      _connecting = true;
+      _error = null;
+    });
+    try {
+      await _link.connect();
+      final st = await _link.readStatus();
+      _sub = _link.statusUpdates.listen((s) {
+        if (mounted) setState(() => _st = s);
+      }, onError: (_) {});
+      setState(() => _st = st);
+    } catch (e) {
+      setState(() => _error = 'Could not connect: $e');
+    } finally {
+      if (mounted) setState(() => _connecting = false);
+    }
+  }
+
+  Future<void> _pump(int cmd) async {
+    setState(() {
+      _busy = true;
+      _result = null;
+    });
+    try {
+      final (res, st) = await _link.pump(ref.read(aquaApiProvider), cmd);
+      setState(() {
+        _st = st;
+        _ok = res.result == 0;
+        _result = resultText(res.result);
+      });
+    } catch (e) {
+      setState(() {
+        _ok = false;
+        _result = e is TimeoutException ? 'No answer from the receiver' : errorText(e);
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final st = _st;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.device.platformName)),
+      body: _connecting
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? ErrorView(_error!, onRetry: _connect)
+              : ListView(padding: const EdgeInsets.all(16), children: [
+                  if (st != null)
+                    Card(
+                      child: Column(children: [
+                        ListTile(title: const Text('Receiver'), trailing: Text(st.rxUid)),
+                        ListTile(title: const Text('State'), trailing: Text(st.state)),
+                        ListTile(
+                          title: const Text('Level'),
+                          trailing: Text(st.level == null ? 'No data' : '${st.level} %',
+                              style: TextStyle(color: st.level == null ? Colors.grey : null)),
+                        ),
+                        if (st.fresh)
+                          ListTile(title: const Text('Inflow'), trailing: Text(st.flow ? 'Yes' : 'No')),
+                        ListTile(
+                          title: const Text('Pump'),
+                          trailing: Text(st.pumpRunning
+                              ? 'RUNNING ${mmss(st.pumpLeftS)}'
+                              : st.pumpStopping
+                                  ? 'STOPPING (stop hold)'
+                                  : 'IDLE'),
+                        ),
+                        ListTile(title: const Text('Transmitter'), trailing: Text(st.txUid)),
+                        ListTile(
+                          title: const Text('Data age'),
+                          trailing: Text(st.dataAgeS == null ? 'none since start' : '${st.dataAgeS} s'),
+                        ),
+                      ]),
+                    ),
+                  const SizedBox(height: 16),
+                  Row(children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        icon: const Icon(Icons.play_arrow),
+                        label: const Text('START'),
+                        onPressed: _busy || st == null || !st.fresh || st.level == 100 || st.pumpStopping
+                            ? null
+                            : () => _pump(RxCmd.pumpStart),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.stop),
+                        label: const Text('STOP'),
+                        onPressed: _busy || st == null ? null : () => _pump(RxCmd.pumpStop),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  if (_busy) const LinearProgressIndicator(),
+                  if (_result != null)
+                    ListTile(
+                      leading: Icon(_ok == true ? Icons.check_circle : Icons.error,
+                          color: _ok == true ? Colors.green : t.colorScheme.error),
+                      title: Text(_result!),
+                    ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Bluetooth control needs an internet connection: the server signs each command.',
+                    style: t.textTheme.bodySmall,
+                  ),
+                ]),
+    );
+  }
+}

@@ -1,0 +1,242 @@
+import 'dart:math';
+
+import '../core/api_error.dart';
+import 'aqua_api.dart';
+import 'models.dart';
+
+/// Offline server returning spec v1.1 section 12 shapes. Pump rules follow
+/// spec 16.4 so the result texts can be seen without hardware.
+class FakeAquaApi implements AquaApi {
+  FakeAquaApi({DateTime Function()? clock}) : _now = clock ?? DateTime.now {
+    _tanks = {
+      'S1': _FakeTank(lvl: 50, ageS: 40, state: 'NORMAL', battMv: 3050),
+      'S2': _FakeTank(lvl: 100, ageS: 25, state: 'NORMAL', battMv: 3300, flow: true),
+      'S3': _FakeTank(lvl: 25, ageS: 900, state: 'COMM_LOSS', battMv: 2950),
+    };
+    final n = _now();
+    _alerts = [
+      {
+        'id': 'A1', 'type': 'DEVICE_OFFLINE', 'severity': 'critical', 'siteId': 'S3',
+        'uid': '20000003', 'state': 'ACTIVE',
+        'raisedAt': n.subtract(const Duration(minutes: 12)).toIso8601String(),
+        'detail': 'Gateway not heard for 10 min',
+      },
+      {
+        'id': 'A2', 'type': 'LOW_BATTERY', 'severity': 'warning', 'siteId': 'S1',
+        'uid': '10000001', 'state': 'ACTIVE',
+        'raisedAt': n.subtract(const Duration(hours: 3)).toIso8601String(),
+        'detail': 'TX battery 3.05 V',
+      },
+      {
+        'id': 'A3', 'type': 'LOW_WATER', 'severity': 'info', 'siteId': 'S2',
+        'uid': '10000002', 'state': 'CLEARED',
+        'raisedAt': n.subtract(const Duration(days: 1)).toIso8601String(),
+        'clearedAt': n.subtract(const Duration(hours: 20)).toIso8601String(),
+      },
+    ];
+  }
+
+  final DateTime Function() _now;
+  late final Map<String, _FakeTank> _tanks;
+  late final List<Map<String, dynamic>> _alerts;
+  final _cmds = <String, _FakeCmd>{};
+  final _byKey = <String, String>{};
+  final _rnd = Random(7);
+  var _seq = 0;
+
+  Future<void> _lag() => Future<void>.delayed(const Duration(milliseconds: 250));
+
+  static final _sites = [
+    {
+      'siteId': 'S1', 'name': 'Home – overhead tank', 'location': 'Thrissur',
+      'devices': [
+        {'uid': '10000001', 'cls': 'TX'},
+        {'uid': '50000001', 'cls': 'RX'},
+        {'uid': '30000001', 'cls': 'GW'},
+      ],
+    },
+    {
+      'siteId': 'S2', 'name': 'Farm sump', 'location': 'Palakkad',
+      'devices': [
+        {'uid': '10000002', 'cls': 'TX'},
+        {'uid': '50000002', 'cls': 'RX'},
+      ],
+    },
+    {
+      'siteId': 'S3', 'name': 'Office terrace tank', 'location': 'Kochi',
+      'devices': [
+        {'uid': '10000003', 'cls': 'TX'},
+        {'uid': '50000003', 'cls': 'RX'},
+        {'uid': '20000003', 'cls': 'GW'},
+      ],
+    },
+  ];
+
+  String _siteOfRx(String rx) => _sites
+      .firstWhere((s) => (s['devices'] as List).any((d) => (d as Map)['uid'] == rx),
+          orElse: () => throw ApiError('Device not found', status: 404))['siteId'] as String;
+
+  @override
+  Future<List<Site>> sites() async {
+    await _lag();
+    return [for (final s in _sites) Site.fromJson(s)];
+  }
+
+  @override
+  Future<TankLevel> level(String siteId) async {
+    await _lag();
+    final t = _tanks[siteId] ?? (throw ApiError('Site not found', status: 404));
+    t.tick(_now());
+    return TankLevel.fromJson(t.toJson(_now()));
+  }
+
+  @override
+  Future<DeviceInfo> device(String uid) async {
+    await _lag();
+    final offline = uid.startsWith('2');
+    return DeviceInfo.fromJson({
+      'uid': uid,
+      'cls': switch (uid[0]) { '1' => 'TX', '5' => 'RX', _ => 'GW' },
+      'fw': '1.1.0',
+      'online': !offline,
+      'lastSeen': _now().subtract(Duration(seconds: offline ? 900 : 20)).toIso8601String(),
+    });
+  }
+
+  @override
+  Future<List<LevelPoint>> levels(String txUid, DateTime from, DateTime to, String bucket) async {
+    await _lag();
+    final step = switch (bucket) {
+      '5m' => const Duration(minutes: 5),
+      '1h' => const Duration(hours: 1),
+      '1d' => const Duration(days: 1),
+      _ => const Duration(minutes: 1),
+    };
+    final out = <LevelPoint>[];
+    var lvl = 50;
+    for (var t = from; t.isBefore(to); t = t.add(step)) {
+      final r = _rnd.nextInt(10);
+      if (r == 0 && lvl > 0) lvl -= 25;
+      if (r == 1 && lvl < 100) lvl += 25;
+      out.add(LevelPoint(t, lvl, r == 1));
+    }
+    return out;
+  }
+
+  @override
+  Future<List<AquaAlert>> alerts() async {
+    await _lag();
+    return [for (final a in _alerts) AquaAlert.fromJson(a)];
+  }
+
+  @override
+  Future<void> ackAlert(String id, {String? note}) async {
+    await _lag();
+    final a = _alerts.firstWhere((x) => x['id'] == id);
+    a['ackAt'] = _now().toIso8601String();
+    a['ackBy'] = 'me';
+    if (note != null && note.isNotEmpty) a['note'] = note;
+  }
+
+  @override
+  Future<String> sendCommand(String rxUid, String cmd, {required String idempotencyKey}) async {
+    await _lag();
+    final existing = _byKey[idempotencyKey];
+    if (existing != null) return existing;
+    final t = _tanks[_siteOfRx(rxUid)]!;
+    final id = 'C${++_seq}';
+    _byKey[idempotencyKey] = id;
+    _cmds[id] = _FakeCmd(_now(), t.apply(cmd, _now()));
+    return id;
+  }
+
+  @override
+  Future<CommandStatus> command(String cmdId) async {
+    await _lag();
+    final c = _cmds[cmdId] ?? (throw ApiError('Command not found', status: 404));
+    // Receiver answers ~3 s after the server sent the command.
+    final done = _now().difference(c.at).inSeconds >= 3;
+    return CommandStatus(
+      cmdId: cmdId,
+      state: done ? CommandState.done : CommandState.sent,
+      res: done ? c.res : null,
+      leftS: done && c.res == 0 ? 600 : null,
+    );
+  }
+
+  @override
+  Future<List<int>> bleCommandFrame(String rxUid,
+      {required int cmd,
+      int arg1 = 0,
+      int arg2 = 0,
+      required List<int> challenge,
+      required String idempotencyKey}) async {
+    throw ApiError('Bluetooth pump control needs the real server (demo data is on).');
+  }
+}
+
+class _FakeCmd {
+  _FakeCmd(this.at, this.res);
+  final DateTime at;
+  final int res;
+}
+
+class _FakeTank {
+  _FakeTank({required this.lvl, required this.ageS, required this.state, this.battMv, this.flow = false});
+  int lvl, ageS;
+  String state;
+  int? battMv;
+  bool flow;
+  String phase = 'IDLE';
+  DateTime? runUntil, holdUntil;
+  DateTime? _base;
+
+  void tick(DateTime now) {
+    _base ??= now;
+    if (runUntil != null && now.isAfter(runUntil!)) {
+      phase = 'STOPPING';
+      runUntil = null;
+      holdUntil = now.add(const Duration(minutes: 1));
+    }
+    if (holdUntil != null && now.isAfter(holdUntil!)) {
+      phase = 'IDLE';
+      holdUntil = null;
+    }
+  }
+
+  bool get fresh => ageS <= 600 && state == 'NORMAL';
+
+  int apply(String cmd, DateTime now) {
+    tick(now);
+    if (cmd == 'PUMP_STOP') {
+      if (phase != 'RUNNING') return 6;
+      phase = 'STOPPING';
+      runUntil = null;
+      holdUntil = now.add(const Duration(minutes: 1));
+      return 0;
+    }
+    if (!fresh) return 1;
+    if (lvl == 100) return 2;
+    if (phase == 'STOPPING') return 3;
+    phase = 'RUNNING';
+    runUntil = now.add(const Duration(minutes: 10));
+    return 0;
+  }
+
+  Map<String, dynamic> toJson(DateTime now) => {
+        'tx': '',
+        'lvl': lvl,
+        'flow': flow || phase == 'RUNNING',
+        'patFault': false,
+        'lowAlarm': lvl <= 25,
+        'batt': null,
+        'battMv': battMv,
+        'at': now.subtract(Duration(seconds: ageS)).toIso8601String(),
+        'ageS': ageS,
+        'state': state,
+        'pump': {
+          'phase': phase,
+          'leftS': runUntil == null ? 0 : runUntil!.difference(now).inSeconds,
+        },
+      };
+}

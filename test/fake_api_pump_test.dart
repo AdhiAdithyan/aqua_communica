@@ -1,0 +1,40 @@
+import 'package:aqua_communica/data/fake_aqua_api.dart';
+import 'package:aqua_communica/data/models.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late DateTime now;
+  late FakeAquaApi api;
+
+  setUp(() {
+    now = DateTime(2026, 12, 11, 10);
+    api = FakeAquaApi(clock: () => now);
+  });
+
+  Future<int?> run(String rx, String cmd, String key) async {
+    final id = await api.sendCommand(rx, cmd, idempotencyKey: key);
+    now = now.add(const Duration(seconds: 4));
+    final st = await api.command(id);
+    expect(st.state, CommandState.done);
+    return st.res;
+  }
+
+  test('START ok, then STOP ok, second STOP not running', () async {
+    expect(await run('50000001', 'PUMP_START', 'k1'), 0);
+    expect((await api.level('S1')).pump.phase, PumpPhase.running);
+    expect(await run('50000001', 'PUMP_STOP', 'k2'), 0);
+    now = now.add(const Duration(minutes: 2));
+    expect(await run('50000001', 'PUMP_STOP', 'k3'), 6);
+  });
+
+  test('START at 100 % is FULL, stale is NO_FRESH_DATA', () async {
+    expect(await run('50000002', 'PUMP_START', 'k1'), 2);
+    expect(await run('50000003', 'PUMP_START', 'k2'), 1);
+  });
+
+  test('same Idempotency-Key returns the same command', () async {
+    final a = await api.sendCommand('50000001', 'PUMP_START', idempotencyKey: 'same');
+    final b = await api.sendCommand('50000001', 'PUMP_START', idempotencyKey: 'same');
+    expect(a, b);
+  });
+}

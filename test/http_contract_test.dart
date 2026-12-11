@@ -1,0 +1,299 @@
+// Dummy HTTP server: checks that HttpAuthRepository and HttpAquaApi send
+// exactly what the server docs / spec v1.1 section 12 expect, and read the
+// documented replies (APK API PDFs of 9 Dec 2026).
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:aqua_communica/core/api_client.dart';
+import 'package:aqua_communica/core/api_error.dart';
+import 'package:aqua_communica/core/config.dart';
+import 'package:aqua_communica/core/token_store.dart';
+import 'package:aqua_communica/data/aqua_api.dart';
+import 'package:aqua_communica/data/auth_repository.dart';
+import 'package:aqua_communica/data/models.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class Req {
+  Req(this.method, this.path, this.query, this.headers, this.body);
+  final String method, path;
+  final Map<String, dynamic> query, headers;
+  final dynamic body;
+}
+
+typedef Handler = (int, Object?) Function(Req r);
+
+class DummyServer implements HttpClientAdapter {
+  final routes = <String, Handler>{};
+  final log = <Req>[];
+
+  void on(String method, String path, Handler h) => routes['$method $path'] = h;
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions o, Stream<Uint8List>? body, Future<void>? cancel) async {
+    final raw = body == null ? '' : utf8.decode(await body.expand((c) => c).toList());
+    final r = Req(o.method, o.path, o.queryParameters, o.headers, raw.isEmpty ? null : jsonDecode(raw));
+    log.add(r);
+    final h = routes['${o.method} ${o.path}'];
+    final (code, data) = h == null ? (404, {'error': {'code': 'NOT_FOUND', 'message': 'Not found'}}) : h(r);
+    return ResponseBody.fromString(data == null ? '' : jsonEncode(data), code,
+        headers: {Headers.contentTypeHeader: [Headers.jsonContentType]});
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+const apk = AppConfig.apkPrefix;
+const v1 = AppConfig.dataApiPath;
+
+void main() {
+  late DummyServer server;
+  late MemoryTokenStore tokens;
+  late Dio dio;
+  late HttpAuthRepository auth;
+  late HttpAquaApi api;
+
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    server = DummyServer();
+    tokens = MemoryTokenStore();
+    dio = buildDio(tokens: tokens, onSessionExpired: () {}, baseUrl: 'https://dummy', adapter: server);
+    auth = HttpAuthRepository(dio, tokens);
+    api = HttpAquaApi(dio);
+  });
+
+  group('APK auth API', () {
+    test('login sends email, password, install uid, force; no token', () async {
+      server.on('POST', '$apk/login/', (r) => (200, {
+            'success': true,
+            'message': 'Login verification code sent to your email.',
+            'data': {'otp_required': true},
+          }));
+      await auth.login(email: ' user@example.com ', password: 'pw');
+      await auth.login(email: 'user@example.com', password: 'pw', force: true);
+      final a = server.log[0], b = server.log[1];
+      expect(a.body['email'], 'user@example.com');
+      expect(a.body['password'], 'pw');
+      expect(a.body['force'], false);
+      expect(b.body['force'], true);
+      expect(a.body['uid'], isNotEmpty);
+      expect(a.body['uid'], b.body['uid'], reason: 'install id is stable');
+      expect(a.headers['Authorization'], isNull);
+    });
+
+    test('login errors carry the server message and code', () async {
+      final cases = <(int, Map<String, Object?>, String)>[
+        (401, {'success': false, 'message': 'Invalid email or password.', 'errors': null, 'code': 'authentication_failed'}, 'Invalid email or password.'),
+        (403, {'success': false, 'message': 'Your account is inactive.', 'errors': null, 'code': 'permission_denied'}, 'Your account is inactive.'),
+        (503, {'success': false, 'message': 'Unable to send the login verification code.', 'errors': null, 'code': 'email_delivery_unavailable'}, 'Unable to send the login verification code.'),
+      ];
+      for (final (code, body, msg) in cases) {
+        server.on('POST', '$apk/login/', (_) => (code, body));
+        await expectLater(
+            auth.login(email: 'a@b.co', password: 'x'),
+            throwsA(isA<ApiError>().having((e) => e.message, 'message', msg)));
+      }
+    });
+
+    test('409 session_active is detected', () async {
+      server.on('POST', '$apk/login/', (_) => (409, {
+            'success': false,
+            'message': 'This account is already logged in on another device.',
+            'errors': null,
+            'code': 'session_active',
+          }));
+      await expectLater(auth.login(email: 'a@b.co', password: 'x'),
+          throwsA(isA<ApiError>().having((e) => e.isSessionActive, 'session', isTrue)));
+    });
+
+    test('400 validation errors expose field messages', () async {
+      server.on('POST', '$apk/login/', (_) => (400, {
+            'success': false,
+            'message': 'Validation failed.',
+            'errors': {'email': ['Enter a valid email address.']},
+          }));
+      try {
+        await auth.login(email: 'bad', password: 'x');
+        fail('should throw');
+      } on ApiError catch (e) {
+        expect(e.display, 'Enter a valid email address.');
+      }
+    });
+
+    test('verify-otp stores tokens and user; restore after restart', () async {
+      server.on('POST', '$apk/login/verify-otp/', (r) {
+        expect(r.body, {'email': 'user@example.com', 'otp': '0427'});
+        return (200, {
+          'success': true,
+          'message': 'Login successful',
+          'data': {
+            'user': {'id': 27, 'email': 'user@example.com', 'first_name': 'Sam', 'last_name': 'Example', 'role': 'parent_user', 'is_verified': true},
+            'tokens': {'refresh': 'R1', 'access': 'A1'},
+          },
+        });
+      });
+      final u = await auth.verifyOtp(email: 'user@example.com', otp: '0427');
+      expect(u.name, 'Sam Example');
+      expect(u.role, UserRole.parentUser);
+      expect(await tokens.access, 'A1');
+      expect(await tokens.refresh, 'R1');
+      // "App restart": a new repository over the same storage.
+      final again = await HttpAuthRepository(dio, tokens).restore();
+      expect(again?.email, 'user@example.com');
+      expect(again?.role, UserRole.parentUser);
+    });
+
+    test('logout sends Bearer + refresh and clears local session', () async {
+      await tokens.save(access: 'A1', refresh: 'R1');
+      server.on('POST', '$apk/logout/', (r) {
+        expect(r.headers['Authorization'], 'Bearer A1');
+        expect(r.body, {'refresh': 'R1'});
+        return (200, {'success': true, 'message': 'Logout successful.', 'data': null});
+      });
+      await auth.logout();
+      expect(await tokens.refresh, isNull);
+      expect(await auth.restore(), isNull);
+    });
+
+    test('logout still clears locally when the server says the token is dead', () async {
+      await tokens.save(access: 'A1', refresh: 'R1');
+      server.on('POST', '$apk/logout/', (_) => (401, {'success': false, 'message': 'Token is invalid or expired', 'code': 'token_not_valid'}));
+      server.on('POST', AppConfig.refreshPath, (_) => (401, {'detail': 'Token is blacklisted'}));
+      await auth.logout();
+      expect(await tokens.refresh, isNull);
+    });
+
+    test('register-device: body uses secert_code; 201 parsed', () async {
+      await tokens.save(access: 'A1', refresh: 'R1');
+      server.on('POST', '$apk/register-device/', (r) {
+        expect(r.body, {
+          'serial_number': 'device-001',
+          'secert_code': '1234567890',
+          'device_type': 'receiver',
+        });
+        return (201, {
+          'success': true,
+          'message': 'Device registered successfully.',
+          'data': {'id': 42, 'uuid': r'v1$x$y', 'serial_number': 'device-001', 'device_type': 'receiver'},
+        });
+      });
+      final d = await auth.registerDevice(serialNumber: 'device-001', secretCode: '1234567890', deviceType: 'receiver');
+      expect(d.id, 42);
+    });
+
+    test('register-device: 400 data envelope gives field errors', () async {
+      await tokens.save(access: 'A1', refresh: 'R1');
+      server.on('POST', '$apk/register-device/', (_) => (400, {
+            'success': false,
+            'message': 'Device registration failed.',
+            'data': {'serial_number': ['Device with this serial number already exists.']},
+          }));
+      try {
+        await auth.registerDevice(serialNumber: 'd', secretCode: 's', deviceType: 'transmitter');
+        fail('should throw');
+      } on ApiError catch (e) {
+        expect(e.fieldErrors['serial_number'], ['Device with this serial number already exists.']);
+      }
+    });
+
+    test('expired access token: refresh (rotating) and retry transparently', () async {
+      await tokens.save(access: 'OLD', refresh: 'R1');
+      server.on('POST', AppConfig.refreshPath, (r) {
+        expect(r.body, {'refresh': 'R1'});
+        return (200, {'access': 'NEW', 'refresh': 'R2'});
+      });
+      server.on('GET', '$v1/sites', (r) => r.headers['Authorization'] == 'Bearer NEW'
+          ? (200, {'items': [], 'next': null})
+          : (401, {'success': false, 'message': 'Token is invalid or expired', 'code': 'token_not_valid'}));
+      expect(await api.sites(), isEmpty);
+      expect(await tokens.refresh, 'R2');
+    });
+  });
+
+  group('Spec v1.1 section 12 data API', () {
+    setUp(() => tokens.save(access: 'A', refresh: 'R'));
+
+    test('sites, level, device', () async {
+      server.on('GET', '$v1/sites', (_) => (200, [
+            {'siteId': 'S1', 'name': 'Home', 'location': 'Thrissur', 'path': '/kerala',
+             'devices': [{'uid': '10000001', 'cls': 'TX'}, {'uid': '50000001', 'cls': 'RX'}]},
+          ]));
+      server.on('GET', '$v1/sites/S1/level', (_) => (200, {
+            'tx': '10000001', 'lvl': 75, 'flow': true, 'patFault': false, 'lowAlarm': false,
+            'batt': null, 'battMv': 3150, 'at': '2026-12-11T10:00:00Z', 'ageS': 12,
+            'state': 'NORMAL', 'pump': {'phase': 'RUNNING', 'leftS': 420},
+          }));
+      server.on('GET', '$v1/devices/50000001', (_) => (200, {
+            'uid': '50000001', 'cls': 'RX', 'type': 'B', 'siteId': 'S1', 'fw': '1.2.0',
+            'online': false, 'lastSeen': '2026-12-11T09:50:00Z', 'status': {},
+          }));
+      final s = await api.sites();
+      expect(s.single.byCls('RX')!.uid, '50000001');
+      final l = await api.level('S1');
+      expect(l.lvl, 75);
+      expect(l.battMv, 3150);
+      expect(l.pump.phase, PumpPhase.running);
+      expect(l.pump.leftS, 420);
+      final d = await api.device('50000001');
+      expect(d.online, isFalse);
+      expect(d.lastSeen, DateTime.utc(2026, 12, 11, 9, 50));
+    });
+
+    test('history query uses from/to/bucket', () async {
+      server.on('GET', '$v1/devices/10000001/levels', (r) {
+        expect(r.query['bucket'], '5m');
+        expect(r.query['from'], endsWith('Z'));
+        return (200, {'items': [{'t': '2026-12-11T10:00:00Z', 'lvl': 50, 'flow': false}]});
+      });
+      final pts = await api.levels('10000001', DateTime(2026, 12, 10), DateTime(2026, 12, 11), '5m');
+      expect(pts.single.lvl, 50);
+    });
+
+    test('alerts and ack with note', () async {
+      server.on('GET', '$v1/alerts', (_) => (200, {'items': [
+            {'id': 'A1', 'type': 'DEVICE_OFFLINE', 'severity': 'critical', 'siteId': 'S1', 'uid': '30000001',
+             'state': 'ACTIVE', 'raisedAt': '2026-12-11T10:00:00Z', 'clearedAt': null, 'detail': null,
+             'ackBy': null, 'ackAt': null, 'note': null},
+          ], 'next': null}));
+      server.on('POST', '$v1/alerts/A1/ack', (r) {
+        expect(r.body, {'note': 'checked'});
+        return (204, null);
+      });
+      final a = await api.alerts();
+      expect(a.single.active, isTrue);
+      expect(a.single.severity, AlertSeverity.critical);
+      await api.ackAlert('A1', note: 'checked');
+    });
+
+    test('pump command: body, Idempotency-Key, 202 cmdId, poll result', () async {
+      server.on('POST', '$v1/devices/50000001/commands', (r) {
+        expect(r.body, {'cmd': 'PUMP_START', 'args': {}});
+        expect(r.headers['Idempotency-Key'], 'key-1');
+        return (202, {'cmdId': 'C9'});
+      });
+      server.on('GET', '$v1/commands/C9', (_) => (200, {'cmdId': 'C9', 'state': 'DONE', 'res': 2, 'code': 'FULL', 'leftS': 0}));
+      expect(await api.sendCommand('50000001', 'PUMP_START', idempotencyKey: 'key-1'), 'C9');
+      final st = await api.command('C9');
+      expect(st.state, CommandState.done);
+      expect(st.res, 2);
+    });
+
+    test('spec error envelope {error:{code,message}} is shown', () async {
+      server.on('POST', '$v1/devices/50000001/commands', (_) => (400, {'error': {'code': 'FULL', 'message': 'Tank is full'}}));
+      await expectLater(api.sendCommand('50000001', 'PUMP_START', idempotencyKey: 'k'),
+          throwsA(isA<ApiError>().having((e) => e.message, 'message', 'Tank is full')));
+    });
+
+    test('ble-command sends hex challenge and returns 32-byte frame', () async {
+      server.on('POST', '$v1/devices/50000001/ble-command', (r) {
+        expect(r.body, {'cmd': 1, 'arg1': 0, 'arg2': 0, 'challenge': '0102030405060708'});
+        expect(r.headers['Idempotency-Key'], 'k');
+        return (200, {'frame': 'ab' * 32});
+      });
+      final f = await api.bleCommandFrame('50000001', cmd: 1, challenge: [1, 2, 3, 4, 5, 6, 7, 8], idempotencyKey: 'k');
+      expect(f.length, 32);
+    });
+  });
+}
