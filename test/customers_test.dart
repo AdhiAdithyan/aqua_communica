@@ -1,0 +1,349 @@
+// Staff "My customers": fake API rules, Receiver CONFIG over Bluetooth, and
+// the dealer's set-up flow through the UI.
+import 'dart:async';
+
+import 'package:aqua_communica/app.dart';
+import 'package:aqua_communica/ble/rx_config.dart';
+import 'package:aqua_communica/ble/rx_link.dart';
+import 'package:aqua_communica/core/api_error.dart';
+import 'package:aqua_communica/core/config.dart';
+import 'package:aqua_communica/data/auth_repository.dart';
+import 'package:aqua_communica/data/customers.dart';
+import 'package:aqua_communica/data/fake_aqua_api.dart';
+import 'package:aqua_communica/data/models.dart';
+import 'package:aqua_communica/data/providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+List<int> le32(int v) => [for (var i = 0; i < 4; i++) v >> (8 * i) & 0xFF];
+
+/// Receiver that answers CONFIG and reads the mode back in AQRA [10], [11].
+class ConfigReceiver implements RxTransport {
+  ConfigReceiver({this.firstResult = 0, this.storePulse});
+  int firstResult; // e.g. 5 BAD_CHALLENGE on the first try
+  final int? storePulse; // simulate a device saving another value
+  int _nonce = 1, mode = 0, pulse = 0;
+  final writes = <List<int>>[];
+  final _res = StreamController<List<int>>.broadcast();
+
+  List<int> get challenge => List.generate(8, (i) => (_nonce * 7 + i) & 0xFF);
+
+  @override
+  Future<List<int>> readStatusBytes() async => [
+    ...'AQRS'.codeUnits,
+    1,
+    3,
+    1,
+    0,
+    ...le32(0x50000001),
+    ...le32(0x10000001),
+    ...le32(20),
+    0,
+    255,
+    0,
+    0,
+    ...challenge,
+  ];
+
+  @override
+  Future<void> writeCommand(List<int> f) async {
+    writes.add(f);
+    var res = firstResult;
+    firstResult = 0;
+    if (res == 0 && f.sublist(12, 20).toString() != challenge.toString()) {
+      res = 5;
+    }
+    if (res == 0) {
+      mode = f[6];
+      pulse = storePulse ?? f[7];
+    }
+    _nonce++;
+    scheduleMicrotask(
+      () => _res.add([...'AQRA'.codeUnits, 1, f[5], res, 0, 0, 0, mode, pulse]),
+    );
+  }
+
+  @override
+  Stream<List<int>> get resultBytes => _res.stream;
+}
+
+class SigningApi extends FakeAquaApi {
+  final args = <(int, int, int)>[];
+  @override
+  Future<List<int>> bleCommandFrame(
+    String rxUid, {
+    required int cmd,
+    int arg1 = 0,
+    int arg2 = 0,
+    required List<int> challenge,
+    required String idempotencyKey,
+  }) async {
+    args.add((cmd, arg1, arg2));
+    return [
+      ...'AQRC'.codeUnits,
+      1,
+      cmd,
+      arg1,
+      arg2,
+      ...le32(0x50000001),
+      ...challenge,
+      ...List.filled(12, 0xAA),
+    ];
+  }
+}
+
+void main() {
+  group('FakeStaffApi', () {
+    late FakeStaffApi api;
+    setUp(() => api = FakeStaffApi(delay: Duration.zero));
+
+    test('lists allocated customers with sites and users', () async {
+      final list = await api.customers();
+      expect(list, hasLength(4));
+      final joseph = list.firstWhere((c) => c.id == 'C4');
+      expect(joseph.sites.single.missing, ['TX', 'GW', 'RX']);
+      expect(joseph.incompleteSites, 1);
+      expect(list.first.matches('thrissur'), isTrue);
+      expect(list.first.matches('palakkad'), isFalse);
+    });
+
+    test('assign device: one TX/GW/RX per site, repeaters free', () async {
+      final d = await api.assignDevice(
+        'S4',
+        serialNumber: 'sn-tx-9',
+        deviceType: 'transmitter',
+      );
+      expect(d.cls, 'TX');
+      expect(d.name, 'SN-TX-9');
+      await expectLater(
+        api.assignDevice('S4', serialNumber: 'X', deviceType: 'transmitter'),
+        throwsA(isA<ApiError>().having((e) => e.code, 'code', 'class_taken')),
+      );
+      await api.assignDevice(
+        'S4',
+        serialNumber: 'F1',
+        deviceType: 'repeater_l1',
+      );
+      await api.assignDevice(
+        'S4',
+        serialNumber: 'F2',
+        deviceType: 'repeater_l2',
+      );
+      await expectLater(
+        api.assignDevice('S4', serialNumber: 'USED-1', deviceType: 'gateway'),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 409)),
+      );
+      await expectLater(
+        api.assignDevice('S4', serialNumber: 'NONE-1', deviceType: 'gateway'),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)),
+      );
+      final site = (await api.customer('C4')).sites.single;
+      expect(site.devices.map((d) => d.cls), ['TX', 'FR', 'FR']);
+      await api.removeDevice('S4', d.uid);
+      expect((await api.customer('C4')).sites.single.missing, contains('TX'));
+    });
+
+    test('settings are range-checked', () async {
+      expect(const SiteSettings(pumpMaxRunMin: 4).validate(), isNotNull);
+      expect(const SiteSettings(lowAlarmPct: 30).validate(), isNotNull);
+      expect(const SiteSettings(offlineAlertMin: 121).validate(), isNotNull);
+      await api.saveSettings('S1', const SiteSettings(pumpMaxRunMin: 60));
+      final s = (await api.customer('C1')).sites.single.settings;
+      expect(s.pumpMaxRunMin, 60);
+      await expectLater(
+        api.saveSettings('S1', const SiteSettings(lowAlarmPct: 75)),
+        throwsA(isA<ApiError>()),
+      );
+    });
+
+    test('family users: add, no duplicates, holder stays', () async {
+      final u = await api.addUser(
+        'C2',
+        email: 'ravi@example.in',
+        firstName: 'Ravi',
+      );
+      expect(u.role, UserRole.childUser);
+      await expectLater(
+        api.addUser('C1', email: 'RAVI@example.in', firstName: 'R'),
+        throwsA(isA<ApiError>()),
+      );
+      await expectLater(
+        api.removeUser('C2', 21),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 403)),
+      );
+      await api.removeUser('C2', u.id);
+      expect((await api.customer('C2')).users, hasLength(1));
+    });
+  });
+
+  group('Receiver CONFIG 0x03', () {
+    test('sends mode bits and pulse, checks the read-back', () async {
+      final rx = ConfigReceiver();
+      final api = SigningApi();
+      const c = RxConfig(startHold: true, stopUntilStart: true, pulseS: 4);
+      final (res, back) = await runRxConfig(rx, api, c);
+      expect(res.result, 0);
+      expect(back, c);
+      expect(api.args.single, (0x03, 3, 4));
+      expect(rx.writes.single[6], 3);
+    });
+
+    test('retries once on BAD_CHALLENGE with a new challenge', () async {
+      final rx = ConfigReceiver(firstResult: 5);
+      final api = SigningApi();
+      final (res, _) = await runRxConfig(rx, api, const RxConfig(pulseS: 2));
+      expect(res.result, 0);
+      expect(rx.writes, hasLength(2));
+      expect(rx.writes[0].sublist(12, 20), isNot(rx.writes[1].sublist(12, 20)));
+    });
+
+    test('read-back mismatch is an error', () async {
+      final rx = ConfigReceiver(storePulse: 9);
+      await expectLater(
+        runRxConfig(rx, SigningApi(), const RxConfig(pulseS: 2)),
+        throwsA(isA<RxConfigMismatch>()),
+      );
+    });
+
+    test('pulse outside 1–10 is refused before sending', () {
+      expect(
+        () => runRxConfig(
+          ConfigReceiver(),
+          SigningApi(),
+          const RxConfig(pulseS: 0),
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
+  group('Dealer UI', () {
+    Future<void> settle(WidgetTester t, [int n = 6]) async {
+      for (var i = 0; i < n; i++) {
+        await t.pump(const Duration(milliseconds: 250));
+      }
+    }
+
+    Future<void> tap(WidgetTester t, Finder f) async {
+      await t.ensureVisible(f);
+      await t.pump();
+      await t.tap(f);
+      await settle(t);
+    }
+
+    Future<void> boot(WidgetTester t, String email) async {
+      t.view.physicalSize = const Size(1080, 2400);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        ProviderScope(
+          overrides: [
+            flavorProvider.overrideWithValue(AppFlavor.staff),
+            authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+            aquaApiProvider.overrideWithValue(FakeAquaApi()),
+            staffApiProvider.overrideWithValue(FakeStaffApi()),
+          ],
+          child: const AquaApp(),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const Key('email')), email);
+      await t.enterText(find.byKey(const Key('password')), 'pw');
+      await t.tap(find.byKey(const Key('login')));
+      await settle(t);
+    }
+
+    Future<void> done(WidgetTester t) async {
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 6));
+    }
+
+    testWidgets('production has no Customers tab', (t) async {
+      await boot(t, 'production@x.in');
+      expect(find.text('Customers'), findsNothing);
+      expect(find.text('Register device'), findsOneWidget);
+      await done(t);
+    });
+
+    testWidgets('dealer sets up a new customer site', (t) async {
+      await boot(t, 'dealer@x.in');
+      expect(find.text('My customers'), findsOneWidget);
+      expect(find.text('Anil Kumar'), findsOneWidget);
+      expect(find.text('Joseph Varghese'), findsOneWidget);
+
+      await t.enterText(find.byKey(const Key('customerSearch')), 'kottayam');
+      await t.pump();
+      expect(find.text('Anil Kumar'), findsNothing);
+      await tap(t, find.text('Joseph Varghese'));
+
+      // Customer page: site needing devices, account holder.
+      expect(find.text('Needs TX, GW, RX'), findsOneWidget);
+      expect(find.text('Account holder · joseph.v@example.in'), findsOneWidget);
+
+      // Family member.
+      await tap(t, find.byKey(const Key('addUser')));
+      await t.enterText(find.byKey(const Key('userFirst')), 'Mary');
+      await t.enterText(find.byKey(const Key('userEmail')), 'mary@example.in');
+      await tap(t, find.byKey(const Key('dialogSave')));
+      expect(find.text('Family member · mary@example.in'), findsOneWidget);
+
+      // Site set-up.
+      await tap(t, find.text('New house'));
+      expect(
+        find.text('Add Transmitter, Gateway, Receiver to finish this site.'),
+        findsOneWidget,
+      );
+      for (final (type, serial) in [
+        ('Transmitter (TX)', 'SN-TX-77'),
+        ('Gateway', 'SN-GW-77'),
+        ('Receiver', 'SN-RX-77'),
+      ]) {
+        await tap(t, find.byKey(const Key('assignDevice')));
+        await t.tap(find.byKey(const Key('assignType')));
+        await t.pumpAndSettle();
+        await t.tap(find.text(type).last);
+        await t.pumpAndSettle();
+        await t.enterText(find.byKey(const Key('assignSerial')), serial);
+        await tap(t, find.byKey(const Key('dialogSave')));
+        expect(
+          find.text(serial, findRichText: true),
+          findsNothing,
+        ); // dialog closed
+      }
+      expect(find.textContaining('to finish this site'), findsNothing);
+
+      // A second Receiver is refused.
+      await tap(t, find.byKey(const Key('assignDevice')));
+      await t.tap(find.byKey(const Key('assignType')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Receiver').last);
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const Key('assignSerial')), 'SN-RX-78');
+      await tap(t, find.byKey(const Key('dialogSave')));
+      expect(
+        find.text('This site already has a RX. Remove it first.'),
+        findsOneWidget,
+      );
+      await tap(t, find.text('Cancel'));
+
+      // Settings.
+      expect(find.text('Saved'), findsOneWidget);
+      await tap(t, find.text('50 %'));
+      await tap(t, find.byKey(const Key('saveSettings')));
+      expect(find.text('Settings saved for New house.'), findsOneWidget);
+      expect(find.text('Saved'), findsOneWidget);
+
+      // Receiver card and live tank are now available.
+      final open = t.widget<OutlinedButton>(
+        find.ancestor(
+          of: find.text('Open live tank'),
+          matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+        ),
+      );
+      expect(open.onPressed, isNotNull);
+      expect(find.textContaining('Stand next to RX-'), findsOneWidget);
+      await done(t);
+    });
+  });
+}

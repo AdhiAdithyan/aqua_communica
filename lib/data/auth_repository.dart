@@ -12,14 +12,13 @@ import 'models.dart';
 
 /// Live APK auth endpoints (AquaCommunica server, 9 Dec 2026):
 /// - POST /AQUACOMMUNICA/apk-1/login/            -> emails a 4-digit OTP
-/// - POST AppConfig.customerOtpPath                -> same, email only (customer app; pending)
 /// - POST /AQUACOMMUNICA/apk-1/login/verify-otp/ -> user + tokens
 /// - POST /AQUACOMMUNICA/apk-1/logout/           -> blacklists refresh
 /// - POST /AQUACOMMUNICA/apk-1/register-device/  -> production role only
 abstract class AuthRepository {
-  /// Staff password sign-in. Returns the user when the server signs in
-  /// directly (no OTP), or null when it emailed an OTP instead (the live
-  /// `apk-1/login/` still does): then call [verifyOtp].
+  /// Email + password sign-in. Returns the user when the server signs in
+  /// directly (staff: no OTP), or null when it emailed an OTP (customers, and
+  /// today's live server for everyone): then call [verifyOtp].
   /// Throws [ApiError]; `isSessionActive` means ask, then retry with force.
   Future<AppUser?> login({
     required String email,
@@ -27,9 +26,6 @@ abstract class AuthRepository {
     bool force = false,
   });
 
-  /// Customer flavor: emails an OTP for [email] without a password.
-  /// Same errors as [login], including `isSessionActive`.
-  Future<void> requestOtp({required String email, bool force = false});
   Future<AppUser> verifyOtp({required String email, required String otp});
   Future<void> logout();
   Future<AppUser?> restore();
@@ -96,7 +92,7 @@ class HttpAuthRepository implements AuthRepository {
     required String password,
     bool force = false,
   }) async {
-    final body = await _post(AppConfig.staffLoginPath, {
+    final body = await _post('${AppConfig.apkPrefix}/login/', {
       'email': email.trim(),
       'password': password,
       'uid': await _installId(),
@@ -105,15 +101,6 @@ class HttpAuthRepository implements AuthRepository {
     final data = body['data'];
     if (data is Map && data['tokens'] is Map) return _signedIn(data);
     return null;
-  }
-
-  @override
-  Future<void> requestOtp({required String email, bool force = false}) async {
-    await _post(AppConfig.customerOtpPath, {
-      'email': email.trim(),
-      'uid': await _installId(),
-      'force': force,
-    }, auth: false);
   }
 
   @override
@@ -185,7 +172,7 @@ class HttpAuthRepository implements AuthRepository {
 }
 
 /// Offline stand-in for demos and widget tests. Any email works; OTP is 1234.
-/// Staff (password) sign-in succeeds at once, with no OTP.
+/// Staff sign in with the password alone; customers then need the OTP.
 /// role is taken from the email prefix: production@, dealer@, ... else parent_user.
 class FakeAuthRepository implements AuthRepository {
   AppUser? _user;
@@ -215,23 +202,12 @@ class FakeAuthRepository implements AuthRepository {
         code: 'session_active',
       );
     }
-    return _user = _userFor(email);
-  }
-
-  @override
-  Future<void> requestOtp({required String email, bool force = false}) async {
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    if (email.startsWith('unknown')) {
-      throw ApiError('No account found for this email.', status: 404);
+    final user = _userFor(email);
+    if (user.role == UserRole.parentUser || user.role == UserRole.childUser) {
+      _pendingEmail = email.trim(); // customers: OTP emailed
+      return null;
     }
-    if (email.startsWith('busy') && !force) {
-      throw ApiError(
-        'This account is already logged in on another device.',
-        status: 409,
-        code: 'session_active',
-      );
-    }
-    _pendingEmail = email.trim();
+    return _user = user;
   }
 
   @override

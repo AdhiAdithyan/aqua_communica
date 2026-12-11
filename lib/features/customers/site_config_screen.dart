@@ -1,0 +1,640 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/api_error.dart';
+import '../../data/auth_repository.dart' show deviceTypes;
+import '../../data/customers.dart';
+import '../../data/models.dart';
+import '../../data/providers.dart';
+import '../ble/nearby_screen.dart';
+import '../common/theme.dart';
+import '../common/widgets.dart';
+import '../tank/tank_detail_screen.dart';
+
+/// Set up one customer site at the customer's place: name, devices,
+/// pump and alarm settings, and the Receiver over Bluetooth.
+class SiteConfigScreen extends ConsumerWidget {
+  const SiteConfigScreen({
+    super.key,
+    required this.customerId,
+    required this.siteId,
+  });
+  final String customerId, siteId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(customerProvider(customerId));
+    final site = async.value?.sites
+        .where((s) => s.siteId == siteId)
+        .firstOrNull;
+    return Scaffold(
+      appBar: AppBar(
+        title: AquaTitle(
+          site?.name ?? 'Site',
+          subtitle: async.value?.name,
+          mark: false,
+        ),
+      ),
+      body: switch ((async, site)) {
+        (AsyncError(:final error), _) => ErrorView(
+          error,
+          onRetry: () => ref.invalidate(customerProvider(customerId)),
+        ),
+        (_, null) when async.isLoading => const Center(
+          child: CircularProgressIndicator(),
+        ),
+        (_, null) => const ErrorView('This site is no longer listed.'),
+        (_, final CustomerSite s) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _DetailsCard(customerId: customerId, site: s),
+              const SizedBox(height: 12),
+              _DevicesCard(customerId: customerId, site: s),
+              const SizedBox(height: 12),
+              _SettingsCard(
+                key: ValueKey('settings-${s.siteId}'),
+                customerId: customerId,
+                site: s,
+              ),
+              const SizedBox(height: 12),
+              _ReceiverCard(site: s),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: const Key('openTank'),
+                onPressed: s.missing.isNotEmpty
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => TankDetailScreen(site: s.asSite),
+                        ),
+                      ),
+                icon: const Icon(Icons.water_drop_outlined),
+                label: const Text('Open live tank'),
+              ),
+            ],
+          ),
+        ),
+      },
+    );
+  }
+}
+
+void _changed(WidgetRef ref, String customerId) {
+  ref.invalidate(customerProvider(customerId));
+  ref.invalidate(customersProvider);
+}
+
+String _apiText(ApiError e) => e.fieldErrors.isEmpty
+    ? e.message
+    : e.fieldErrors.values.expand((v) => v).join(' ');
+
+void _snack(BuildContext context, String text) =>
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+class _CardTitle extends StatelessWidget {
+  const _CardTitle(this.icon, this.title, {this.trailing});
+  final IconData icon;
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      IconTile(icon, size: 36),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+      ),
+      ?trailing,
+    ],
+  );
+}
+
+// ---- Details ------------------------------------------------------------------
+
+class _DetailsCard extends ConsumerWidget {
+  const _DetailsCard({required this.customerId, required this.site});
+  final String customerId;
+  final CustomerSite site;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).textTheme;
+    return AquaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _CardTitle(
+            Icons.place_outlined,
+            'Site details',
+            trailing: TextButton(
+              key: const Key('editSite'),
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => _EditSiteDialog(site: site),
+                );
+                if (ok == true) _changed(ref, customerId);
+              },
+              child: const Text('Edit'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(site.name, style: t.bodyLarge),
+          Text(
+            site.location ?? 'No place set',
+            style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EditSiteDialog extends ConsumerStatefulWidget {
+  const _EditSiteDialog({required this.site});
+  final CustomerSite site;
+
+  @override
+  ConsumerState<_EditSiteDialog> createState() => _EditSiteDialogState();
+}
+
+class _EditSiteDialogState extends ConsumerState<_EditSiteDialog> {
+  late final _name = TextEditingController(text: widget.site.name);
+  late final _place = TextEditingController(text: widget.site.location ?? '');
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _save() async {
+    if (_name.text.trim().isEmpty) {
+      setState(() => _error = 'Enter the site name.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(staffApiProvider)
+          .updateSite(
+            widget.site.siteId,
+            name: _name.text,
+            location: _place.text.trim().isEmpty ? null : _place.text.trim(),
+          );
+      if (mounted) Navigator.pop(context, true);
+    } on ApiError catch (e) {
+      setState(() => _error = _apiText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Edit site'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const Key('siteName'),
+          controller: _name,
+          decoration: const InputDecoration(labelText: 'Tank or site name'),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('sitePlace'),
+          controller: _place,
+          decoration: const InputDecoration(labelText: 'Place (optional)'),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          NoteBox(_error!, icon: Icons.error_outline, tone: Tone.error),
+        ],
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: _busy ? null : () => Navigator.pop(context, false),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const Key('dialogSave'),
+        onPressed: _busy ? null : _save,
+        child: const Text('Save'),
+      ),
+    ],
+  );
+}
+
+// ---- Devices ------------------------------------------------------------------
+
+IconData _clsIcon(String cls) => switch (cls) {
+  'TX' => Icons.sensors,
+  'GW' => Icons.router_outlined,
+  'RX' => Icons.memory,
+  'FR' => Icons.settings_input_antenna,
+  'PC' => Icons.power_settings_new,
+  _ => Icons.devices_other,
+};
+
+String _clsName(String cls) => switch (cls) {
+  'TX' => 'Transmitter',
+  'GW' => 'Gateway',
+  'RX' => 'Receiver',
+  'FR' => 'Repeater',
+  'PC' => 'Pump controller',
+  _ => cls,
+};
+
+class _DevicesCard extends ConsumerStatefulWidget {
+  const _DevicesCard({required this.customerId, required this.site});
+  final String customerId;
+  final CustomerSite site;
+
+  @override
+  ConsumerState<_DevicesCard> createState() => _DevicesCardState();
+}
+
+class _DevicesCardState extends ConsumerState<_DevicesCard> {
+  String? _removing;
+
+  Future<void> _remove(SiteDevice d) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Remove ${_clsName(d.cls)}?'),
+        content: Text(
+          '${d.cls}-${d.uid} will be taken off this site. '
+          'Its readings stop showing for the customer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Aqua.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _removing = d.uid);
+    try {
+      await ref.read(staffApiProvider).removeDevice(widget.site.siteId, d.uid);
+      _changed(ref, widget.customerId);
+    } on ApiError catch (e) {
+      if (mounted) _snack(context, _apiText(e));
+    } finally {
+      if (mounted) setState(() => _removing = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final s = widget.site;
+    final missing = s.missing;
+    return AquaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _CardTitle(Icons.developer_board, 'Devices'),
+          const SizedBox(height: 8),
+          if (missing.isNotEmpty)
+            NoteBox(
+              'Add ${missing.map(_clsName).join(', ')} to finish this site.',
+              icon: Icons.info_outline,
+              tone: Tone.warning,
+            ),
+          for (final d in s.devices)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: IconTile(_clsIcon(d.cls), size: 36),
+              title: Text('${d.cls}-${d.uid}', style: Aqua.monoMd),
+              subtitle: Text(
+                [_clsName(d.cls), if (d.name != null) d.name!].join(' · '),
+                style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
+              ),
+              trailing: _removing == d.uid
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : IconButton(
+                      tooltip: 'Remove ${d.cls}-${d.uid}',
+                      icon: const Icon(Icons.link_off),
+                      onPressed: _removing == null ? () => _remove(d) : null,
+                    ),
+            ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const Key('assignDevice'),
+            onPressed: () async {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (_) => _AssignDialog(site: s),
+              );
+              if (ok == true) _changed(ref, widget.customerId);
+            },
+            icon: const Icon(Icons.add_link),
+            label: const Text('Assign device'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AssignDialog extends ConsumerStatefulWidget {
+  const _AssignDialog({required this.site});
+  final CustomerSite site;
+
+  @override
+  ConsumerState<_AssignDialog> createState() => _AssignDialogState();
+}
+
+class _AssignDialogState extends ConsumerState<_AssignDialog> {
+  final _serial = TextEditingController();
+  late String _type = _firstMissingType();
+  bool _busy = false;
+  String? _error;
+
+  String _firstMissingType() {
+    final m = widget.site.missing;
+    return switch (m.isEmpty ? '' : m.first) {
+      'GW' => 'gateway',
+      'RX' => 'receiver',
+      _ => 'transmitter',
+    };
+  }
+
+  Future<void> _save() async {
+    if (_serial.text.trim().isEmpty) {
+      setState(() => _error = 'Enter the serial number printed on the device.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(staffApiProvider)
+          .assignDevice(
+            widget.site.siteId,
+            serialNumber: _serial.text.trim(),
+            deviceType: _type,
+          );
+      if (mounted) Navigator.pop(context, true);
+    } on ApiError catch (e) {
+      setState(() => _error = _apiText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Assign device'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DropdownButtonFormField<String>(
+            key: const Key('assignType'),
+            initialValue: _type,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Device type'),
+            items: [
+              for (final e in deviceTypes.entries)
+                DropdownMenuItem(value: e.key, child: Text(e.value)),
+            ],
+            onChanged: (v) => setState(() => _type = v ?? _type),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('assignSerial'),
+            controller: _serial,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(
+              labelText: 'Serial number',
+              helperText: 'As registered by production',
+            ),
+            onSubmitted: (_) => _save(),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            NoteBox(_error!, icon: Icons.error_outline, tone: Tone.error),
+          ],
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _busy ? null : () => Navigator.pop(context, false),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const Key('dialogSave'),
+        onPressed: _busy ? null : _save,
+        child: _busy
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Text('Assign'),
+      ),
+    ],
+  );
+}
+
+// ---- Pump & alarm settings ----------------------------------------------------
+
+class _SettingsCard extends ConsumerStatefulWidget {
+  const _SettingsCard({
+    super.key,
+    required this.customerId,
+    required this.site,
+  });
+  final String customerId;
+  final CustomerSite site;
+
+  @override
+  ConsumerState<_SettingsCard> createState() => _SettingsCardState();
+}
+
+class _SettingsCardState extends ConsumerState<_SettingsCard> {
+  late SiteSettings _s = widget.site.settings;
+  bool _busy = false;
+  String? _error;
+
+  bool get _dirty {
+    final o = widget.site.settings;
+    return o.pumpMaxRunMin != _s.pumpMaxRunMin ||
+        o.lowAlarmPct != _s.lowAlarmPct ||
+        o.offlineAlertMin != _s.offlineAlertMin;
+  }
+
+  @override
+  void didUpdateWidget(_SettingsCard old) {
+    super.didUpdateWidget(old);
+    if (!_busy && !_dirty) _s = widget.site.settings;
+  }
+
+  Future<void> _save() async {
+    final bad = _s.validate();
+    if (bad != null) {
+      setState(() => _error = bad);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(staffApiProvider).saveSettings(widget.site.siteId, _s);
+      _changed(ref, widget.customerId);
+      if (mounted) _snack(context, 'Settings saved for ${widget.site.name}.');
+    } on ApiError catch (e) {
+      setState(() => _error = _apiText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final sub = t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant);
+    return AquaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _CardTitle(Icons.tune, 'Pump & alarm settings'),
+          const SizedBox(height: 12),
+          FieldLabel(
+            'Pump run limit',
+            trailing: Text(
+              '${_s.pumpMaxRunMin} min',
+              key: const Key('runLimitValue'),
+              style: Aqua.monoSm,
+            ),
+          ),
+          Text('The server stops the pump after this long.', style: sub),
+          Slider(
+            key: const Key('runLimit'),
+            value: _s.pumpMaxRunMin.toDouble(),
+            min: 5,
+            max: 120,
+            divisions: 23,
+            label: '${_s.pumpMaxRunMin} min',
+            onChanged: (v) =>
+                setState(() => _s = _s.copyWith(pumpMaxRunMin: v.round())),
+          ),
+          const FieldLabel('Low-water alert'),
+          const SizedBox(height: 6),
+          SegmentedButton<int>(
+            key: const Key('lowAlarm'),
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Off')),
+              ButtonSegment(value: 25, label: Text('25 %')),
+              ButtonSegment(value: 50, label: Text('50 %')),
+            ],
+            selected: {_s.lowAlarmPct},
+            showSelectedIcon: false,
+            onSelectionChanged: (v) =>
+                setState(() => _s = _s.copyWith(lowAlarmPct: v.first)),
+          ),
+          const SizedBox(height: 16),
+          FieldLabel(
+            'Offline alert after',
+            trailing: Text('${_s.offlineAlertMin} min', style: Aqua.monoSm),
+          ),
+          Slider(
+            key: const Key('offlineAfter'),
+            value: _s.offlineAlertMin.toDouble(),
+            min: 10,
+            max: 120,
+            divisions: 22,
+            label: '${_s.offlineAlertMin} min',
+            onChanged: (v) =>
+                setState(() => _s = _s.copyWith(offlineAlertMin: v.round())),
+          ),
+          if (_error != null) ...[
+            NoteBox(_error!, icon: Icons.error_outline, tone: Tone.error),
+            const SizedBox(height: 12),
+          ],
+          FilledButton(
+            key: const Key('saveSettings'),
+            onPressed: _busy || !_dirty ? null : _save,
+            child: _busy
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(_dirty ? 'Save settings' : 'Saved'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---- Receiver over Bluetooth ------------------------------------------------
+
+class _ReceiverCard extends StatelessWidget {
+  const _ReceiverCard({required this.site});
+  final CustomerSite site;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final rx = site.byCls('RX');
+    return AquaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _CardTitle(Icons.bluetooth, 'Receiver pump mode'),
+          const SizedBox(height: 8),
+          Text(
+            rx == null
+                ? 'Assign a Receiver to this site first.'
+                : 'Stand next to RX-${rx.uid}. Find it in Nearby, then choose '
+                      'Receiver settings to set start-hold, stop-until-start '
+                      'and the starter pulse. The server signs the change; '
+                      'internet is needed.',
+            style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const Key('findReceiver'),
+            onPressed: rx == null
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const NearbyScreen(standalone: true),
+                    ),
+                  ),
+            icon: const Icon(Icons.bluetooth_searching),
+            label: const Text('Find receiver nearby'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+extension on CustomerSite {
+  SiteDevice? byCls(String c) => devices.where((d) => d.cls == c).firstOrNull;
+}

@@ -6,6 +6,7 @@ import '../account/account_screen.dart';
 import '../alerts/alerts_screen.dart';
 import '../ble/nearby_screen.dart';
 import '../common/theme.dart';
+import '../customers/customers_screen.dart';
 import '../devices/register_device_screen.dart';
 import '../sites/sites_screen.dart';
 
@@ -23,9 +24,19 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final production = user?.role.canRegisterDevices ?? false;
+    final staff = user?.role.canManageCustomers ?? false;
 
     final pages = <(Widget, NavigationDestination)>[
-      if (production)
+      if (staff)
+        (
+          const CustomersScreen(),
+          const NavigationDestination(
+            icon: Icon(Icons.people_outline),
+            selectedIcon: Icon(Icons.people),
+            label: 'Customers',
+          ),
+        )
+      else if (production)
         (
           const RegisterDeviceScreen(),
           const NavigationDestination(

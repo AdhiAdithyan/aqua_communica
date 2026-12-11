@@ -6,7 +6,7 @@ import '../data/models.dart' show UserRole;
 /// Which app this build is. Android: `flutter run --flavor customer|staff`.
 /// iOS has no schemes per flavor yet: use `--dart-define=APP_FLAVOR=staff`.
 enum AppFlavor {
-  /// Parent and child customers. Sign-in is email + emailed OTP, no password.
+  /// Parent and child customers. Email + password, then an emailed OTP.
   customer,
 
   /// Company executives, dealers and production. Email + password, no OTP.
@@ -17,7 +17,9 @@ enum AppFlavor {
     _ => customer,
   };
 
-  bool get usesPassword => this == staff;
+  /// Only customers verify sign-in with an emailed OTP; the server decides,
+  /// this drives the screen texts.
+  bool get usesOtp => this == customer;
 
   String get appName => switch (this) {
     customer => 'AQUA COMMUNICA',
@@ -76,20 +78,6 @@ class AppConfig {
 
   static const apkPrefix = '/AQUACOMMUNICA/apk-1';
 
-  /// Staff sign-in: email + password. When the response carries
-  /// `data.tokens` the app signs in without OTP; the live `apk-1/login/` still
-  /// emails an OTP, and the app then falls back to the OTP screen.
-  static const staffLoginPath = String.fromEnvironment(
-    'STAFF_LOGIN_PATH',
-    defaultValue: '$apkPrefix/login/',
-  );
-
-  /// Customer sign-in: email only, the server emails the OTP. Not on the
-  /// server's endpoint list yet: confirm the path, then set CUSTOMER_OTP_PATH.
-  static const customerOtpPath = String.fromEnvironment(
-    'CUSTOMER_OTP_PATH',
-    defaultValue: '/AQUACOMMUNICA/apk-1/login/request-otp/',
-  );
   static const refreshPath = '/AQUACOMMUNICA/web/core/token/refresh/';
 
   /// flutter_blue_plus 2.x requires a licence choice on connect. Softland is a

@@ -9,6 +9,7 @@ import '../core/config.dart';
 import '../core/token_store.dart';
 import 'aqua_api.dart';
 import 'auth_repository.dart';
+import 'customers.dart';
 import 'fake_aqua_api.dart';
 import 'models.dart';
 
@@ -38,6 +39,13 @@ final aquaApiProvider = Provider<AquaApi>(
   (ref) => AppConfig.useFakeData
       ? FakeAquaApi()
       : HttpAquaApi(ref.watch(dioProvider)),
+);
+
+/// Staff customer set-up (pending on the server, like the data API).
+final staffApiProvider = Provider<StaffApi>(
+  (ref) => AppConfig.useFakeData
+      ? FakeStaffApi()
+      : HttpStaffApi(ref.watch(dioProvider)),
 );
 
 // ---- Auth ------------------------------------------------------------------
@@ -82,8 +90,8 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
-  /// Staff: email + password. Returns true when an OTP is still needed
-  /// (server sent one instead of signing in).
+  /// Email + password. Returns true when the server emailed an OTP
+  /// (customers) instead of signing in (staff).
   Future<bool> login(
     String email,
     String password, {
@@ -98,10 +106,6 @@ class AuthNotifier extends Notifier<AuthState> {
     await _accept(user);
     return false;
   }
-
-  /// Customer flavor: OTP by email, no password.
-  Future<void> requestOtp(String email, {bool force = false}) =>
-      _repo.requestOtp(email: email, force: force);
 
   Future<void> verifyOtp(String email, String otp) async {
     await _accept(await _repo.verifyOtp(email: email, otp: otp));
@@ -199,3 +203,13 @@ final historyProvider = FutureProvider.autoDispose
           .watch(aquaApiProvider)
           .levels(k.tx, from, to, k.week ? '1h' : '5m');
     });
+
+// ---- Staff: allocated customers -----------------------------------------------
+
+final customersProvider = FutureProvider.autoDispose<List<Customer>>(
+  (ref) => ref.watch(staffApiProvider).customers(),
+);
+
+final customerProvider = FutureProvider.autoDispose.family<Customer, String>(
+  (ref, id) => ref.watch(staffApiProvider).customer(id),
+);

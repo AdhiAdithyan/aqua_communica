@@ -6,6 +6,7 @@ import '../../data/auth_repository.dart';
 import '../../data/providers.dart';
 import '../common/theme.dart';
 import '../common/widgets.dart';
+import 'import_devices_screen.dart';
 
 /// Production line: POST /AQUACOMMUNICA/apk-1/register-device/.
 class RegisterDeviceScreen extends ConsumerStatefulWidget {
@@ -106,6 +107,18 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
     return Scaffold(
       appBar: AppBar(
         title: AquaTitle('Register device', subtitle: user?.email),
+        actions: [
+          IconButton(
+            key: const Key('importDevices'),
+            tooltip: 'Import CSV / Excel',
+            icon: const Icon(Icons.upload_file),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ImportDevicesScreen(),
+              ),
+            ),
+          ),
+        ],
       ),
       body: Form(
         key: _form,

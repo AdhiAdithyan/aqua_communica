@@ -1,23 +1,29 @@
 import 'dart:async';
 
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ble/tx_scanner.dart';
+import '../../data/providers.dart';
 import '../common/theme.dart';
 import '../common/widgets.dart';
+import '../customers/receiver_config_screen.dart';
 import 'rx_control_screen.dart';
 
 /// Scans for transmitter adverts (0x2ED0 Origin24, legacy 0x01D9) and
 /// AQRX- receivers.
-class NearbyScreen extends StatefulWidget {
-  const NearbyScreen({super.key});
+class NearbyScreen extends ConsumerStatefulWidget {
+  const NearbyScreen({super.key, this.standalone = false});
+
+  /// Pushed from a site (back arrow, no brand mark) rather than a home tab.
+  final bool standalone;
 
   @override
-  State<NearbyScreen> createState() => _NearbyScreenState();
+  ConsumerState<NearbyScreen> createState() => _NearbyScreenState();
 }
 
-class _NearbyScreenState extends State<NearbyScreen> {
+class _NearbyScreenState extends ConsumerState<NearbyScreen> {
   final _found = <String, NearbyDevice>{};
   StreamSubscription<List<ScanResult>>? _sub;
   StreamSubscription<bool>? _scanSub;
@@ -88,9 +94,10 @@ class _NearbyScreenState extends State<NearbyScreen> {
       ..sort((a, b) => b.result.rssi.compareTo(a.result.rssi));
     return Scaffold(
       appBar: AppBar(
-        title: const AquaTitle(
+        title: AquaTitle(
           'Nearby devices',
           subtitle: 'Bluetooth · transmitters and receivers',
+          mark: !widget.standalone,
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -172,11 +179,44 @@ class _NearbyScreenState extends State<NearbyScreen> {
         title: Text(d.name, style: t.titleMedium),
         subtitle: Text('Receiver · ${d.result.rssi} dBm', style: sub),
         trailing: const Icon(Icons.chevron_right, color: Aqua.outline),
-        onTap: () {
+        onTap: () async {
           FlutterBluePlus.stopScan();
+          final device = d.result.device;
+          // Dealers and executives may also set the Receiver's pump mode.
+          final staff =
+              ref.read(currentUserProvider)?.role.canManageCustomers ?? false;
+          final settings = staff
+              ? await showModalBottomSheet<bool>(
+                  context: context,
+                  builder: (ctx) => SafeArea(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.power_settings_new),
+                          title: const Text('Pump control'),
+                          subtitle: const Text('Start or stop the pump'),
+                          onTap: () => Navigator.pop(ctx, false),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.tune),
+                          title: const Text('Receiver settings'),
+                          subtitle: const Text(
+                            'Start-hold, stop-until-start, starter pulse',
+                          ),
+                          onTap: () => Navigator.pop(ctx, true),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : false;
+          if (settings == null || !mounted) return;
           Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => RxControlScreen(device: d.result.device),
+              builder: (_) => settings
+                  ? ReceiverConfigScreen(device: device)
+                  : RxControlScreen(device: device),
             ),
           );
         },

@@ -1,0 +1,234 @@
+import 'dart:async';
+
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../ble/rx_config.dart';
+import '../../ble/rx_link.dart';
+import '../../core/result_texts.dart';
+import '../../data/providers.dart';
+import '../common/theme.dart';
+import '../common/widgets.dart';
+
+/// Staff: set the Receiver's pump mode over Bluetooth (AQRC CONFIG 0x03).
+/// The server signs the frame; the app holds no key.
+class ReceiverConfigScreen extends ConsumerStatefulWidget {
+  const ReceiverConfigScreen({super.key, required this.device});
+  final BluetoothDevice device;
+
+  @override
+  ConsumerState<ReceiverConfigScreen> createState() =>
+      _ReceiverConfigScreenState();
+}
+
+class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
+  late final RxLink _link = RxLink(widget.device);
+  String? _rxUid, _error, _result;
+  bool _connecting = true, _busy = false;
+  bool? _ok;
+  RxConfig _c = const RxConfig();
+
+  @override
+  void initState() {
+    super.initState();
+    _connect();
+  }
+
+  @override
+  void dispose() {
+    _link.disconnect();
+    super.dispose();
+  }
+
+  Future<void> _connect() async {
+    setState(() {
+      _connecting = true;
+      _error = null;
+    });
+    try {
+      await _link.connect();
+      final st = await _link.readStatus();
+      setState(() => _rxUid = st.rxUid);
+    } catch (e) {
+      setState(() => _error = 'Could not connect: $e');
+    } finally {
+      if (mounted) setState(() => _connecting = false);
+    }
+  }
+
+  Future<void> _send() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Send to receiver?'),
+        content: Text(
+          'RX-$_rxUid: start-hold ${_c.startHold ? 'on' : 'off'}, '
+          'stop-until-start ${_c.stopUntilStart ? 'on' : 'off'}, '
+          'pulse ${_c.pulseS} s.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Send'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _result = 'Sending…';
+      _ok = null;
+    });
+    try {
+      final (res, back) = await runRxConfig(
+        _link,
+        ref.read(aquaApiProvider),
+        _c,
+      );
+      setState(() {
+        _ok = res.result == 0;
+        _result = res.result == 0 && back != null
+            ? 'Saved on the receiver: pulse ${back.pulseS} s.'
+            : resultText(res.result);
+      });
+    } catch (e) {
+      setState(() {
+        _ok = false;
+        _result = e is TimeoutException
+            ? 'No answer from the receiver'
+            : e is RxConfigMismatch
+            ? e.toString()
+            : errorText(e);
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final sub = t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant);
+    return Scaffold(
+      appBar: AppBar(
+        title: AquaTitle(
+          'Receiver settings',
+          subtitle: _rxUid == null ? widget.device.platformName : 'RX-$_rxUid',
+          mark: false,
+        ),
+      ),
+      body: _connecting
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? ErrorView(_error!, onRetry: _connect)
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                AquaCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('Pump mode', style: t.titleMedium),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Match the customer\'s starter panel. '
+                        'The receiver reads the values back after saving.',
+                        style: sub,
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Start-hold'),
+                        subtitle: const Text(
+                          'Keep the start contact closed while the pump runs',
+                        ),
+                        value: _c.startHold,
+                        onChanged: _busy
+                            ? null
+                            : (v) => setState(
+                                () => _c = RxConfig(
+                                  startHold: v,
+                                  stopUntilStart: _c.stopUntilStart,
+                                  pulseS: _c.pulseS,
+                                ),
+                              ),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Stop-until-start'),
+                        subtitle: const Text(
+                          'Keep the stop contact closed until the next start',
+                        ),
+                        value: _c.stopUntilStart,
+                        onChanged: _busy
+                            ? null
+                            : (v) => setState(
+                                () => _c = RxConfig(
+                                  startHold: _c.startHold,
+                                  stopUntilStart: v,
+                                  pulseS: _c.pulseS,
+                                ),
+                              ),
+                      ),
+                      const SizedBox(height: 8),
+                      FieldLabel(
+                        'Starter pulse',
+                        trailing: Text('${_c.pulseS} s', style: Aqua.monoSm),
+                      ),
+                      Slider(
+                        value: _c.pulseS.toDouble(),
+                        min: 1,
+                        max: 10,
+                        divisions: 9,
+                        label: '${_c.pulseS} s',
+                        onChanged: _busy
+                            ? null
+                            : (v) => setState(
+                                () => _c = RxConfig(
+                                  startHold: _c.startHold,
+                                  stopUntilStart: _c.stopUntilStart,
+                                  pulseS: v.round(),
+                                ),
+                              ),
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton.icon(
+                        onPressed: _busy ? null : _send,
+                        icon: const Icon(Icons.bluetooth),
+                        label: const Text('Send to receiver'),
+                      ),
+                      if (_result != null) ...[
+                        const SizedBox(height: 12),
+                        NoteBox(
+                          _result!,
+                          icon: _ok == null
+                              ? Icons.sync
+                              : _ok!
+                              ? Icons.check_circle_outline
+                              : Icons.error_outline,
+                          tone: _ok == null
+                              ? Tone.neutral
+                              : _ok!
+                              ? Tone.success
+                              : Tone.error,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const NoteBox(
+                  'Stay next to the receiver until the result shows. '
+                  'Internet is needed: the server signs every change.',
+                  icon: Icons.info_outline,
+                ),
+              ],
+            ),
+    );
+  }
+}

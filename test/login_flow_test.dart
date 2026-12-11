@@ -25,12 +25,10 @@ Future<void> login(
   await t.pumpWidget(app(flavor));
   await t.pumpAndSettle();
   await t.enterText(find.byKey(const Key('email')), email);
-  if (flavor.usesPassword) {
-    await t.enterText(find.byKey(const Key('password')), 'pw');
-  }
+  await t.enterText(find.byKey(const Key('password')), 'pw');
   await t.tap(find.byKey(const Key('login')));
   await t.pumpAndSettle();
-  if (flavor.usesPassword) {
+  if (!flavor.usesOtp) {
     // Staff sign in with the password alone.
     expect(find.text('Verify login'), findsNothing);
     return;
@@ -107,6 +105,7 @@ void main() {
     await t.pumpWidget(app());
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('email')), 'a@b.co');
+    await t.enterText(find.byKey(const Key('password')), 'pw');
     await t.tap(find.byKey(const Key('login')));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('otp')), '9999');

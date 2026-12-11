@@ -48,7 +48,7 @@ Future<void> login(
   String password = 'pw',
 }) async {
   await t.enterText(find.byKey(const Key('email')), email);
-  // Only the staff app asks for a password.
+  // Both apps ask for a password.
   if (find.byKey(const Key('password')).evaluate().isNotEmpty) {
     await t.enterText(find.byKey(const Key('password')), password);
   }
@@ -89,20 +89,25 @@ bool enabled(WidgetTester t, Key k) {
 
 void main() {
   group('Login', () {
-    testWidgets('customer app: email only, no password field', (t) async {
+    testWidgets('customer app: email + password, then OTP', (t) async {
       await boot(t);
-      expect(find.byKey(const Key('password')), findsNothing);
-      expect(find.text('Send OTP'), findsOneWidget);
+      expect(find.byKey(const Key('password')), findsOneWidget);
+      expect(find.text('Continue & send OTP'), findsOneWidget);
       await t.tap(find.byKey(const Key('login')));
       await t.pump();
       expect(find.text('Enter a valid email address.'), findsOneWidget);
+      expect(find.text('Enter your password.'), findsOneWidget);
+      await login(t, 'family@x.in');
+      expect(find.text('Verify login'), findsOneWidget);
+      await otp(t, '1234');
+      expect(find.text('My tanks'), findsOneWidget);
       await done(t);
     });
 
     testWidgets('customer app turns away staff accounts', (t) async {
       await boot(t);
       await login(t, 'production@x.in');
-      await otp(t, '1234');
+      expect(find.text('Verify login'), findsNothing);
       expect(
         find.text(
           'This account is for AQUA staff. Please use the AQUA Staff app.',
@@ -115,8 +120,10 @@ void main() {
 
     testWidgets('staff app turns away customer accounts', (t) async {
       await boot(t, flavor: AppFlavor.staff);
+      // The server asks a customer account for its OTP; the app then
+      // rejects the role.
       await login(t, 'customer@x.in');
-      expect(find.text('Verify login'), findsNothing); // staff: no OTP
+      await otp(t, '1234');
       expect(
         find.text(
           'This is a customer account. Please use the AQUA COMMUNICA app.',

@@ -37,15 +37,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     final auth = ref.read(authProvider.notifier);
-    // Customers: email, then the emailed OTP. Staff: email + password, no OTP,
-    // unless the server still answers the password with an OTP.
-    Future<bool> start() async {
-      if (!ref.read(flavorProvider).usesPassword) {
-        await auth.requestOtp(_email.text, force: force);
-        return true;
-      }
-      return auth.login(_email.text, _password.text, force: force);
-    }
+    // Everyone: email + password. Customers then verify the emailed OTP;
+    // staff are signed in at once when the server returns tokens.
+    Future<bool> start() =>
+        auth.login(_email.text, _password.text, force: force);
 
     try {
       final needsOtp = await start();
@@ -100,7 +95,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final flavor = ref.watch(flavorProvider);
-    final staff = flavor.usesPassword;
+    final staff = !flavor.usesOtp;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -140,7 +135,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      staff ? 'Enter your work email and password.' : 'Enter your email. We will send you a single-use code to access your tanks.',
+                      staff ? 'Enter your work email and password.' : 'Enter your email and password, then verify with a single-use code.',
                       style: t.textTheme.bodyMedium?.copyWith(
                         color: Aqua.onSurfaceVariant,
                       ),
@@ -173,7 +168,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ? 'Enter a valid email address.'
                                 : null,
                           ),
-                          if (staff) ...[
+                          ...[
                             const SizedBox(height: 16),
                             const FieldLabel('Password'),
                             TextFormField(
@@ -210,7 +205,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           Text(
                             staff
                                 ? 'Staff accounts sign in with a password. No code is needed.'
-                                : 'No password needed: the code is sent to this email.',
+                                : 'Continue to verify with a single-use email OTP.',
                             style: t.textTheme.bodySmall?.copyWith(
                               color: Aqua.onSurfaceVariant,
                             ),
@@ -235,7 +230,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : Text(staff ? 'Sign in' : 'Send OTP'),
+                                : Text(
+                                    staff ? 'Sign in' : 'Continue & send OTP',
+                                  ),
                           ),
                         ],
                       ),
@@ -251,7 +248,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         AppConfig.useFakeAuth
                             ? (staff
                                   ? 'Demo mode: production@, dealer@ or executive@…, any password.'
-                                  : 'Demo mode: customer@ or family@…, OTP 1234.')
+                                  : 'Demo mode: customer@ or family@…, any password, OTP 1234.')
                             : 'Demo data is on for tanks, alerts and pump.',
                         textAlign: TextAlign.center,
                         style: t.textTheme.bodySmall?.copyWith(
