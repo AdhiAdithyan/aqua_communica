@@ -1,0 +1,276 @@
+// Data shapes. Auth follows the live APK API; the rest follows
+// AQUA API Specification v1.1 section 12.
+
+enum UserRole {
+  superadmin,
+  executive,
+  dealer,
+  production,
+  parentUser,
+  childUser,
+  unknown;
+
+  static UserRole parse(String? s) => switch (s) {
+        'superadmin' => superadmin,
+        'executive' => executive,
+        'dealer' => dealer,
+        'production' => production,
+        'parent_user' => parentUser,
+        'child_user' => childUser,
+        _ => unknown,
+      };
+
+  String get label => switch (this) {
+        superadmin => 'Super admin',
+        executive => 'Company executive',
+        dealer => 'Dealer',
+        production => 'Production',
+        parentUser => 'Customer',
+        childUser => 'Customer (family member)',
+        unknown => 'User',
+      };
+
+  /// Only the production role may register devices (APK register-device).
+  bool get canRegisterDevices => this == production;
+}
+
+class AppUser {
+  AppUser({
+    required this.id,
+    required this.email,
+    required this.firstName,
+    required this.lastName,
+    required this.role,
+  });
+
+  final int id;
+  final String email, firstName, lastName;
+  final UserRole role;
+
+  String get name {
+    final n = '$firstName $lastName'.trim();
+    return n.isEmpty ? email : n;
+  }
+
+  factory AppUser.fromJson(Map j) => AppUser(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        email: '${j['email'] ?? ''}',
+        firstName: '${j['first_name'] ?? ''}',
+        lastName: '${j['last_name'] ?? ''}',
+        role: UserRole.parse(j['role'] as String?),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'email': email,
+        'first_name': firstName,
+        'last_name': lastName,
+        'role': switch (role) {
+          UserRole.parentUser => 'parent_user',
+          UserRole.childUser => 'child_user',
+          _ => role.name,
+        },
+      };
+}
+
+class SiteDevice {
+  SiteDevice({required this.uid, required this.cls, this.type, this.name});
+  final String uid;
+
+  /// TX, RX, GW, FR
+  final String cls;
+  final String? type, name;
+
+  factory SiteDevice.fromJson(Map j) => SiteDevice(
+        uid: '${j['uid']}',
+        cls: '${j['cls'] ?? ''}',
+        type: j['type'] as String?,
+        name: j['name'] as String?,
+      );
+}
+
+class Site {
+  Site({required this.siteId, required this.name, this.location, required this.devices});
+  final String siteId, name;
+  final String? location;
+  final List<SiteDevice> devices;
+
+  SiteDevice? byCls(String c) {
+    for (final d in devices) {
+      if (d.cls == c) return d;
+    }
+    return null;
+  }
+
+  factory Site.fromJson(Map j) => Site(
+        siteId: '${j['siteId']}',
+        name: '${j['name'] ?? ''}',
+        location: j['location'] as String?,
+        devices: [
+          for (final d in (j['devices'] as List? ?? const [])) SiteDevice.fromJson(d as Map)
+        ],
+      );
+}
+
+enum PumpPhase { idle, running, stopping, unknown }
+
+class PumpState {
+  PumpState(this.phase, this.leftS);
+  final PumpPhase phase;
+  final int leftS;
+
+  factory PumpState.fromJson(Map? j) => PumpState(
+        switch ('${j?['phase']}'.toUpperCase()) {
+          'IDLE' => PumpPhase.idle,
+          'RUNNING' => PumpPhase.running,
+          'STOPPING' => PumpPhase.stopping,
+          _ => PumpPhase.unknown,
+        },
+        (j?['leftS'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// GET /sites/{siteId}/level
+class TankLevel {
+  TankLevel({
+    required this.tx,
+    this.lvl,
+    this.flow = false,
+    this.patFault = false,
+    this.lowAlarm = false,
+    this.batt,
+    this.battMv,
+    this.at,
+    required this.ageS,
+    required this.state,
+    required this.pump,
+  });
+
+  final String tx;
+  final int? lvl;
+  final bool flow, patFault, lowAlarm;
+  final int? batt, battMv;
+  final DateTime? at;
+  final int ageS;
+  final String state;
+  final PumpState pump;
+
+  factory TankLevel.fromJson(Map j) => TankLevel(
+        tx: '${j['tx'] ?? ''}',
+        lvl: (j['lvl'] as num?)?.toInt(),
+        flow: j['flow'] == true,
+        patFault: j['patFault'] == true,
+        lowAlarm: j['lowAlarm'] == true,
+        batt: (j['batt'] as num?)?.toInt(),
+        battMv: (j['battMv'] as num?)?.toInt(),
+        at: j['at'] == null ? null : DateTime.tryParse('${j['at']}'),
+        ageS: (j['ageS'] as num?)?.toInt() ?? 1 << 30,
+        state: '${j['state'] ?? 'UNKNOWN'}',
+        pump: PumpState.fromJson(j['pump'] as Map?),
+      );
+}
+
+class DeviceInfo {
+  DeviceInfo({
+    required this.uid,
+    required this.cls,
+    this.fw,
+    required this.online,
+    this.lastSeen,
+  });
+  final String uid, cls;
+  final String? fw;
+  final bool online;
+  final DateTime? lastSeen;
+
+  factory DeviceInfo.fromJson(Map j) => DeviceInfo(
+        uid: '${j['uid']}',
+        cls: '${j['cls'] ?? ''}',
+        fw: j['fw'] as String?,
+        online: j['online'] == true,
+        lastSeen: j['lastSeen'] == null ? null : DateTime.tryParse('${j['lastSeen']}'),
+      );
+}
+
+class LevelPoint {
+  LevelPoint(this.t, this.lvl, this.flow);
+  final DateTime t;
+  final int? lvl;
+  final bool flow;
+
+  factory LevelPoint.fromJson(Map j) => LevelPoint(
+        DateTime.parse('${j['t']}'),
+        (j['lvl'] as num?)?.toInt(),
+        j['flow'] == true,
+      );
+}
+
+enum AlertSeverity { info, warning, critical }
+
+class AquaAlert {
+  AquaAlert({
+    required this.id,
+    required this.type,
+    required this.severity,
+    required this.siteId,
+    required this.uid,
+    required this.active,
+    required this.raisedAt,
+    this.clearedAt,
+    this.detail,
+    this.ackBy,
+    this.ackAt,
+    this.note,
+  });
+
+  final String id, type, siteId, uid;
+  final AlertSeverity severity;
+  final bool active;
+  final DateTime raisedAt;
+  final DateTime? clearedAt, ackAt;
+  final String? detail, ackBy, note;
+
+  bool get acked => ackAt != null;
+
+  factory AquaAlert.fromJson(Map j) => AquaAlert(
+        id: '${j['id']}',
+        type: '${j['type']}',
+        severity: switch ('${j['severity']}'.toLowerCase()) {
+          'critical' => AlertSeverity.critical,
+          'warning' => AlertSeverity.warning,
+          _ => AlertSeverity.info,
+        },
+        siteId: '${j['siteId'] ?? ''}',
+        uid: '${j['uid'] ?? ''}',
+        active: '${j['state']}' == 'ACTIVE',
+        raisedAt: DateTime.parse('${j['raisedAt']}'),
+        clearedAt: j['clearedAt'] == null ? null : DateTime.tryParse('${j['clearedAt']}'),
+        detail: j['detail'] as String?,
+        ackBy: j['ackBy'] as String?,
+        ackAt: j['ackAt'] == null ? null : DateTime.tryParse('${j['ackAt']}'),
+        note: j['note'] as String?,
+      );
+}
+
+enum CommandState { sent, done, expired }
+
+class CommandStatus {
+  CommandStatus({required this.cmdId, required this.state, this.res, this.code, this.leftS});
+  final String cmdId;
+  final CommandState state;
+  final int? res;
+  final String? code;
+  final int? leftS;
+
+  factory CommandStatus.fromJson(Map j) => CommandStatus(
+        cmdId: '${j['cmdId']}',
+        state: switch ('${j['state']}') {
+          'DONE' => CommandState.done,
+          'EXPIRED' => CommandState.expired,
+          _ => CommandState.sent,
+        },
+        res: (j['res'] as num?)?.toInt(),
+        code: j['code'] as String?,
+        leftS: (j['leftS'] as num?)?.toInt(),
+      );
+}
