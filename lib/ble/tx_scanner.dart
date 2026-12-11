@@ -3,7 +3,12 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 /// Nearby AQUA devices seen in one scan.
 class NearbyDevice {
-  NearbyDevice({required this.result, this.record, this.error, this.legacy = false});
+  NearbyDevice({
+    required this.result,
+    this.record,
+    this.error,
+    this.legacy = false,
+  });
   final ScanResult result;
 
   /// New TX advert (company ID 0x2ED0, Origin24).
@@ -38,7 +43,8 @@ NearbyDevice? classify(ScanResult r) {
       return NearbyDevice(result: r, error: e.message);
     }
   }
-  if (msd.containsKey(companyLegacy)) return NearbyDevice(result: r, legacy: true);
+  if (msd.containsKey(companyLegacy))
+    return NearbyDevice(result: r, legacy: true);
   final d = NearbyDevice(result: r);
   if (d.isReceiver) return d;
   return null;

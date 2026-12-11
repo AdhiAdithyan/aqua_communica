@@ -75,7 +75,9 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
     } catch (e) {
       setState(() {
         _ok = false;
-        _result = e is TimeoutException ? 'No answer from the receiver' : errorText(e);
+        _result = e is TimeoutException
+            ? 'No answer from the receiver'
+            : errorText(e);
       });
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -91,42 +93,74 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
       body: _connecting
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? ErrorView(_error!, onRetry: _connect)
-              : ListView(padding: const EdgeInsets.all(16), children: [
-                  if (st != null)
-                    Card(
-                      child: Column(children: [
-                        ListTile(title: const Text('Receiver'), trailing: Text(st.rxUid)),
-                        ListTile(title: const Text('State'), trailing: Text(st.state)),
+          ? ErrorView(_error!, onRetry: _connect)
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (st != null)
+                  Card(
+                    child: Column(
+                      children: [
+                        ListTile(
+                          title: const Text('Receiver'),
+                          trailing: Text(st.rxUid),
+                        ),
+                        ListTile(
+                          title: const Text('State'),
+                          trailing: Text(st.state),
+                        ),
                         ListTile(
                           title: const Text('Level'),
-                          trailing: Text(st.level == null ? 'No data' : '${st.level} %',
-                              style: TextStyle(color: st.level == null ? Colors.grey : null)),
+                          trailing: Text(
+                            st.level == null ? 'No data' : '${st.level} %',
+                            style: TextStyle(
+                              color: st.level == null ? Colors.grey : null,
+                            ),
+                          ),
                         ),
                         if (st.fresh)
-                          ListTile(title: const Text('Inflow'), trailing: Text(st.flow ? 'Yes' : 'No')),
+                          ListTile(
+                            title: const Text('Inflow'),
+                            trailing: Text(st.flow ? 'Yes' : 'No'),
+                          ),
                         ListTile(
                           title: const Text('Pump'),
-                          trailing: Text(st.pumpRunning
-                              ? 'RUNNING ${mmss(st.pumpLeftS)}'
-                              : st.pumpStopping
-                                  ? 'STOPPING (stop hold)'
-                                  : 'IDLE'),
+                          trailing: Text(
+                            st.pumpRunning
+                                ? 'RUNNING ${mmss(st.pumpLeftS)}'
+                                : st.pumpStopping
+                                ? 'STOPPING (stop hold)'
+                                : 'IDLE',
+                          ),
                         ),
-                        ListTile(title: const Text('Transmitter'), trailing: Text(st.txUid)),
+                        ListTile(
+                          title: const Text('Transmitter'),
+                          trailing: Text(st.txUid),
+                        ),
                         ListTile(
                           title: const Text('Data age'),
-                          trailing: Text(st.dataAgeS == null ? 'none since start' : '${st.dataAgeS} s'),
+                          trailing: Text(
+                            st.dataAgeS == null
+                                ? 'none since start'
+                                : '${st.dataAgeS} s',
+                          ),
                         ),
-                      ]),
+                      ],
                     ),
-                  const SizedBox(height: 16),
-                  Row(children: [
+                  ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
                     Expanded(
                       child: FilledButton.icon(
                         icon: const Icon(Icons.play_arrow),
                         label: const Text('START'),
-                        onPressed: _busy || st == null || !st.fresh || st.level == 100 || st.pumpStopping
+                        onPressed:
+                            _busy ||
+                                st == null ||
+                                !st.fresh ||
+                                st.level == 100 ||
+                                st.pumpStopping
                             ? null
                             : () => _pump(RxCmd.pumpStart),
                       ),
@@ -136,24 +170,30 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.stop),
                         label: const Text('STOP'),
-                        onPressed: _busy || st == null ? null : () => _pump(RxCmd.pumpStop),
+                        onPressed: _busy || st == null
+                            ? null
+                            : () => _pump(RxCmd.pumpStop),
                       ),
                     ),
-                  ]),
-                  const SizedBox(height: 12),
-                  if (_busy) const LinearProgressIndicator(),
-                  if (_result != null)
-                    ListTile(
-                      leading: Icon(_ok == true ? Icons.check_circle : Icons.error,
-                          color: _ok == true ? Colors.green : t.colorScheme.error),
-                      title: Text(_result!),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_busy) const LinearProgressIndicator(),
+                if (_result != null)
+                  ListTile(
+                    leading: Icon(
+                      _ok == true ? Icons.check_circle : Icons.error,
+                      color: _ok == true ? Colors.green : t.colorScheme.error,
                     ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Bluetooth control needs an internet connection: the server signs each command.',
-                    style: t.textTheme.bodySmall,
+                    title: Text(_result!),
                   ),
-                ]),
+                const SizedBox(height: 8),
+                Text(
+                  'Bluetooth control needs an internet connection: the server signs each command.',
+                  style: t.textTheme.bodySmall,
+                ),
+              ],
+            ),
     );
   }
 }

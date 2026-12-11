@@ -1,14 +1,25 @@
 import 'package:aqua_communica/ble/rx_frames.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-List<int> le32(int v) => [v & 0xFF, v >> 8 & 0xFF, v >> 16 & 0xFF, v >> 24 & 0xFF];
+List<int> le32(int v) => [
+  v & 0xFF,
+  v >> 8 & 0xFF,
+  v >> 16 & 0xFF,
+  v >> 24 & 0xFF,
+];
 
-List<int> status({int version = 1, int state = 3, int flags = 1, int relays = 0x13, int age = 42}) => [
-      ...'AQRS'.codeUnits, version, state, flags, relays,
-      ...le32(0x50000001), ...le32(0x10000001), ...le32(age),
-      0x02, 255, 0x58, 0x02, // tx status, batt %, left 600 s
-      1, 2, 3, 4, 5, 6, 7, 8,
-    ];
+List<int> status({
+  int version = 1,
+  int state = 3,
+  int flags = 1,
+  int relays = 0x13,
+  int age = 42,
+}) => [
+  ...'AQRS'.codeUnits, version, state, flags, relays,
+  ...le32(0x50000001), ...le32(0x10000001), ...le32(age),
+  0x02, 255, 0x58, 0x02, // tx status, batt %, left 600 s
+  1, 2, 3, 4, 5, 6, 7, 8,
+];
 
 void main() {
   test('AQRS v1 parses', () {
@@ -25,8 +36,14 @@ void main() {
   });
 
   test('AQRS rejects other versions and sizes', () {
-    expect(() => RxStatus.parse(status(version: 2)), throwsA(isA<FrameException>()));
-    expect(() => RxStatus.parse(status().sublist(0, 31)), throwsA(isA<FrameException>()));
+    expect(
+      () => RxStatus.parse(status(version: 2)),
+      throwsA(isA<FrameException>()),
+    );
+    expect(
+      () => RxStatus.parse(status().sublist(0, 31)),
+      throwsA(isA<FrameException>()),
+    );
   });
 
   test('no fresh data gives null level and age', () {
@@ -43,8 +60,19 @@ void main() {
   });
 
   test('server frame check', () {
-    final f = [...'AQRC'.codeUnits, 1, 1, 0, 0, ...le32(0x50000001), ...List.filled(20, 0)];
+    final f = [
+      ...'AQRC'.codeUnits,
+      1,
+      1,
+      0,
+      0,
+      ...le32(0x50000001),
+      ...List.filled(20, 0),
+    ];
     expect(() => checkCommandFrame(f, '50000001'), returnsNormally);
-    expect(() => checkCommandFrame(f, '50000002'), throwsA(isA<FrameException>()));
+    expect(
+      () => checkCommandFrame(f, '50000002'),
+      throwsA(isA<FrameException>()),
+    );
   });
 }

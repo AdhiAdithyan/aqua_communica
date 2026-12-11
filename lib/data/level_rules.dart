@@ -11,7 +11,8 @@ class LevelView {
   bool get sensorFault => l.patFault || l.state == 'SENSOR_FAULT';
 
   /// Fresh = not older than 600 s and not in a no-data state.
-  bool get fresh => l.ageS <= AppConfig.staleAfterS && !_noDataStates.contains(l.state);
+  bool get fresh =>
+      l.ageS <= AppConfig.staleAfterS && !_noDataStates.contains(l.state);
 
   /// Level to display, or null for grey "No data" / sensor fault.
   int? get shownLevel => (sensorFault || !fresh) ? null : l.lvl;
@@ -45,13 +46,17 @@ class LevelView {
 
   /// START is disabled at 100 %, on stale data, or during stop hold.
   bool get canStart =>
-      fresh && !sensorFault && l.lvl != 100 && l.pump.phase != PumpPhase.stopping;
+      fresh &&
+      !sensorFault &&
+      l.lvl != 100 &&
+      l.pump.phase != PumpPhase.stopping;
 
   String? get startBlockedReason {
     if (sensorFault) return 'Sensor fault – check probes';
     if (!fresh) return 'No fresh level data';
     if (l.lvl == 100) return 'Tank is full';
-    if (l.pump.phase == PumpPhase.stopping) return 'Pump is in stop hold, try later';
+    if (l.pump.phase == PumpPhase.stopping)
+      return 'Pump is in stop hold, try later';
     return null;
   }
 }

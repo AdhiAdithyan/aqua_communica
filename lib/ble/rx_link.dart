@@ -40,7 +40,10 @@ Future<(RxResult, RxStatus)> runPumpCommand(
       .where((v) => v.length == 12)
       .map(RxResult.parse)
       .first
-      .timeout(timeout, onTimeout: () => throw TimeoutException('No answer from the receiver'));
+      .timeout(
+        timeout,
+        onTimeout: () => throw TimeoutException('No answer from the receiver'),
+      );
   await t.writeCommand(frame);
   final result = await resultF;
   final after = RxStatus.parse(await t.readStatusBytes());
@@ -66,9 +69,13 @@ class RxLink implements RxTransport {
       await device.requestMtu(247);
     }
     final services = await device.discoverServices();
-    final s = services.firstWhere((x) => x.uuid == service,
-        orElse: () => throw FrameException('This device has no AQUA receiver service'));
-    BluetoothCharacteristic c(Guid g) => s.characteristics.firstWhere((x) => x.uuid == g);
+    final s = services.firstWhere(
+      (x) => x.uuid == service,
+      orElse: () =>
+          throw FrameException('This device has no AQUA receiver service'),
+    );
+    BluetoothCharacteristic c(Guid g) =>
+        s.characteristics.firstWhere((x) => x.uuid == g);
     _st = c(_status);
     _cmd = c(_command);
     _res = c(_result);
@@ -82,15 +89,18 @@ class RxLink implements RxTransport {
   Future<List<int>> readStatusBytes() => _st!.read();
 
   @override
-  Future<void> writeCommand(List<int> frame) => _cmd!.write(frame, withoutResponse: false);
+  Future<void> writeCommand(List<int> frame) =>
+      _cmd!.write(frame, withoutResponse: false);
 
   @override
   Stream<List<int>> get resultBytes => _res!.onValueReceived;
 
-  Future<RxStatus> readStatus() async => RxStatus.parse(await readStatusBytes());
+  Future<RxStatus> readStatus() async =>
+      RxStatus.parse(await readStatusBytes());
 
   Stream<RxStatus> get statusUpdates =>
       _st!.onValueReceived.where((v) => v.length == 32).map(RxStatus.parse);
 
-  Future<(RxResult, RxStatus)> pump(AquaApi api, int cmd) => runPumpCommand(this, api, cmd);
+  Future<(RxResult, RxStatus)> pump(AquaApi api, int cmd) =>
+      runPumpCommand(this, api, cmd);
 }

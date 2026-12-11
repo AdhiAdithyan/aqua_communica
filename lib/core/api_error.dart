@@ -20,8 +20,11 @@ class ApiError implements Exception {
     if (body is Map) {
       if (body['error'] is Map) {
         final err = body['error'] as Map;
-        return ApiError('${err['message'] ?? 'Request failed'}',
-            code: err['code']?.toString(), status: res?.statusCode);
+        return ApiError(
+          '${err['message'] ?? 'Request failed'}',
+          code: err['code']?.toString(),
+          status: res?.statusCode,
+        );
       }
       final fields = <String, List<String>>{};
       for (final src in [body['errors'], body['data']]) {
@@ -33,20 +36,28 @@ class ApiError implements Exception {
       }
       final msg = body['message'] ?? body['detail'];
       if (msg != null) {
-        return ApiError('$msg',
-            code: body['code']?.toString(), status: res?.statusCode, fieldErrors: fields);
+        return ApiError(
+          '$msg',
+          code: body['code']?.toString(),
+          status: res?.statusCode,
+          fieldErrors: fields,
+        );
       }
     }
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.receiveTimeout:
       case DioExceptionType.sendTimeout:
-        return ApiError('The server did not answer in time. Check your connection.');
+        return ApiError(
+          'The server did not answer in time. Check your connection.',
+        );
       case DioExceptionType.connectionError:
         return ApiError('No connection to the server.');
       default:
-        return ApiError('Request failed (${res?.statusCode ?? 'no response'}).',
-            status: res?.statusCode);
+        return ApiError(
+          'Request failed (${res?.statusCode ?? 'no response'}).',
+          status: res?.statusCode,
+        );
     }
   }
 

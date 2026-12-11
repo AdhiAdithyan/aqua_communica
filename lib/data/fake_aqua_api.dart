@@ -10,26 +10,44 @@ class FakeAquaApi implements AquaApi {
   FakeAquaApi({DateTime Function()? clock}) : _now = clock ?? DateTime.now {
     _tanks = {
       'S1': _FakeTank(lvl: 50, ageS: 40, state: 'NORMAL', battMv: 3050),
-      'S2': _FakeTank(lvl: 100, ageS: 25, state: 'NORMAL', battMv: 3300, flow: true),
+      'S2': _FakeTank(
+        lvl: 100,
+        ageS: 25,
+        state: 'NORMAL',
+        battMv: 3300,
+        flow: true,
+      ),
       'S3': _FakeTank(lvl: 25, ageS: 900, state: 'COMM_LOSS', battMv: 2950),
     };
     final n = _now();
     _alerts = [
       {
-        'id': 'A1', 'type': 'DEVICE_OFFLINE', 'severity': 'critical', 'siteId': 'S3',
-        'uid': '20000003', 'state': 'ACTIVE',
+        'id': 'A1',
+        'type': 'DEVICE_OFFLINE',
+        'severity': 'critical',
+        'siteId': 'S3',
+        'uid': '20000003',
+        'state': 'ACTIVE',
         'raisedAt': n.subtract(const Duration(minutes: 12)).toIso8601String(),
         'detail': 'Gateway not heard for 10 min',
       },
       {
-        'id': 'A2', 'type': 'LOW_BATTERY', 'severity': 'warning', 'siteId': 'S1',
-        'uid': '10000001', 'state': 'ACTIVE',
+        'id': 'A2',
+        'type': 'LOW_BATTERY',
+        'severity': 'warning',
+        'siteId': 'S1',
+        'uid': '10000001',
+        'state': 'ACTIVE',
         'raisedAt': n.subtract(const Duration(hours: 3)).toIso8601String(),
         'detail': 'TX battery 3.05 V',
       },
       {
-        'id': 'A3', 'type': 'LOW_WATER', 'severity': 'info', 'siteId': 'S2',
-        'uid': '10000002', 'state': 'CLEARED',
+        'id': 'A3',
+        'type': 'LOW_WATER',
+        'severity': 'info',
+        'siteId': 'S2',
+        'uid': '10000002',
+        'state': 'CLEARED',
         'raisedAt': n.subtract(const Duration(days: 1)).toIso8601String(),
         'clearedAt': n.subtract(const Duration(hours: 20)).toIso8601String(),
       },
@@ -44,11 +62,14 @@ class FakeAquaApi implements AquaApi {
   final _rnd = Random(7);
   var _seq = 0;
 
-  Future<void> _lag() => Future<void>.delayed(const Duration(milliseconds: 250));
+  Future<void> _lag() =>
+      Future<void>.delayed(const Duration(milliseconds: 250));
 
   static final _sites = [
     {
-      'siteId': 'S1', 'name': 'Home – overhead tank', 'location': 'Thrissur',
+      'siteId': 'S1',
+      'name': 'Home – overhead tank',
+      'location': 'Thrissur',
       'devices': [
         {'uid': '10000001', 'cls': 'TX'},
         {'uid': '50000001', 'cls': 'RX'},
@@ -56,14 +77,18 @@ class FakeAquaApi implements AquaApi {
       ],
     },
     {
-      'siteId': 'S2', 'name': 'Farm sump', 'location': 'Palakkad',
+      'siteId': 'S2',
+      'name': 'Farm sump',
+      'location': 'Palakkad',
       'devices': [
         {'uid': '10000002', 'cls': 'TX'},
         {'uid': '50000002', 'cls': 'RX'},
       ],
     },
     {
-      'siteId': 'S3', 'name': 'Office terrace tank', 'location': 'Kochi',
+      'siteId': 'S3',
+      'name': 'Office terrace tank',
+      'location': 'Kochi',
       'devices': [
         {'uid': '10000003', 'cls': 'TX'},
         {'uid': '50000003', 'cls': 'RX'},
@@ -72,9 +97,12 @@ class FakeAquaApi implements AquaApi {
     },
   ];
 
-  String _siteOfRx(String rx) => _sites
-      .firstWhere((s) => (s['devices'] as List).any((d) => (d as Map)['uid'] == rx),
-          orElse: () => throw ApiError('Device not found', status: 404))['siteId'] as String;
+  String _siteOfRx(String rx) =>
+      _sites.firstWhere(
+            (s) => (s['devices'] as List).any((d) => (d as Map)['uid'] == rx),
+            orElse: () => throw ApiError('Device not found', status: 404),
+          )['siteId']
+          as String;
 
   @override
   Future<List<Site>> sites() async {
@@ -96,15 +124,26 @@ class FakeAquaApi implements AquaApi {
     final offline = uid.startsWith('2');
     return DeviceInfo.fromJson({
       'uid': uid,
-      'cls': switch (uid[0]) { '1' => 'TX', '5' => 'RX', _ => 'GW' },
+      'cls': switch (uid[0]) {
+        '1' => 'TX',
+        '5' => 'RX',
+        _ => 'GW',
+      },
       'fw': '1.1.0',
       'online': !offline,
-      'lastSeen': _now().subtract(Duration(seconds: offline ? 900 : 20)).toIso8601String(),
+      'lastSeen': _now()
+          .subtract(Duration(seconds: offline ? 900 : 20))
+          .toIso8601String(),
     });
   }
 
   @override
-  Future<List<LevelPoint>> levels(String txUid, DateTime from, DateTime to, String bucket) async {
+  Future<List<LevelPoint>> levels(
+    String txUid,
+    DateTime from,
+    DateTime to,
+    String bucket,
+  ) async {
     await _lag();
     final step = switch (bucket) {
       '5m' => const Duration(minutes: 5),
@@ -139,7 +178,11 @@ class FakeAquaApi implements AquaApi {
   }
 
   @override
-  Future<String> sendCommand(String rxUid, String cmd, {required String idempotencyKey}) async {
+  Future<String> sendCommand(
+    String rxUid,
+    String cmd, {
+    required String idempotencyKey,
+  }) async {
     await _lag();
     final existing = _byKey[idempotencyKey];
     if (existing != null) return existing;
@@ -153,7 +196,8 @@ class FakeAquaApi implements AquaApi {
   @override
   Future<CommandStatus> command(String cmdId) async {
     await _lag();
-    final c = _cmds[cmdId] ?? (throw ApiError('Command not found', status: 404));
+    final c =
+        _cmds[cmdId] ?? (throw ApiError('Command not found', status: 404));
     // Receiver answers ~3 s after the server sent the command.
     final done = _now().difference(c.at).inSeconds >= 3;
     return CommandStatus(
@@ -165,13 +209,17 @@ class FakeAquaApi implements AquaApi {
   }
 
   @override
-  Future<List<int>> bleCommandFrame(String rxUid,
-      {required int cmd,
-      int arg1 = 0,
-      int arg2 = 0,
-      required List<int> challenge,
-      required String idempotencyKey}) async {
-    throw ApiError('Bluetooth pump control needs the real server (demo data is on).');
+  Future<List<int>> bleCommandFrame(
+    String rxUid, {
+    required int cmd,
+    int arg1 = 0,
+    int arg2 = 0,
+    required List<int> challenge,
+    required String idempotencyKey,
+  }) async {
+    throw ApiError(
+      'Bluetooth pump control needs the real server (demo data is on).',
+    );
   }
 }
 
@@ -182,7 +230,13 @@ class _FakeCmd {
 }
 
 class _FakeTank {
-  _FakeTank({required this.lvl, required this.ageS, required this.state, this.battMv, this.flow = false});
+  _FakeTank({
+    required this.lvl,
+    required this.ageS,
+    required this.state,
+    this.battMv,
+    this.flow = false,
+  });
   int lvl, ageS;
   String state;
   int? battMv;
@@ -224,19 +278,19 @@ class _FakeTank {
   }
 
   Map<String, dynamic> toJson(DateTime now) => {
-        'tx': '',
-        'lvl': lvl,
-        'flow': flow || phase == 'RUNNING',
-        'patFault': false,
-        'lowAlarm': lvl <= 25,
-        'batt': null,
-        'battMv': battMv,
-        'at': now.subtract(Duration(seconds: ageS)).toIso8601String(),
-        'ageS': ageS,
-        'state': state,
-        'pump': {
-          'phase': phase,
-          'leftS': runUntil == null ? 0 : runUntil!.difference(now).inSeconds,
-        },
-      };
+    'tx': '',
+    'lvl': lvl,
+    'flow': flow || phase == 'RUNNING',
+    'patFault': false,
+    'lowAlarm': lvl <= 25,
+    'batt': null,
+    'battMv': battMv,
+    'at': now.subtract(Duration(seconds: ageS)).toIso8601String(),
+    'ageS': ageS,
+    'state': state,
+    'pump': {
+      'phase': phase,
+      'leftS': runUntil == null ? 0 : runUntil!.difference(now).inSeconds,
+    },
+  };
 }

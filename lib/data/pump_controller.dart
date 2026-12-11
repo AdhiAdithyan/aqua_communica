@@ -34,7 +34,10 @@ class PumpController extends Notifier<PumpUiState> {
     final api = ref.read(aquaApiProvider);
     // One key per press; dio retries reuse the same RequestOptions.
     final key = const Uuid().v4();
-    state = PumpUiState(busy: true, message: cmd == 'PUMP_START' ? 'Starting…' : 'Stopping…');
+    state = PumpUiState(
+      busy: true,
+      message: cmd == 'PUMP_START' ? 'Starting…' : 'Stopping…',
+    );
     try {
       final id = await _sendWithRetry(api, cmd, key);
       final deadline = DateTime.now().add(maxWait);
@@ -44,7 +47,11 @@ class PumpController extends Notifier<PumpUiState> {
         final st = await api.command(id);
         if (st.state == CommandState.sent) continue;
         final res = st.state == CommandState.expired ? 11 : (st.res ?? 11);
-        state = PumpUiState(ok: res == 0, message: resultText(res), leftS: st.leftS);
+        state = PumpUiState(
+          ok: res == 0,
+          message: resultText(res),
+          leftS: st.leftS,
+        );
         return;
       }
       state = PumpUiState(ok: false, message: resultText(11));
@@ -66,5 +73,5 @@ class PumpController extends Notifier<PumpUiState> {
   }
 }
 
-final pumpProvider =
-    NotifierProvider.autoDispose.family<PumpController, PumpUiState, String>(PumpController.new);
+final pumpProvider = NotifierProvider.autoDispose
+    .family<PumpController, PumpUiState, String>(PumpController.new);

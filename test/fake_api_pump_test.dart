@@ -33,8 +33,16 @@ void main() {
   });
 
   test('same Idempotency-Key returns the same command', () async {
-    final a = await api.sendCommand('50000001', 'PUMP_START', idempotencyKey: 'same');
-    final b = await api.sendCommand('50000001', 'PUMP_START', idempotencyKey: 'same');
+    final a = await api.sendCommand(
+      '50000001',
+      'PUMP_START',
+      idempotencyKey: 'same',
+    );
+    final b = await api.sendCommand(
+      '50000001',
+      'PUMP_START',
+      idempotencyKey: 'same',
+    );
     expect(a, b);
   });
 }
