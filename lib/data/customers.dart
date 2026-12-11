@@ -341,7 +341,7 @@ class FakeStaffApi implements StaffApi {
             location: 'Thrissur',
             devices: [
               SiteDevice(uid: '10000001', cls: 'TX'),
-              SiteDevice(uid: '20000001', cls: 'GW'),
+              SiteDevice(uid: '30000001', cls: 'GW'),
               SiteDevice(uid: '50000001', cls: 'RX'),
             ],
           ),
