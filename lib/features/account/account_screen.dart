@@ -145,13 +145,14 @@ class AccountScreen extends ConsumerWidget {
             icon: const Icon(Icons.logout),
             label: const Text('Log out'),
             onPressed: () async {
+              final note = ref.read(flavorProvider).usesPassword
+                  ? 'You will need your password to sign in again.'
+                  : 'You will need a new code from your email to sign in again.';
               final ok = await showDialog<bool>(
                 context: context,
                 builder: (c) => AlertDialog(
                   title: const Text('Log out?'),
-                  content: const Text(
-                    'You will need your password and a new email code to sign in again.',
-                  ),
+                  content: Text(note),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(c, false),

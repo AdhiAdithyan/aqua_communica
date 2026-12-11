@@ -59,7 +59,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     });
     try {
       await ref.read(authProvider.notifier).verifyOtp(widget.email, _otp.text);
-      FocusManager.instance.primaryFocus?.unfocus(); // close the keyboard before the home screen
+      FocusManager.instance.primaryFocus
+          ?.unfocus(); // close the keyboard before the home screen
       if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.display);

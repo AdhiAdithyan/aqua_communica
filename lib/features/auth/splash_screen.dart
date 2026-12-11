@@ -1,4 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../data/providers.dart';
 
 import '../common/theme.dart';
 import '../common/widgets.dart';
@@ -35,11 +38,11 @@ class SplashScreen extends StatelessWidget {
 }
 
 /// Brand card: mark, name, promise and the five level bands.
-class BrandHero extends StatelessWidget {
+class BrandHero extends ConsumerWidget {
   const BrandHero({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).textTheme;
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -77,7 +80,7 @@ class BrandHero extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 16),
-                Text('AQUA COMMUNICA', style: t.displayMedium),
+                Text(ref.watch(flavorProvider).appName, style: t.displayMedium),
                 const SizedBox(height: 8),
                 Text(
                   'Honest tank levels and safe pump control, from the factory to your home.',

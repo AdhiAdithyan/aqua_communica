@@ -14,7 +14,7 @@ class AquaApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authProvider);
     return MaterialApp(
-      title: 'AQUA COMMUNICA',
+      title: ref.watch(flavorProvider).appName,
       debugShowCheckedModeBanner: false,
       theme: Aqua.theme(),
       home: switch (auth) {

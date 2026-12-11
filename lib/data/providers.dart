@@ -71,7 +71,15 @@ class AuthNotifier extends Notifier<AuthState> {
 
   Future<void> _restore() async {
     final u = await _repo.restore();
-    state = u == null ? const SignedOut() : SignedIn(u);
+    if (u == null) {
+      state = const SignedOut();
+    } else if (!ref.read(flavorProvider).allows(u.role)) {
+      // A session saved by the other app (same install, new flavor).
+      await _repo.logout();
+      state = SignedOut(_wrongAppMessage());
+    } else {
+      state = SignedIn(u);
+    }
   }
 
   /// Staff: email + password. Returns true when an OTP is still needed
@@ -99,18 +107,16 @@ class AuthNotifier extends Notifier<AuthState> {
     await _accept(await _repo.verifyOtp(email: email, otp: otp));
   }
 
+  String _wrongAppMessage() => ref.read(flavorProvider) == AppFlavor.customer
+      ? 'This account is for AQUA staff. Please use the AQUA Staff app.'
+      : 'This is a customer account. Please use the AQUA COMMUNICA app.';
+
   /// Signs in [user] if this app's flavor allows the role.
   Future<void> _accept(AppUser user) async {
     final flavor = ref.read(flavorProvider);
     if (!flavor.allows(user.role)) {
       await _repo.logout();
-      throw ApiError(
-        flavor == AppFlavor.customer
-            ? 'This account is for AQUA staff. Please use the AQUA Staff app.'
-            : 'This is a customer account. Please use the AQUA COMMUNICA app.',
-        status: 403,
-        code: 'wrong_app',
-      );
+      throw ApiError(_wrongAppMessage(), status: 403, code: 'wrong_app');
     }
     state = SignedIn(user);
   }

@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_error.dart';
+import '../../data/level_rules.dart';
 import 'theme.dart';
 
 String errorText(Object e) =>
@@ -296,23 +297,6 @@ class SectionHeader extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// The five reported level bands of spec section 15, top to bottom.
-const levelBands = <(int, String)>[
-  (100, 'Full (100%)'),
-  (75, '75% to <100%'),
-  (50, '50% to <75%'),
-  (25, '25% to <50%'),
-  (0, 'Below 25%'),
-];
-
-/// Band label for a reported level, e.g. 50 -> "50% to <75%".
-String bandLabel(int level) {
-  for (final (min, label) in levelBands) {
-    if (level >= min) return label;
-  }
-  return levelBands.last.$2;
 }
 
 /// Tank drawing with water fill and R1–R4 probe marks; grey when [level] is null.

@@ -2,6 +2,7 @@ import 'package:aqua_communica/app.dart';
 import 'package:aqua_communica/core/config.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
 import 'package:aqua_communica/data/fake_aqua_api.dart';
+import 'package:aqua_communica/data/models.dart';
 import 'package:aqua_communica/data/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,7 +41,51 @@ Future<void> login(
   await t.pump(const Duration(milliseconds: 400));
 }
 
+/// A phone that still holds a session saved by the other app.
+class _StoredSession extends FakeAuthRepository {
+  _StoredSession(this.role);
+  final UserRole role;
+  bool loggedOut = false;
+
+  @override
+  Future<AppUser?> restore() async => loggedOut
+      ? null
+      : AppUser(
+          id: 7,
+          email: 'x@y.in',
+          firstName: 'A',
+          lastName: 'B',
+          role: role,
+        );
+
+  @override
+  Future<void> logout() async => loggedOut = true;
+}
+
 void main() {
+  testWidgets('customer app drops a stored staff session', (t) async {
+    final repo = _StoredSession(UserRole.production);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          flavorProvider.overrideWithValue(AppFlavor.customer),
+          authRepositoryProvider.overrideWithValue(repo),
+          aquaApiProvider.overrideWithValue(FakeAquaApi()),
+        ],
+        child: const AquaApp(),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(repo.loggedOut, isTrue);
+    expect(find.text('Register device'), findsNothing);
+    expect(
+      find.text(
+        'This account is for AQUA staff. Please use the AQUA Staff app.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('customer logs in with OTP and sees tanks', (t) async {
     await login(t, 'customer@example.com');
     await t.pump(const Duration(seconds: 1));

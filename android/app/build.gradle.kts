@@ -40,7 +40,7 @@ android {
 
     // Two apps from one code base (lib/core/config.dart AppFlavor):
     //   customer: parent and child customers, email + OTP sign-in.
-    //   staff:    executive, dealer, production, email + password + OTP.
+    //   staff:    executive, dealer, production, email + password, no OTP.
     // Build with: flutter run --flavor customer | --flavor staff
     flavorDimensions += "audience"
     productFlavors {

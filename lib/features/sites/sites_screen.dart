@@ -136,7 +136,7 @@ class _SiteCard extends ConsumerWidget {
                                   color: Aqua.onSurfaceVariant,
                                 ),
                               ),
-                            if (l.pump.phase == PumpPhase.running)
+                            if (v.pumpRunningShown)
                               const StatusPill(
                                 'Pump ON',
                                 tone: Tone.success,
@@ -148,7 +148,7 @@ class _SiteCard extends ConsumerWidget {
                                 tone: Tone.primary,
                                 icon: Icons.south,
                               ),
-                            if (v.shownLevel == null && !v.sensorFault)
+                            if (v.isStale)
                               const StatusPill(
                                 'Stale',
                                 tone: Tone.warning,

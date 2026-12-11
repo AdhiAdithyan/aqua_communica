@@ -55,6 +55,7 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
             secretCode: _secret.text,
             deviceType: _type,
           );
+      if (!mounted) return;
       setState(() {
         _done.insert(0, d);
         _serial.clear();
@@ -67,6 +68,7 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
         ).showSnackBar(SnackBar(content: Text('Registered ${d.serialNumber}')));
       }
     } on ApiError catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.message;
         _fieldErrors = e.fieldErrors;
@@ -161,6 +163,7 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
                       style: Aqua.monoMd,
                       decoration: InputDecoration(
                         hintText: 'AQ-TX-2026-0001',
+                        counterText: '', // keeps the limit, hides 0/100
                         prefixIcon: const Icon(Icons.tag, size: 20),
                         errorText: _fe('serial_number'),
                       ),
@@ -177,6 +180,7 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
                       style: Aqua.monoMd,
                       decoration: InputDecoration(
                         hintText: '10-char code',
+                        counterText: '', // keeps the limit, hides 0/100
                         prefixIcon: const Icon(Icons.key_outlined, size: 20),
                         errorText: _fe('secert_code'),
                       ),
@@ -192,6 +196,7 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
                       style: Aqua.monoMd,
                       decoration: InputDecoration(
                         hintText: '8-4-4-4-12 hex digits',
+                        counterText: '', // keeps the limit, hides 0/100
                         helperMaxLines: 2,
                         helperText: 'Leave empty to let the server create one.',
                         errorText: _fe('uuid'),
@@ -305,11 +310,16 @@ class _RoleChip extends StatelessWidget {
                 Icon(icon, size: 18, color: fg),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(
-                    label,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge
-                        ?.copyWith(color: fg),
+                  // Shrink long labels (Repeater FR#1) instead of cutting them.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(color: fg),
+                    ),
                   ),
                 ),
               ],
