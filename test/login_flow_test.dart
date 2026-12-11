@@ -1,4 +1,5 @@
 import 'package:aqua_communica/app.dart';
+import 'package:aqua_communica/core/config.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
 import 'package:aqua_communica/data/fake_aqua_api.dart';
 import 'package:aqua_communica/data/providers.dart';
@@ -6,21 +7,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-Widget app() => ProviderScope(
-      overrides: [
-        authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
-        aquaApiProvider.overrideWithValue(FakeAquaApi()),
-      ],
-      child: const AquaApp(),
-    );
+Widget app([AppFlavor flavor = AppFlavor.customer]) => ProviderScope(
+  overrides: [
+    flavorProvider.overrideWithValue(flavor),
+    authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+    aquaApiProvider.overrideWithValue(FakeAquaApi()),
+  ],
+  child: const AquaApp(),
+);
 
-Future<void> login(WidgetTester t, String email) async {
-  await t.pumpWidget(app());
+Future<void> login(
+  WidgetTester t,
+  String email, [
+  AppFlavor flavor = AppFlavor.customer,
+]) async {
+  await t.pumpWidget(app(flavor));
   await t.pumpAndSettle();
   await t.enterText(find.byKey(const Key('email')), email);
-  await t.enterText(find.byKey(const Key('password')), 'pw');
+  if (flavor.usesPassword) {
+    await t.enterText(find.byKey(const Key('password')), 'pw');
+  }
   await t.tap(find.byKey(const Key('login')));
   await t.pumpAndSettle();
+  if (flavor.usesPassword) {
+    // Staff sign in with the password alone.
+    expect(find.text('Verify login'), findsNothing);
+    return;
+  }
   expect(find.text('Verify login'), findsOneWidget);
   await t.enterText(find.byKey(const Key('otp')), '1234');
   await t.pump(const Duration(milliseconds: 400));
@@ -38,7 +51,7 @@ void main() {
   });
 
   testWidgets('production user lands on device registration', (t) async {
-    await login(t, 'production@example.com');
+    await login(t, 'production@example.com', AppFlavor.staff);
     await t.pump(const Duration(seconds: 1));
     expect(find.text('Register device'), findsOneWidget);
     expect(find.text('Alerts'), findsNothing);
@@ -49,7 +62,6 @@ void main() {
     await t.pumpWidget(app());
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('email')), 'a@b.co');
-    await t.enterText(find.byKey(const Key('password')), 'pw');
     await t.tap(find.byKey(const Key('login')));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('otp')), '9999');

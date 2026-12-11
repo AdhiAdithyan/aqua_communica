@@ -2,8 +2,10 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_error.dart';
+import 'theme.dart';
 
-String errorText(Object e) => e is ApiError ? e.message : 'Something went wrong: $e';
+String errorText(Object e) =>
+    e is ApiError ? e.message : 'Something went wrong: $e';
 
 class ErrorView extends StatelessWidget {
   const ErrorView(this.error, {super.key, this.onRetry});
@@ -12,19 +14,27 @@ class ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.cloud_off, size: 48, color: Theme.of(context).colorScheme.error),
-            const SizedBox(height: 12),
-            Text(errorText(error), textAlign: TextAlign.center),
-            if (onRetry != null) ...[
-              const SizedBox(height: 12),
-              OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
-            ],
-          ]),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const IconTile(
+            Icons.cloud_off,
+            color: Aqua.error,
+            background: Aqua.errorContainer,
+            size: 56,
+          ),
+          const SizedBox(height: 16),
+          Text(errorText(error), textAlign: TextAlign.center),
+          if (onRetry != null) ...[
+            const SizedBox(height: 16),
+            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+          ],
+        ],
+      ),
+    ),
+  );
 }
 
 String ago(DateTime t) {
@@ -37,31 +47,487 @@ String ago(DateTime t) {
 
 String mmss(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 
-/// Tank drawing: 0/25/50/75/100 bands; grey when [level] is null.
-class TankGauge extends StatelessWidget {
-  const TankGauge({super.key, required this.level, this.size = 64});
-  final int? level;
+/// Rounded square with an icon: the brand mark and list leading icons.
+class IconTile extends StatelessWidget {
+  const IconTile(
+    this.icon, {
+    super.key,
+    this.color = Aqua.primary,
+    this.background = Aqua.surfaceLow,
+    this.size = 40,
+  });
+  final IconData icon;
+  final Color color, background;
   final double size;
 
   @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(size * 0.3),
+    ),
+    child: Icon(icon, color: color, size: size * 0.5),
+  );
+}
+
+/// Teal drop tile used as the app's mark in headers.
+class BrandMark extends StatelessWidget {
+  const BrandMark({super.key, this.size = 40});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => IconTile(
+    Icons.water_drop_outlined,
+    color: Colors.white,
+    background: Aqua.primary,
+    size: size,
+  );
+}
+
+/// App bar title in the design: brand mark, title, and a small subtitle.
+class AquaTitle extends StatelessWidget {
+  const AquaTitle(this.title, {super.key, this.subtitle, this.mark = true});
+  final String title;
+  final String? subtitle;
+  final bool mark;
+
+  @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    final fill = level == null ? 0.0 : level! / 100;
+    final t = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        if (mark) ...[const BrandMark(size: 36), const SizedBox(width: 12)],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.titleLarge,
+              ),
+              if (subtitle != null)
+                Text(
+                  subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+enum Tone { primary, success, warning, error, neutral }
+
+({Color fg, Color bg}) toneColors(Tone tone) => switch (tone) {
+  Tone.primary => (fg: Aqua.onSecondaryContainer, bg: Aqua.secondaryContainer),
+  Tone.success => (fg: Aqua.onSuccessContainer, bg: Aqua.successContainer),
+  Tone.warning => (fg: Aqua.onWarningContainer, bg: Aqua.warningContainer),
+  Tone.error => (fg: Aqua.onErrorContainer, bg: Aqua.errorContainer),
+  Tone.neutral => (fg: Aqua.onSurfaceVariant, bg: Aqua.surfaceContainer),
+};
+
+/// Small rounded status label, optionally with a dot or an icon.
+class StatusPill extends StatelessWidget {
+  const StatusPill(
+    this.label, {
+    super.key,
+    this.tone = Tone.neutral,
+    this.dot = false,
+    this.icon,
+  });
+  final String label;
+  final Tone tone;
+  final bool dot;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = toneColors(tone);
     return Container(
-      width: size * 0.75,
-      height: size,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        border: Border.all(color: level == null ? Colors.grey : c.primary, width: 2),
-        borderRadius: BorderRadius.circular(8),
-        color: level == null ? Colors.grey.shade200 : null,
+        color: c.bg,
+        borderRadius: BorderRadius.circular(999),
       ),
-      clipBehavior: Clip.antiAlias,
-      alignment: Alignment.bottomCenter,
-      child: FractionallySizedBox(
-        heightFactor: fill,
-        widthFactor: 1,
-        child: Container(color: fill >= 1 ? c.primary : c.primary.withValues(alpha: 0.7)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (dot) ...[
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: c.fg, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+          ],
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: c.fg),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: c.fg),
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// White rounded card with the design's outline and inner padding.
+class AquaCard extends StatelessWidget {
+  const AquaCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.onTap,
+  });
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(padding: padding, child: child),
+    ),
+  );
+}
+
+/// Tinted info box (the sign-in "device keys" note).
+class NoteBox extends StatelessWidget {
+  const NoteBox(
+    this.text, {
+    super.key,
+    this.icon = Icons.lock_outline,
+    this.tone = Tone.neutral,
+  });
+  final String text;
+  final IconData icon;
+  final Tone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = tone == Tone.neutral
+        ? (fg: Aqua.primary, bg: Aqua.surfaceLow)
+        : toneColors(tone);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: c.bg,
+        borderRadius: BorderRadius.circular(Aqua.rMd),
+        border: Border.all(
+          color: tone == Tone.neutral ? Aqua.outlineVariant : c.bg,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: c.fg),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: tone == Tone.neutral ? Aqua.onSurfaceVariant : c.fg,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bold field label above an input, as in the design's forms.
+class FieldLabel extends StatelessWidget {
+  const FieldLabel(this.text, {super.key, this.trailing});
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(text, style: Theme.of(context).textTheme.labelLarge),
+        ),
+        ?trailing,
+      ],
+    ),
+  );
+}
+
+/// Section heading with an optional mono count on the right.
+class SectionHeader extends StatelessWidget {
+  const SectionHeader(this.title, {super.key, this.trailing});
+  final String title;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+        ),
+        if (trailing != null)
+          Text(
+            trailing!,
+            style: Aqua.monoSm.copyWith(color: Aqua.onSurfaceVariant),
+          ),
+      ],
+    ),
+  );
+}
+
+/// The five reported level bands of spec section 15, top to bottom.
+const levelBands = <(int, String)>[
+  (100, 'Full (100%)'),
+  (75, '75% to <100%'),
+  (50, '50% to <75%'),
+  (25, '25% to <50%'),
+  (0, 'Below 25%'),
+];
+
+/// Band label for a reported level, e.g. 50 -> "50% to <75%".
+String bandLabel(int level) {
+  for (final (min, label) in levelBands) {
+    if (level >= min) return label;
+  }
+  return levelBands.last.$2;
+}
+
+/// Tank drawing with water fill and R1–R4 probe marks; grey when [level] is null.
+class TankGauge extends StatelessWidget {
+  const TankGauge({
+    super.key,
+    required this.level,
+    this.size = 64,
+    this.probes = false,
+  });
+  final int? level;
+  final double size;
+  final bool probes;
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = level == null ? 0.0 : level!.clamp(0, 100) / 100;
+    final w = size * (probes ? 0.56 : 0.72);
+    final radius = BorderRadius.circular(size * (probes ? 0.1 : 0.18));
+    return Container(
+      width: w,
+      height: size,
+      decoration: BoxDecoration(
+        color: level == null ? Aqua.surfaceContainer : Aqua.surfaceLow,
+        borderRadius: radius,
+        border: Border.all(color: Aqua.outlineVariant, width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: FractionallySizedBox(
+              heightFactor: fill,
+              widthFactor: 1,
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Aqua.water, Aqua.waterDeep],
+                  ),
+                  border: Border(
+                    top: BorderSide(color: Aqua.waterSurface, width: 4),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (probes)
+            for (var i = 1; i <= 4; i++)
+              Positioned(
+                left: 8,
+                bottom: (size * i * 0.25 - 10).clamp(4, size - 26),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(
+                      alpha: level != null && level! >= i * 25 ? 0.9 : 0.6,
+                    ),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    'R$i',
+                    style: Aqua.monoSm.copyWith(
+                      color: Aqua.onSurface,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ),
+          if (level == null)
+            const Center(
+              child: Icon(Icons.cloud_off_outlined, color: Aqua.outline),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Five band rows beside the tank; the reported band is filled.
+class LevelBandLadder extends StatelessWidget {
+  const LevelBandLadder({super.key, required this.level});
+  final int? level;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = level == null ? null : bandLabel(level!);
+    return Column(
+      children: [
+        for (final (min, label) in levelBands) ...[
+          _BandRow(
+            label: label,
+            // The probe at a band's lower edge: R1 at 25 %, ... R4 at 100 %.
+            probe: min == 0 ? null : 'R${min ~/ 25}',
+            state: active == null
+                ? _Band.unknown
+                : label == active
+                ? _Band.active
+                : (min < level! ? _Band.wet : _Band.dry),
+          ),
+          if (min != 0) const SizedBox(height: 6),
+        ],
+      ],
+    );
+  }
+}
+
+enum _Band { active, wet, dry, unknown }
+
+class _BandRow extends StatelessWidget {
+  const _BandRow({
+    required this.label,
+    required this.probe,
+    required this.state,
+  });
+  final String label;
+  final String? probe;
+  final _Band state;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg, border, tag) = switch (state) {
+      _Band.active => (Aqua.primary, Colors.white, Aqua.primary, 'Active'),
+      _Band.wet => (
+        Aqua.primaryContainer,
+        Colors.white,
+        Aqua.primaryContainer,
+        probe == null ? '' : '$probe · Wet',
+      ),
+      _Band.dry => (
+        Aqua.surfaceLow,
+        Aqua.onSurfaceVariant,
+        Aqua.outlineVariant,
+        probe == null ? '' : '$probe · Dry',
+      ),
+      _Band.unknown => (
+        Aqua.surfaceLow,
+        Aqua.outline,
+        Aqua.outlineVariant,
+        '—',
+      ),
+    };
+    final style = Aqua.monoSm.copyWith(
+      color: fg,
+      fontWeight: state == _Band.active ? FontWeight.w700 : FontWeight.w400,
+    );
+    return Container(
+      height: 34,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(Aqua.rSm),
+        border: Border.all(color: border),
+      ),
+      // Narrow ladders drop the probe name and keep Wet/Dry.
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final shortTag = c.maxWidth < 190 && tag.contains(' · ')
+              ? tag.split(' · ').last
+              : tag;
+          return Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
+                ),
+              ),
+              if (shortTag.isNotEmpty) ...[
+                const SizedBox(width: 4),
+                Text(shortTag, maxLines: 1, style: style),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Label/value pair used in the pump controller's state grid.
+class StatCell extends StatelessWidget {
+  const StatCell(
+    this.label,
+    this.value, {
+    super.key,
+    this.valueColor,
+    this.valueKey,
+  });
+  final String label, value;
+  final Color? valueColor;
+  final Key? valueKey;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        label,
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: Aqua.onSurfaceVariant),
+      ),
+      const SizedBox(height: 2),
+      Text(
+        value,
+        key: valueKey,
+        style: Aqua.monoMd.copyWith(color: valueColor ?? Aqua.onSurface),
+      ),
+    ],
+  );
 }

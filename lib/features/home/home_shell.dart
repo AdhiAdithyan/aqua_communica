@@ -5,6 +5,7 @@ import '../../data/providers.dart';
 import '../account/account_screen.dart';
 import '../alerts/alerts_screen.dart';
 import '../ble/nearby_screen.dart';
+import '../common/theme.dart';
 import '../devices/register_device_screen.dart';
 import '../sites/sites_screen.dart';
 
@@ -27,35 +28,60 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       if (production)
         (
           const RegisterDeviceScreen(),
-          const NavigationDestination(icon: Icon(Icons.add_box_outlined), label: 'Register'),
+          const NavigationDestination(
+            icon: Icon(Icons.add_box_outlined),
+            selectedIcon: Icon(Icons.add_box),
+            label: 'Register',
+          ),
         )
       else
         (
           const SitesScreen(),
-          const NavigationDestination(icon: Icon(Icons.water_outlined), label: 'Tanks'),
+          const NavigationDestination(
+            icon: Icon(Icons.water_drop_outlined),
+            selectedIcon: Icon(Icons.water_drop),
+            label: 'Tanks',
+          ),
         ),
       if (!production)
         (
           const AlertsScreen(),
-          const NavigationDestination(icon: Icon(Icons.notifications_outlined), label: 'Alerts'),
+          const NavigationDestination(
+            icon: Icon(Icons.notifications_outlined),
+            selectedIcon: Icon(Icons.notifications),
+            label: 'Alerts',
+          ),
         ),
       (
         const NearbyScreen(),
-        const NavigationDestination(icon: Icon(Icons.bluetooth_searching), label: 'Nearby'),
+        const NavigationDestination(
+          icon: Icon(Icons.sensors_outlined),
+          selectedIcon: Icon(Icons.sensors),
+          label: 'Nearby',
+        ),
       ),
       (
         const AccountScreen(),
-        const NavigationDestination(icon: Icon(Icons.person_outline), label: 'Account'),
+        const NavigationDestination(
+          icon: Icon(Icons.manage_accounts_outlined),
+          selectedIcon: Icon(Icons.manage_accounts),
+          label: 'Account',
+        ),
       ),
     ];
     final i = _tab.clamp(0, pages.length - 1);
 
     return Scaffold(
       body: IndexedStack(index: i, children: [for (final p in pages) p.$1]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: i,
-        onDestinationSelected: (v) => setState(() => _tab = v),
-        destinations: [for (final p in pages) p.$2],
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: Aqua.outlineVariant)),
+        ),
+        child: NavigationBar(
+          selectedIndex: i,
+          onDestinationSelected: (v) => setState(() => _tab = v),
+          destinations: [for (final p in pages) p.$2],
+        ),
       ),
     );
   }

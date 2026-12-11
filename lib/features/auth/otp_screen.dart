@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_error.dart';
 import '../../data/providers.dart';
+import '../common/theme.dart';
+import '../common/widgets.dart';
 
 /// 4-digit OTP from the login email; valid 5 minutes.
 class OtpScreen extends ConsumerStatefulWidget {
@@ -57,6 +59,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     });
     try {
       await ref.read(authProvider.notifier).verifyOtp(widget.email, _otp.text);
+      FocusManager.instance.primaryFocus?.unfocus(); // close the keyboard before the home screen
       if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.display);
@@ -71,8 +74,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       await widget.resend();
       _startTimer();
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('A new code was sent to your email.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('A new code was sent to your email.')),
+        );
       }
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.display);
@@ -90,39 +94,97 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       appBar: AppBar(title: const Text('Verify login')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
           children: [
-            Text('We sent a 4-digit code to', style: t.textTheme.bodyLarge),
-            Text(widget.email, style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 24),
-            TextField(
-              key: const Key('otp'),
-              controller: _otp,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              maxLength: 4,
-              textAlign: TextAlign.center,
-              style: t.textTheme.headlineMedium?.copyWith(letterSpacing: 16),
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(counterText: '', hintText: '••••'),
-              onChanged: (v) {
-                if (v.length == 4) _verify();
-              },
+            Text(
+              'STEP 2 OF 2 · VERIFY',
+              style: Aqua.monoSm.copyWith(color: Aqua.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
-            Text(_left > 0 ? 'Code valid for $mm:$ss' : 'The code has expired. Send a new one.',
-                textAlign: TextAlign.center, style: t.textTheme.bodySmall),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: t.colorScheme.error)),
-            ],
-            const SizedBox(height: 24),
-            FilledButton(
-              key: const Key('verify'),
-              onPressed: _busy ? null : _verify,
-              child: const Text('Verify'),
+            Text('Enter your code', style: t.textTheme.headlineMedium),
+            const SizedBox(height: 6),
+            Text(
+              'We sent a 4-digit code to',
+              style: t.textTheme.bodyMedium?.copyWith(
+                color: Aqua.onSurfaceVariant,
+              ),
             ),
-            TextButton(onPressed: _busy ? null : _resend, child: const Text('Send a new code')),
+            Text(widget.email, style: t.textTheme.titleMedium),
+            const SizedBox(height: 24),
+            AquaCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const FieldLabel('Single-use code'),
+                  TextField(
+                    key: const Key('otp'),
+                    controller: _otp,
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    maxLength: 4,
+                    textAlign: TextAlign.center,
+                    style: Aqua.monoMd.copyWith(
+                      fontSize: 28,
+                      height: 1.2,
+                      letterSpacing: 20,
+                    ),
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(
+                      counterText: '',
+                      hintText: '••••',
+                    ),
+                    onChanged: (v) {
+                      if (v.length == 4) _verify();
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        _left > 0
+                            ? Icons.timer_outlined
+                            : Icons.timer_off_outlined,
+                        size: 16,
+                        color: _left > 0 ? Aqua.onSurfaceVariant : Aqua.error,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          _left > 0
+                              ? 'Code valid for $mm:$ss'
+                              : 'The code has expired. Send a new one.',
+                          style: t.textTheme.bodySmall?.copyWith(
+                            color: _left > 0
+                                ? Aqua.onSurfaceVariant
+                                : Aqua.error,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 16),
+                    NoteBox(
+                      _error!,
+                      icon: Icons.error_outline,
+                      tone: Tone.error,
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    key: const Key('verify'),
+                    onPressed: _busy ? null : _verify,
+                    child: const Text('Verify'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: _busy ? null : _resend,
+                    child: const Text('Send a new code'),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

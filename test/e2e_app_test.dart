@@ -2,6 +2,7 @@
 // (FakeAuthRepository + FakeAquaApi). Time is faked, so the 30 s polling,
 // 2 s command polling and pump countdown all run in milliseconds.
 import 'package:aqua_communica/app.dart';
+import 'package:aqua_communica/core/config.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
 import 'package:aqua_communica/data/fake_aqua_api.dart';
 import 'package:aqua_communica/data/providers.dart';
@@ -11,18 +12,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-Future<void> boot(WidgetTester t) async {
+Future<void> boot(
+  WidgetTester t, {
+  AppFlavor flavor = AppFlavor.customer,
+}) async {
   t.view.physicalSize = const Size(1080, 2400);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
-  await t.pumpWidget(ProviderScope(
-    overrides: [
-      authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
-      // clock.now() follows the test's fake time.
-      aquaApiProvider.overrideWithValue(FakeAquaApi(clock: () => clock.now())),
-    ],
-    child: const AquaApp(),
-  ));
+  await t.pumpWidget(
+    ProviderScope(
+      overrides: [
+        flavorProvider.overrideWithValue(flavor),
+        authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        // clock.now() follows the test's fake time.
+        aquaApiProvider.overrideWithValue(
+          FakeAquaApi(clock: () => clock.now()),
+        ),
+      ],
+      child: const AquaApp(),
+    ),
+  );
   await t.pumpAndSettle();
 }
 
@@ -33,9 +42,16 @@ Future<void> settle(WidgetTester t, [int seconds = 1]) async {
   }
 }
 
-Future<void> login(WidgetTester t, String email, {String password = 'pw'}) async {
+Future<void> login(
+  WidgetTester t,
+  String email, {
+  String password = 'pw',
+}) async {
   await t.enterText(find.byKey(const Key('email')), email);
-  await t.enterText(find.byKey(const Key('password')), password);
+  // Only the staff app asks for a password.
+  if (find.byKey(const Key('password')).evaluate().isNotEmpty) {
+    await t.enterText(find.byKey(const Key('password')), password);
+  }
   await t.tap(find.byKey(const Key('login')));
   await settle(t);
 }
@@ -73,8 +89,47 @@ bool enabled(WidgetTester t, Key k) {
 
 void main() {
   group('Login', () {
-    testWidgets('form validation', (t) async {
+    testWidgets('customer app: email only, no password field', (t) async {
       await boot(t);
+      expect(find.byKey(const Key('password')), findsNothing);
+      expect(find.text('Send OTP'), findsOneWidget);
+      await t.tap(find.byKey(const Key('login')));
+      await t.pump();
+      expect(find.text('Enter a valid email address.'), findsOneWidget);
+      await done(t);
+    });
+
+    testWidgets('customer app turns away staff accounts', (t) async {
+      await boot(t);
+      await login(t, 'production@x.in');
+      await otp(t, '1234');
+      expect(
+        find.text(
+          'This account is for AQUA staff. Please use the AQUA Staff app.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Register device'), findsNothing);
+      await done(t);
+    });
+
+    testWidgets('staff app turns away customer accounts', (t) async {
+      await boot(t, flavor: AppFlavor.staff);
+      await login(t, 'customer@x.in');
+      expect(find.text('Verify login'), findsNothing); // staff: no OTP
+      expect(
+        find.text(
+          'This is a customer account. Please use the AQUA COMMUNICA app.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('My tanks'), findsNothing);
+      await done(t);
+    });
+
+    testWidgets('staff app: form validation', (t) async {
+      await boot(t, flavor: AppFlavor.staff);
+      expect(find.text('Sign in to AQUA Staff'), findsOneWidget);
       await t.tap(find.byKey(const Key('login')));
       await t.pump();
       expect(find.text('Enter a valid email address.'), findsOneWidget);
@@ -82,9 +137,9 @@ void main() {
       await done(t);
     });
 
-    testWidgets('wrong password shows server message', (t) async {
-      await boot(t);
-      await login(t, 'customer@x.in', password: 'wrong');
+    testWidgets('staff app: wrong password shows server message', (t) async {
+      await boot(t, flavor: AppFlavor.staff);
+      await login(t, 'dealer@x.in', password: 'wrong');
       expect(find.text('Invalid email or password.'), findsOneWidget);
       expect(find.text('Verify login'), findsNothing);
       await done(t);
@@ -109,7 +164,10 @@ void main() {
       await boot(t);
       await login(t, 'customer@x.in');
       await t.pump(const Duration(seconds: 301));
-      expect(find.text('The code has expired. Send a new one.'), findsOneWidget);
+      expect(
+        find.text('The code has expired. Send a new one.'),
+        findsOneWidget,
+      );
       await done(t);
     });
 
@@ -157,48 +215,66 @@ void main() {
       await done(t);
     });
 
-    testWidgets('tank detail: battery, online, pump START/STOP and result texts', (t) async {
-      await signIn(t);
-      await tapText(t, 'Home – overhead tank');
-      expect(textOf(t, const Key('levelText')), '50 %');
-      expect(textOf(t, const Key('battText')), '3.05 V');
-      expect(find.text('Low – plan a replacement'), findsOneWidget); // ≤ 3.20 V
-      expect(find.text('Online'), findsOneWidget);
-      expect(find.text('No inflow'), findsOneWidget);
-      expect(textOf(t, const Key('pumpPhase')), 'IDLE');
-      expect(enabled(t, const Key('pumpStart')), isTrue);
+    testWidgets(
+      'tank detail: battery, online, pump START/STOP and result texts',
+      (t) async {
+        await signIn(t);
+        await tapText(t, 'Home – overhead tank');
+        expect(textOf(t, const Key('levelText')), '50 %');
+        expect(textOf(t, const Key('battText')), '3.05 V');
+        expect(
+          find.text('Low – plan a replacement'),
+          findsOneWidget,
+        ); // ≤ 3.20 V
+        expect(find.text('Online'), findsOneWidget);
+        expect(find.text('No inflow'), findsOneWidget);
+        expect(textOf(t, const Key('pumpPhase')), 'IDLE');
+        expect(enabled(t, const Key('pumpStart')), isTrue);
 
-      // START -> OK with countdown.
-      await t.tap(find.byKey(const Key('pumpStart')));
-      await t.pump(const Duration(milliseconds: 300));
-      expect(textOf(t, const Key('pumpResult')), 'Starting…');
-      await t.pump(const Duration(seconds: 4));
-      await settle(t);
-      expect(textOf(t, const Key('pumpResult')), 'OK');
-      expect(textOf(t, const Key('pumpPhase')), startsWith('RUNNING'));
-      final before = textOf(t, const Key('pumpPhase'));
-      await t.pump(const Duration(seconds: 3));
-      expect(textOf(t, const Key('pumpPhase')), isNot(before)); // countdown ticks
+        // START -> OK with countdown.
+        await t.ensureVisible(find.byKey(const Key('pumpStart')));
+        await t.pump();
+        await t.tap(find.byKey(const Key('pumpStart')));
+        await t.pump(const Duration(milliseconds: 300));
+        expect(textOf(t, const Key('pumpResult')), 'Starting…');
+        await t.pump(const Duration(seconds: 4));
+        await settle(t);
+        expect(textOf(t, const Key('pumpResult')), 'OK');
+        expect(textOf(t, const Key('pumpPhase')), startsWith('RUNNING'));
+        final before = textOf(t, const Key('pumpPhase'));
+        await t.pump(const Duration(seconds: 3));
+        expect(
+          textOf(t, const Key('pumpPhase')),
+          isNot(before),
+        ); // countdown ticks
 
-      // STOP -> OK, then stop hold disables START.
-      await t.tap(find.byKey(const Key('pumpStop')));
-      await t.pump(const Duration(seconds: 5));
-      await settle(t);
-      expect(textOf(t, const Key('pumpResult')), 'OK');
-      expect(textOf(t, const Key('pumpPhase')), 'STOPPING (stop hold)');
-      expect(enabled(t, const Key('pumpStart')), isFalse);
-      expect(find.text('Start not available: Pump is in stop hold, try later'), findsOneWidget);
+        // STOP -> OK, then stop hold disables START.
+        await t.ensureVisible(find.byKey(const Key('pumpStop')));
+        await t.pump();
+        await t.tap(find.byKey(const Key('pumpStop')));
+        await t.pump(const Duration(seconds: 5));
+        await settle(t);
+        expect(textOf(t, const Key('pumpResult')), 'OK');
+        expect(textOf(t, const Key('pumpPhase')), 'STOPPING (stop hold)');
+        expect(enabled(t, const Key('pumpStart')), isFalse);
+        expect(
+          find.text('Start not available: Pump is in stop hold, try later'),
+          findsOneWidget,
+        );
 
-      // After the hold, a second STOP -> "Pump is not running".
-      await t.pump(const Duration(seconds: 70));
-      await settle(t);
-      expect(textOf(t, const Key('pumpPhase')), 'IDLE');
-      await t.tap(find.byKey(const Key('pumpStop')));
-      await t.pump(const Duration(seconds: 5));
-      await settle(t);
-      expect(textOf(t, const Key('pumpResult')), 'Pump is not running');
-      await done(t);
-    });
+        // After the hold, a second STOP -> "Pump is not running".
+        await t.pump(const Duration(seconds: 70));
+        await settle(t);
+        expect(textOf(t, const Key('pumpPhase')), 'IDLE');
+        await t.ensureVisible(find.byKey(const Key('pumpStop')));
+        await t.pump();
+        await t.tap(find.byKey(const Key('pumpStop')));
+        await t.pump(const Duration(seconds: 5));
+        await settle(t);
+        expect(textOf(t, const Key('pumpResult')), 'Pump is not running');
+        await done(t);
+      },
+    );
 
     testWidgets('full tank: START disabled with "Tank is full"', (t) async {
       await signIn(t);
@@ -211,20 +287,26 @@ void main() {
       await done(t);
     });
 
-    testWidgets('stale tank: grey No data, no inflow, offline gateway, critical battery', (t) async {
-      await signIn(t);
-      await tapText(t, 'Office terrace tank');
-      expect(textOf(t, const Key('levelText')), 'No data');
-      expect(find.text('Water flowing in'), findsNothing);
-      expect(find.text('No inflow'), findsNothing);
-      expect(find.text('Offline'), findsOneWidget);
-      expect(find.textContaining('Last seen'), findsOneWidget);
-      expect(find.text('Critical – replace the battery'), findsOneWidget);
-      expect(find.text('COMM_LOSS'), findsOneWidget);
-      expect(enabled(t, const Key('pumpStart')), isFalse);
-      expect(find.text('Start not available: No fresh level data'), findsOneWidget);
-      await done(t);
-    });
+    testWidgets(
+      'stale tank: grey No data, no inflow, offline gateway, critical battery',
+      (t) async {
+        await signIn(t);
+        await tapText(t, 'Office terrace tank');
+        expect(textOf(t, const Key('levelText')), 'No data');
+        expect(find.text('Water flowing in'), findsNothing);
+        expect(find.text('No inflow'), findsNothing);
+        expect(find.text('Offline'), findsOneWidget);
+        expect(find.textContaining('Last seen'), findsOneWidget);
+        expect(find.text('Critical – replace the battery'), findsOneWidget);
+        expect(find.text('COMM_LOSS'), findsOneWidget);
+        expect(enabled(t, const Key('pumpStart')), isFalse);
+        expect(
+          find.text('Start not available: No fresh level data'),
+          findsOneWidget,
+        );
+        await done(t);
+      },
+    );
 
     testWidgets('history: 24 h and 7 days chart', (t) async {
       await signIn(t);
@@ -232,13 +314,24 @@ void main() {
       await tapText(t, 'Level history');
       expect(find.text('History – Home – overhead tank'), findsOneWidget);
       expect(find.byType(LineChart), findsOneWidget);
-      final day = t.widget<LineChart>(find.byType(LineChart)).data.lineBarsData.first;
+      final day = t
+          .widget<LineChart>(find.byType(LineChart))
+          .data
+          .lineBarsData
+          .first;
       expect(day.isStepLineChart, isTrue);
       expect(day.spots.length, 24 * 12); // 5 min buckets
       await tapText(t, '7 days');
-      final week = t.widget<LineChart>(find.byType(LineChart)).data.lineBarsData.first;
+      final week = t
+          .widget<LineChart>(find.byType(LineChart))
+          .data
+          .lineBarsData
+          .first;
       expect(week.spots.length, 7 * 24); // 1 h buckets
-      expect(week.spots.every((s) => const [0, 25, 50, 75, 100].contains(s.y)), isTrue);
+      expect(
+        week.spots.every((s) => const [0, 25, 50, 75, 100].contains(s.y)),
+        isTrue,
+      );
       await done(t);
     });
 
@@ -256,7 +349,10 @@ void main() {
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField).last, 'Gateway power checked');
       await tapText(t, 'Acknowledge');
-      expect(find.textContaining('acknowledged: Gateway power checked'), findsOneWidget);
+      expect(
+        find.textContaining('acknowledged: Gateway power checked'),
+        findsOneWidget,
+      );
       expect(find.text('Ack'), findsOneWidget);
       await done(t);
     });
@@ -280,7 +376,10 @@ void main() {
       final c = ProviderScope.containerOf(t.element(find.byType(AquaApp)));
       c.read(authProvider.notifier).expired();
       await settle(t);
-      expect(find.text('Your session has ended. Please log in again.'), findsOneWidget);
+      expect(
+        find.text('Your session has ended. Please log in again.'),
+        findsOneWidget,
+      );
       await done(t);
     });
 
@@ -298,9 +397,9 @@ void main() {
 
   group('Production', () {
     testWidgets('register device: validation, success, duplicate', (t) async {
-      await boot(t);
-      await login(t, 'production@x.in');
-      await otp(t, '1234');
+      await boot(t, flavor: AppFlavor.staff);
+      await login(t, 'production@x.in'); // password only, no OTP
+      expect(find.text('Verify login'), findsNothing);
       expect(find.text('Register device'), findsOneWidget);
       expect(find.text('Tanks'), findsNothing);
       expect(find.text('Alerts'), findsNothing);
@@ -316,9 +415,7 @@ void main() {
       expect(find.text('Provide a valid device UUID.'), findsOneWidget);
 
       await t.enterText(fields.at(2), '11111111-2222-4333-8444-555555555555');
-      await t.tap(find.byType(DropdownButtonFormField<String>));
-      await t.pumpAndSettle();
-      await t.tap(find.text('Receiver').last);
+      await t.tap(find.text('Receiver').last); // product role chip
       await t.pumpAndSettle();
       await tapKey(t, const Key('registerSubmit'));
       expect(find.text('Registered SN-0001'), findsOneWidget);
@@ -327,7 +424,10 @@ void main() {
       await t.enterText(fields.at(0), 'SN-0001');
       await t.enterText(fields.at(1), 'abc');
       await tapKey(t, const Key('registerSubmit'));
-      expect(find.text('Device with this serial number already exists.'), findsOneWidget);
+      expect(
+        find.text('Device with this serial number already exists.'),
+        findsOneWidget,
+      );
       await done(t);
     });
   });

@@ -12,13 +12,24 @@ import 'models.dart';
 
 /// Live APK auth endpoints (AquaCommunica server, 9 Dec 2026):
 /// - POST /AQUACOMMUNICA/apk-1/login/            -> emails a 4-digit OTP
+/// - POST AppConfig.customerOtpPath                -> same, email only (customer app; pending)
 /// - POST /AQUACOMMUNICA/apk-1/login/verify-otp/ -> user + tokens
 /// - POST /AQUACOMMUNICA/apk-1/logout/           -> blacklists refresh
 /// - POST /AQUACOMMUNICA/apk-1/register-device/  -> production role only
 abstract class AuthRepository {
-  /// Starts login. Throws [ApiError]; `isSessionActive` means ask the user
-  /// and retry with force = true.
-  Future<void> login({required String email, required String password, bool force = false});
+  /// Staff password sign-in. Returns the user when the server signs in
+  /// directly (no OTP), or null when it emailed an OTP instead (the live
+  /// `apk-1/login/` still does): then call [verifyOtp].
+  /// Throws [ApiError]; `isSessionActive` means ask, then retry with force.
+  Future<AppUser?> login({
+    required String email,
+    required String password,
+    bool force = false,
+  });
+
+  /// Customer flavor: emails an OTP for [email] without a password.
+  /// Same errors as [login], including `isSessionActive`.
+  Future<void> requestOtp({required String email, bool force = false});
   Future<AppUser> verifyOtp({required String email, required String otp});
   Future<void> logout();
   Future<AppUser?> restore();
@@ -47,7 +58,7 @@ const deviceTypes = <String, String>{
 
 class HttpAuthRepository implements AuthRepository {
   HttpAuthRepository(this._dio, this._tokens, [FlutterSecureStorage? s])
-      : _store = s ?? const FlutterSecureStorage();
+    : _store = s ?? const FlutterSecureStorage();
 
   final Dio _dio;
   final TokenStore _tokens;
@@ -68,7 +79,11 @@ class HttpAuthRepository implements AuthRepository {
 
   Future<Map> _post(String path, Object body, {bool auth = true}) async {
     try {
-      final r = await _dio.post(path, data: body, options: auth ? null : AuthInterceptor.noAuth());
+      final r = await _dio.post(
+        path,
+        data: body,
+        options: auth ? null : AuthInterceptor.noAuth(),
+      );
       return r.data as Map;
     } on DioException catch (e) {
       throw ApiError.fromDio(e);
@@ -76,22 +91,50 @@ class HttpAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> login({required String email, required String password, bool force = false}) async {
-    await _post('${AppConfig.apkPrefix}/login/', {
+  Future<AppUser?> login({
+    required String email,
+    required String password,
+    bool force = false,
+  }) async {
+    final body = await _post(AppConfig.staffLoginPath, {
       'email': email.trim(),
       'password': password,
+      'uid': await _installId(),
+      'force': force,
+    }, auth: false);
+    final data = body['data'];
+    if (data is Map && data['tokens'] is Map) return _signedIn(data);
+    return null;
+  }
+
+  @override
+  Future<void> requestOtp({required String email, bool force = false}) async {
+    await _post(AppConfig.customerOtpPath, {
+      'email': email.trim(),
       'uid': await _installId(),
       'force': force,
     }, auth: false);
   }
 
   @override
-  Future<AppUser> verifyOtp({required String email, required String otp}) async {
-    final body = await _post('${AppConfig.apkPrefix}/login/verify-otp/',
-        {'email': email.trim(), 'otp': otp}, auth: false);
-    final data = body['data'] as Map;
+  Future<AppUser> verifyOtp({
+    required String email,
+    required String otp,
+  }) async {
+    final body = await _post('${AppConfig.apkPrefix}/login/verify-otp/', {
+      'email': email.trim(),
+      'otp': otp,
+    }, auth: false);
+    return _signedIn(body['data'] as Map);
+  }
+
+  /// Stores tokens and user from `{user, tokens}`.
+  Future<AppUser> _signedIn(Map data) async {
     final tokens = data['tokens'] as Map;
-    await _tokens.save(access: tokens['access'] as String, refresh: tokens['refresh'] as String);
+    await _tokens.save(
+      access: tokens['access'] as String,
+      refresh: tokens['refresh'] as String,
+    );
     final user = AppUser.fromJson(data['user'] as Map);
     await _store.write(key: _kUser, value: jsonEncode(user.toJson()));
     return user;
@@ -101,7 +144,8 @@ class HttpAuthRepository implements AuthRepository {
   Future<void> logout() async {
     final refresh = await _tokens.refresh;
     try {
-      if (refresh != null) await _post('${AppConfig.apkPrefix}/logout/', {'refresh': refresh});
+      if (refresh != null)
+        await _post('${AppConfig.apkPrefix}/logout/', {'refresh': refresh});
     } on ApiError {
       // Session already gone on the server: still clear locally.
     } finally {
@@ -132,11 +176,16 @@ class HttpAuthRepository implements AuthRepository {
       'device_type': deviceType,
     });
     final d = body['data'] as Map;
-    return RegisteredDevice((d['id'] as num).toInt(), '${d['serial_number']}', '${d['device_type']}');
+    return RegisteredDevice(
+      (d['id'] as num).toInt(),
+      '${d['serial_number']}',
+      '${d['device_type']}',
+    );
   }
 }
 
 /// Offline stand-in for demos and widget tests. Any email works; OTP is 1234.
+/// Staff (password) sign-in succeeds at once, with no OTP.
 /// role is taken from the email prefix: production@, dealer@, ... else parent_user.
 class FakeAuthRepository implements AuthRepository {
   AppUser? _user;
@@ -144,31 +193,68 @@ class FakeAuthRepository implements AuthRepository {
   final _serials = <String>{};
 
   @override
-  Future<void> login({required String email, required String password, bool force = false}) async {
+  Future<AppUser?> login({
+    required String email,
+    required String password,
+    bool force = false,
+  }) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    if (password.isEmpty) throw ApiError('Invalid email or password.', status: 401);
-    if (password == 'wrong') throw ApiError('Invalid email or password.', status: 401, code: 'authentication_failed');
+    if (password.isEmpty)
+      throw ApiError('Invalid email or password.', status: 401);
+    if (password == 'wrong')
+      throw ApiError(
+        'Invalid email or password.',
+        status: 401,
+        code: 'authentication_failed',
+      );
     // busy@… simulates an account logged in on another phone (HTTP 409).
     if (email.startsWith('busy') && !force) {
-      throw ApiError('This account is already logged in on another device.',
-          status: 409, code: 'session_active');
+      throw ApiError(
+        'This account is already logged in on another device.',
+        status: 409,
+        code: 'session_active',
+      );
+    }
+    return _user = _userFor(email);
+  }
+
+  @override
+  Future<void> requestOtp({required String email, bool force = false}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (email.startsWith('unknown')) {
+      throw ApiError('No account found for this email.', status: 404);
+    }
+    if (email.startsWith('busy') && !force) {
+      throw ApiError(
+        'This account is already logged in on another device.',
+        status: 409,
+        code: 'session_active',
+      );
     }
     _pendingEmail = email.trim();
   }
 
   @override
-  Future<AppUser> verifyOtp({required String email, required String otp}) async {
+  Future<AppUser> verifyOtp({
+    required String email,
+    required String otp,
+  }) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     if (otp != '1234' || _pendingEmail != email.trim()) {
       throw ApiError('Invalid or expired OTP.', status: 401);
     }
+    return _user = _userFor(email);
+  }
+
+  /// Role from the email prefix: customer@, family@, production@, dealer@ …
+  AppUser _userFor(String email) {
     final prefix = email.split('@').first;
     final role = UserRole.parse(switch (prefix) {
       'customer' => 'parent_user',
       'family' => 'child_user',
       _ => prefix,
     });
-    return _user = AppUser(
+    return AppUser(
       id: 1,
       email: email,
       firstName: 'Demo',
@@ -192,9 +278,13 @@ class FakeAuthRepository implements AuthRepository {
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     if (!_serials.add(serialNumber)) {
-      throw ApiError('Device registration failed.', status: 400, fieldErrors: {
-        'serial_number': ['Device with this serial number already exists.'],
-      });
+      throw ApiError(
+        'Device registration failed.',
+        status: 400,
+        fieldErrors: {
+          'serial_number': ['Device with this serial number already exists.'],
+        },
+      );
     }
     return RegisteredDevice(41 + _serials.length, serialNumber, deviceType);
   }

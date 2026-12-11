@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/api_error.dart';
 import '../../core/config.dart';
 import '../../data/providers.dart';
+import '../common/theme.dart';
+import '../common/widgets.dart';
 import 'otp_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -34,15 +36,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _busy = true;
       _error = null;
     });
+    final auth = ref.read(authProvider.notifier);
+    // Customers: email, then the emailed OTP. Staff: email + password, no OTP,
+    // unless the server still answers the password with an OTP.
+    Future<bool> start() async {
+      if (!ref.read(flavorProvider).usesPassword) {
+        await auth.requestOtp(_email.text, force: force);
+        return true;
+      }
+      return auth.login(_email.text, _password.text, force: force);
+    }
+
     try {
-      await ref.read(authProvider.notifier).login(_email.text, _password.text, force: force);
-      if (!mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => OtpScreen(
-          email: _email.text.trim(),
-          resend: () => ref.read(authProvider.notifier).login(_email.text, _password.text, force: force),
+      final needsOtp = await start();
+      if (!needsOtp || !mounted) return; // signed in: the app shows home
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => OtpScreen(email: _email.text.trim(), resend: start),
         ),
-      ));
+      );
     } on ApiError catch (e) {
       if (!mounted) return;
       if (e.isSessionActive && !force) {
@@ -50,10 +62,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           context: context,
           builder: (c) => AlertDialog(
             title: const Text('Already logged in'),
-            content: Text('${e.message}\n\nLog in here and end the other session?'),
+            content: Text(
+              '${e.message}\n\nLog in here and end the other session?',
+            ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Log in here')),
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('Log in here'),
+              ),
             ],
           ),
         );
@@ -69,11 +89,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    final flavor = ref.watch(flavorProvider);
+    final staff = flavor.usesPassword;
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Form(
@@ -81,58 +103,150 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(Icons.water_drop, size: 64, color: t.colorScheme.primary),
-                    const SizedBox(height: 8),
-                    Text('AQUA COMMUNICA',
-                        textAlign: TextAlign.center,
-                        style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-                    Text('Water level and pump control',
-                        textAlign: TextAlign.center, style: t.textTheme.bodyMedium),
-                    const SizedBox(height: 32),
-                    if (widget.notice != null) _Banner(widget.notice!, t.colorScheme.secondaryContainer),
-                    TextFormField(
-                      key: const Key('email'),
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      decoration: const InputDecoration(labelText: 'Email'),
-                      validator: (v) =>
-                          (v == null || !v.contains('@')) ? 'Enter a valid email address.' : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      key: const Key('password'),
-                      controller: _password,
-                      obscureText: _hide,
-                      autofillHints: const [AutofillHints.password],
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        suffixIcon: IconButton(
-                          icon: Icon(_hide ? Icons.visibility : Icons.visibility_off),
-                          onPressed: () => setState(() => _hide = !_hide),
+                    Row(
+                      children: [
+                        const BrandMark(),
+                        if (staff) ...[
+                          const SizedBox(width: 10),
+                          const StatusPill('STAFF', tone: Tone.warning),
+                        ],
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            textAlign: TextAlign.end,
+                            overflow: TextOverflow.ellipsis,
+                            staff ? 'SIGN IN' : 'STEP 1 OF 2 · SIGN IN',
+                            style: Aqua.monoSm.copyWith(
+                              color: Aqua.onSurfaceVariant,
+                            ),
+                          ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 40),
+                    Text(
+                      'Sign in to ${flavor.appName}',
+                      style: t.textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      staff ? 'Enter your work email and password.' : 'Enter your email. We will send you a single-use code to access your tanks.',
+                      style: t.textTheme.bodyMedium?.copyWith(
+                        color: Aqua.onSurfaceVariant,
                       ),
-                      validator: (v) => (v == null || v.isEmpty) ? 'Enter your password.' : null,
-                      onFieldSubmitted: (_) => _submit(),
+                    ),
+                    const SizedBox(height: 24),
+                    if (widget.notice != null) ...[
+                      NoteBox(
+                        widget.notice!,
+                        icon: Icons.info_outline,
+                        tone: Tone.primary,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    AquaCard(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const FieldLabel('Email address'),
+                          TextFormField(
+                            key: const Key('email'),
+                            controller: _email,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.email],
+                            decoration: const InputDecoration(
+                              hintText: 'name@example.com',
+                              prefixIcon: Icon(Icons.mail_outline, size: 20),
+                            ),
+                            validator: (v) => (v == null || !v.contains('@'))
+                                ? 'Enter a valid email address.'
+                                : null,
+                          ),
+                          if (staff) ...[
+                            const SizedBox(height: 16),
+                            const FieldLabel('Password'),
+                            TextFormField(
+                              key: const Key('password'),
+                              controller: _password,
+                              obscureText: _hide,
+                              autofillHints: const [AutofillHints.password],
+                              decoration: InputDecoration(
+                                hintText: 'Your password',
+                                prefixIcon: const Icon(
+                                  Icons.lock_outline,
+                                  size: 20,
+                                ),
+                                suffixIcon: IconButton(
+                                  tooltip: _hide
+                                      ? 'Show password'
+                                      : 'Hide password',
+                                  icon: Icon(
+                                    _hide
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                  ),
+                                  onPressed: () =>
+                                      setState(() => _hide = !_hide),
+                                ),
+                              ),
+                              validator: (v) => (v == null || v.isEmpty)
+                                  ? 'Enter your password.'
+                                  : null,
+                              onFieldSubmitted: (_) => _submit(),
+                            ),
+                          ],
+                          const SizedBox(height: 6),
+                          Text(
+                            staff
+                                ? 'Staff accounts sign in with a password. No code is needed.'
+                                : 'No password needed: the code is sent to this email.',
+                            style: t.textTheme.bodySmall?.copyWith(
+                              color: Aqua.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          if (_error != null) ...[
+                            NoteBox(
+                              _error!,
+                              icon: Icons.error_outline,
+                              tone: Tone.error,
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                          FilledButton(
+                            key: const Key('login'),
+                            onPressed: _busy ? null : _submit,
+                            child: _busy
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text(staff ? 'Sign in' : 'Send OTP'),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 16),
-                    if (_error != null) _Banner(_error!, t.colorScheme.errorContainer),
-                    FilledButton(
-                      key: const Key('login'),
-                      onPressed: _busy ? null : _submit,
-                      child: _busy
-                          ? const SizedBox(
-                              height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('Log in'),
+                    const NoteBox(
+                      'Device keys stay inside factory-provisioned hardware. '
+                      'Your account only stores who may see and control your tanks.',
                     ),
                     if (AppConfig.useFakeAuth || AppConfig.useFakeData) ...[
                       const SizedBox(height: 24),
                       Text(
                         AppConfig.useFakeAuth
-                            ? 'Demo mode: any email, OTP 1234. Use production@… to see device registration.'
+                            ? (staff
+                                  ? 'Demo mode: production@, dealer@ or executive@…, any password.'
+                                  : 'Demo mode: customer@ or family@…, OTP 1234.')
                             : 'Demo data is on for tanks, alerts and pump.',
                         textAlign: TextAlign.center,
-                        style: t.textTheme.bodySmall,
+                        style: t.textTheme.bodySmall?.copyWith(
+                          color: Aqua.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ],
@@ -144,18 +258,4 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
     );
   }
-}
-
-class _Banner extends StatelessWidget {
-  const _Banner(this.text, this.color);
-  final String text;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
-        child: Text(text),
-      );
 }

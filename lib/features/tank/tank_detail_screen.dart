@@ -7,6 +7,7 @@ import '../../data/level_rules.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../data/pump_controller.dart';
+import '../common/theme.dart';
 import '../common/widgets.dart';
 import '../history/history_screen.dart';
 
@@ -20,30 +21,52 @@ class TankDetailScreen extends ConsumerWidget {
     final rx = site.byCls('RX');
     final tx = site.byCls('TX');
     return Scaffold(
-      appBar: AppBar(title: Text(site.name)),
+      appBar: AppBar(title: AquaTitle(site.name, subtitle: site.location)),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(levelProvider(site.siteId)),
         child: level.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) =>
-              ListView(children: [ErrorView(e, onRetry: () => ref.invalidate(levelProvider(site.siteId)))]),
+          error: (e, _) => ListView(
+            children: [
+              ErrorView(
+                e,
+                onRetry: () => ref.invalidate(levelProvider(site.siteId)),
+              ),
+            ],
+          ),
           data: (l) {
             final v = LevelView(l);
-            return ListView(padding: const EdgeInsets.all(16), children: [
-              _LevelCard(v),
-              const SizedBox(height: 12),
-              _InfoCard(v, site),
-              const SizedBox(height: 12),
-              if (rx != null) _PumpCard(v, rx.uid),
-              const SizedBox(height: 12),
-              if (tx != null)
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.show_chart),
-                  label: const Text('Level history'),
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => HistoryScreen(txUid: tx.uid, title: site.name))),
-                ),
-            ]);
+            // Five cards: build them all, so nothing waits on scrolling.
+            return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _LiveStrip(v, site),
+                  const SizedBox(height: 12),
+                  _LevelCard(v, tx?.uid),
+                  const SizedBox(height: 12),
+                  if (rx != null) ...[
+                    _PumpCard(v, rx.uid),
+                    const SizedBox(height: 12),
+                  ],
+                  _InfoCard(v, site),
+                  const SizedBox(height: 16),
+                  if (tx != null)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.show_chart),
+                      label: const Text('Level history'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              HistoryScreen(txUid: tx.uid, title: site.name),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
           },
         ),
       ),
@@ -51,44 +74,140 @@ class TankDetailScreen extends ConsumerWidget {
   }
 }
 
-class _LevelCard extends StatelessWidget {
-  const _LevelCard(this.v);
+/// "Live · 18 s ago" strip with the uploading device.
+class _LiveStrip extends StatelessWidget {
+  const _LiveStrip(this.v, this.site);
   final LevelView v;
+  final Site site;
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
+    final at = v.l.at;
+    final link = site.byCls('GW') ?? site.byCls('RX');
+    return AquaCard(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        children: [
+          Flexible(
+            flex: 2,
+            child: StatusPill(
+              v.fresh
+                  ? 'Live${at != null ? ' · ${ago(at)}' : ''}'
+                  : 'Stale${at != null ? ' · ${ago(at)}' : ''}',
+              tone: v.fresh ? Tone.success : Tone.warning,
+              dot: true,
+            ),
+          ),
+          const SizedBox(width: 10),
+          if (link != null)
+            Expanded(
+              child: Text(
+                '${link.cls}-${link.uid}',
+                overflow: TextOverflow.ellipsis,
+                style: Aqua.monoSm.copyWith(color: Aqua.onSurfaceVariant),
+              ),
+            )
+          else
+            const Spacer(),
+        ],
+      ),
+    );
+  }
+}
+
+class _LevelCard extends StatelessWidget {
+  const _LevelCard(this.v, this.txUid);
+  final LevelView v;
+  final String? txUid;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final grey = v.shownLevel == null;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(children: [
-          TankGauge(level: v.shownLevel, size: 120),
-          const SizedBox(width: 24),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Water level', style: t.textTheme.labelLarge),
-              Text(
-                v.levelText,
-                key: const Key('levelText'),
-                style: (v.sensorFault ? t.textTheme.titleMedium : t.textTheme.displaySmall)?.copyWith(
-                  color: v.sensorFault ? t.colorScheme.error : (grey ? Colors.grey : t.colorScheme.primary),
-                  fontWeight: FontWeight.bold,
+    return AquaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Reported water level',
+                      style: t.labelLarge?.copyWith(
+                        color: Aqua.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      v.levelText,
+                      key: const Key('levelText'),
+                      style: (v.sensorFault ? t.titleLarge : t.displayMedium)
+                          ?.copyWith(
+                            color: v.sensorFault
+                                ? Aqua.error
+                                : (grey ? Aqua.outline : Aqua.onSurface),
+                          ),
+                    ),
+                    if (!grey)
+                      Text(
+                        bandLabel(v.shownLevel!),
+                        style: Aqua.monoSm.copyWith(color: Aqua.primary),
+                      ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 8),
               if (v.flowShown != null)
-                Row(children: [
-                  Icon(Icons.water, size: 18, color: v.flowShown! ? Colors.blue : Colors.grey),
-                  const SizedBox(width: 4),
-                  Flexible(child: Text(v.flowShown! ? 'Water flowing in' : 'No inflow')),
-                ]),
-              if (v.l.at != null)
-                Text('Updated ${ago(v.l.at!)}', style: t.textTheme.bodySmall),
-              if (v.l.lowAlarm && v.fresh) Text('Low water', style: TextStyle(color: t.colorScheme.error)),
-            ]),
+                StatusPill(
+                  v.flowShown! ? 'Water flowing in' : 'No inflow',
+                  tone: v.flowShown! ? Tone.primary : Tone.neutral,
+                  icon: v.flowShown! ? Icons.south : Icons.remove,
+                ),
+            ],
           ),
-        ]),
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TankGauge(level: v.shownLevel, size: 196, probes: true),
+              const SizedBox(width: 12),
+              Expanded(child: LevelBandLadder(level: v.shownLevel)),
+            ],
+          ),
+          if (v.l.lowAlarm && v.fresh) ...[
+            const SizedBox(height: 12),
+            const NoteBox(
+              'Low water',
+              icon: Icons.warning_amber,
+              tone: Tone.warning,
+            ),
+          ],
+          const SizedBox(height: 12),
+          const Divider(),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              if (txUid != null)
+                Expanded(
+                  child: Text(
+                    'TX-$txUid',
+                    overflow: TextOverflow.ellipsis,
+                    style: Aqua.monoSm.copyWith(color: Aqua.onSurfaceVariant),
+                  ),
+                )
+              else
+                const Spacer(),
+              if (v.l.at != null)
+                Text(
+                  'Updated ${ago(v.l.at!)}',
+                  style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -101,43 +220,116 @@ class _InfoCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final battColor = switch (v.battLevel) {
-      BatteryLevel.critical => Colors.red,
-      BatteryLevel.warning => Colors.orange,
-      BatteryLevel.ok => Colors.green,
+    final t = Theme.of(context).textTheme;
+    final battTone = switch (v.battLevel) {
+      BatteryLevel.critical => Tone.error,
+      BatteryLevel.warning => Tone.warning,
+      BatteryLevel.ok => Tone.success,
+    };
+    final battIcon = switch (v.battLevel) {
+      BatteryLevel.critical => Icons.battery_alert,
+      BatteryLevel.warning => Icons.battery_3_bar,
+      BatteryLevel.ok => Icons.battery_full,
     };
     // Online status comes from the device that uploads: Gateway if present, else Receiver.
     final link = site.byCls('GW') ?? site.byCls('RX');
-    return Card(
-      child: Column(children: [
-        ListTile(
-          leading: Icon(Icons.battery_std, color: battColor),
-          title: const Text('Transmitter battery'),
-          trailing: Text(v.battText, key: const Key('battText')),
-          subtitle: switch (v.battLevel) {
-            BatteryLevel.critical => const Text('Critical – replace the battery'),
-            BatteryLevel.warning => const Text('Low – plan a replacement'),
-            BatteryLevel.ok => null,
-          },
-        ),
-        if (link != null)
-          ref.watch(deviceProvider(link.uid)).when(
-                loading: () => const ListTile(title: Text('Connection'), trailing: Text('…')),
-                error: (e, _) => ListTile(title: const Text('Connection'), subtitle: Text(errorText(e))),
-                data: (d) => ListTile(
-                  leading: Icon(d.online ? Icons.wifi : Icons.wifi_off,
-                      color: d.online ? Colors.green : Colors.grey),
-                  title: Text(d.online ? 'Online' : 'Offline'),
-                  subtitle: !d.online && d.lastSeen != null ? Text('Last seen ${ago(d.lastSeen!)}') : null,
-                  trailing: Text('${d.cls} ${d.uid}'),
-                ),
+
+    Widget row(
+      IconData icon,
+      Tone tone,
+      Widget title, {
+      Widget? subtitle,
+      Widget? trailing,
+    }) {
+      final c = toneColors(tone);
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            IconTile(icon, color: c.fg, background: c.bg, size: 36),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DefaultTextStyle.merge(style: t.titleSmall, child: title),
+                  if (subtitle != null)
+                    DefaultTextStyle.merge(
+                      style: t.bodySmall?.copyWith(
+                        color: Aqua.onSurfaceVariant,
+                      ),
+                      child: subtitle,
+                    ),
+                ],
               ),
-        ListTile(
-          leading: const Icon(Icons.info_outline),
-          title: const Text('Receiver state'),
-          trailing: Text(v.l.state),
+            ),
+            if (trailing != null)
+              DefaultTextStyle.merge(
+                style: Aqua.monoMd.copyWith(color: Aqua.onSurface),
+                child: trailing,
+              ),
+          ],
         ),
-      ]),
+      );
+    }
+
+    return AquaCard(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Device health', style: t.titleLarge),
+          const SizedBox(height: 4),
+          row(
+            battIcon,
+            battTone,
+            const Text('Transmitter battery'),
+            subtitle: switch (v.battLevel) {
+              BatteryLevel.critical => const Text(
+                'Critical – replace the battery',
+              ),
+              BatteryLevel.warning => const Text('Low – plan a replacement'),
+              BatteryLevel.ok => null,
+            },
+            trailing: Text(v.battText, key: const Key('battText')),
+          ),
+          if (link != null) ...[
+            const Divider(),
+            ref
+                .watch(deviceProvider(link.uid))
+                .when(
+                  loading: () => row(
+                    Icons.wifi,
+                    Tone.neutral,
+                    const Text('Connection'),
+                    trailing: const Text('…'),
+                  ),
+                  error: (e, _) => row(
+                    Icons.wifi_off,
+                    Tone.error,
+                    const Text('Connection'),
+                    subtitle: Text(errorText(e)),
+                  ),
+                  data: (d) => row(
+                    d.online ? Icons.wifi : Icons.wifi_off,
+                    d.online ? Tone.success : Tone.neutral,
+                    Text(d.online ? 'Online' : 'Offline'),
+                    subtitle: !d.online && d.lastSeen != null
+                        ? Text('Last seen ${ago(d.lastSeen!)}')
+                        : null,
+                    trailing: Text('${d.cls} ${d.uid}'),
+                  ),
+                ),
+          ],
+          const Divider(),
+          row(
+            Icons.memory,
+            v.l.state == 'NORMAL' ? Tone.primary : Tone.warning,
+            const Text('Receiver state'),
+            trailing: Text(v.l.state),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -178,69 +370,176 @@ class _PumpCardState extends ConsumerState<_PumpCard> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
+    final t = Theme.of(context).textTheme;
     final ps = ref.watch(pumpProvider(widget.rxUid));
     final ctl = ref.read(pumpProvider(widget.rxUid).notifier);
     final phase = widget.v.l.pump.phase;
-    final (label, color) = switch (phase) {
-      PumpPhase.running => ('RUNNING  ${mmss(_left)}', Colors.green),
-      PumpPhase.stopping => ('STOPPING (stop hold)', Colors.orange),
-      PumpPhase.idle => ('IDLE', Colors.grey),
-      PumpPhase.unknown => ('—', Colors.grey),
+    final (label, tone) = switch (phase) {
+      PumpPhase.running => ('RUNNING  ${mmss(_left)}', Tone.success),
+      PumpPhase.stopping => ('STOPPING (stop hold)', Tone.warning),
+      PumpPhase.idle => ('IDLE', Tone.neutral),
+      PumpPhase.unknown => ('—', Tone.neutral),
     };
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Icon(Icons.settings_input_component, color: color),
-            const SizedBox(width: 8),
-            Text('Pump', style: t.textTheme.titleMedium),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(label,
-                  key: const Key('pumpPhase'),
-                  textAlign: TextAlign.end,
-                  style: TextStyle(color: color, fontWeight: FontWeight.bold)),
-            ),
-          ]),
-          const SizedBox(height: 16),
-          Row(children: [
-            Expanded(
-              child: FilledButton.icon(
-                key: const Key('pumpStart'),
-                icon: const Icon(Icons.play_arrow),
-                label: const Text('START'),
-                onPressed: ps.busy || !widget.v.canStart ? null : () => ctl.send('PUMP_START'),
+    final pill = toneColors(tone);
+    return AquaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Pump controller', style: t.headlineSmall),
+                    Text(
+                      'RX-${widget.rxUid}',
+                      style: Aqua.monoSm.copyWith(color: Aqua.onSurfaceVariant),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OutlinedButton.icon(
-                key: const Key('pumpStop'),
-                icon: const Icon(Icons.stop),
-                label: const Text('STOP'),
-                onPressed: ps.busy ? null : () => ctl.send('PUMP_STOP'),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: pill.bg,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: pill.fg,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      label,
+                      key: const Key('pumpPhase'),
+                      style: t.labelMedium?.copyWith(color: pill.fg),
+                    ),
+                  ],
+                ),
               ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Aqua.surfaceLow,
+              borderRadius: BorderRadius.circular(Aqua.r),
+              border: Border.all(color: Aqua.outlineVariant),
             ),
-          ]),
-          if (!widget.v.canStart && !ps.busy && widget.v.startBlockedReason != null) ...[
-            const SizedBox(height: 8),
-            Text('Start not available: ${widget.v.startBlockedReason}', style: t.textTheme.bodySmall),
+            child: Row(
+              children: [
+                Expanded(
+                  child: StatCell('State', switch (phase) {
+                    PumpPhase.running => 'RUNNING',
+                    PumpPhase.stopping => 'STOP HOLD',
+                    PumpPhase.idle => 'IDLE',
+                    PumpPhase.unknown => '—',
+                  }),
+                ),
+                Expanded(
+                  child: StatCell(
+                    'Time left',
+                    phase == PumpPhase.running ? mmss(_left) : '—',
+                  ),
+                ),
+                Expanded(
+                  child: StatCell(
+                    'Last command',
+                    ps.busy
+                        ? 'Sending'
+                        : (ps.ok == null ? '—' : (ps.ok! ? 'OK' : 'Failed')),
+                    valueColor: ps.ok == null
+                        ? null
+                        : (ps.ok! ? Aqua.success : Aqua.error),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  key: const Key('pumpStart'),
+                  onPressed: ps.busy || !widget.v.canStart
+                      ? null
+                      : () => ctl.send('PUMP_START'),
+                  child: const Text('Start pump'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  key: const Key('pumpStop'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Aqua.error,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: ps.busy ? null : () => ctl.send('PUMP_STOP'),
+                  child: const Text('Stop pump'),
+                ),
+              ),
+            ],
+          ),
+          if (!widget.v.canStart &&
+              !ps.busy &&
+              widget.v.startBlockedReason != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(Icons.block, size: 16, color: Aqua.onSurfaceVariant),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Start not available: ${widget.v.startBlockedReason}',
+                    style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
+                  ),
+                ),
+              ],
+            ),
           ],
           if (ps.busy || ps.message != null) ...[
-            const SizedBox(height: 12),
-            Row(children: [
-              if (ps.busy)
-                const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-              else
-                Icon(ps.ok == true ? Icons.check_circle : Icons.error,
-                    color: ps.ok == true ? Colors.green : t.colorScheme.error),
-              const SizedBox(width: 8),
-              Expanded(child: Text(ps.message ?? '', key: const Key('pumpResult'))),
-            ]),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                if (ps.busy)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  Icon(
+                    ps.ok == true ? Icons.check_circle : Icons.error,
+                    size: 18,
+                    color: ps.ok == true ? Aqua.success : Aqua.error,
+                  ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    ps.message ?? '',
+                    key: const Key('pumpResult'),
+                    style: t.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
           ],
-        ]),
+        ],
       ),
     );
   }

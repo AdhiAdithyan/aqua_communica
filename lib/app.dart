@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/providers.dart';
 import 'features/auth/login_screen.dart';
+import 'features/auth/splash_screen.dart';
+import 'features/common/theme.dart';
 import 'features/home/home_shell.dart';
-
-const aquaBlue = Color(0xFF012A6A);
 
 class AquaApp extends ConsumerWidget {
   const AquaApp({super.key});
@@ -16,12 +16,9 @@ class AquaApp extends ConsumerWidget {
     return MaterialApp(
       title: 'AQUA COMMUNICA',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: aquaBlue),
-        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-      ),
+      theme: Aqua.theme(),
       home: switch (auth) {
-        AuthLoading() => const Scaffold(body: Center(child: CircularProgressIndicator())),
+        AuthLoading() => const SplashScreen(),
         SignedOut(:final notice) => LoginScreen(notice: notice),
         SignedIn() => const HomeShell(),
       },
