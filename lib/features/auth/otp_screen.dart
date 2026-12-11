@@ -63,7 +63,15 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
           ?.unfocus(); // close the keyboard before the home screen
       if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
     } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.display);
+      if (!mounted) return;
+      if (e.code == 'wrong_app') {
+        // Signed out again: the code is spent, so go back to sign-in and
+        // show the message there.
+        FocusManager.instance.primaryFocus?.unfocus();
+        Navigator.of(context).pop(e.display);
+        return;
+      }
+      setState(() => _error = e.display);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -45,8 +45,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       final needsOtp = await start();
       if (!needsOtp || !mounted) return; // signed in: the app shows home
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
+      // The OTP screen pops with a message when the account belongs to the
+      // other app.
+      final rejected = await Navigator.of(context).push<String>(
+        MaterialPageRoute<String>(
           builder: (_) => OtpScreen(
             email: _email.text.trim(),
             resend: () async {
@@ -60,6 +62,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         ),
       );
+      if (rejected != null && mounted) {
+        _password.clear();
+        setState(() => _error = rejected);
+      }
     } on ApiError catch (e) {
       if (!mounted) return;
       if (e.isSessionActive && !force) {

@@ -131,6 +131,9 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('My tanks'), findsNothing);
+      // Back on the sign-in screen, not stuck on the spent code.
+      expect(find.text('Verify login'), findsNothing);
+      expect(find.text('Sign in to AQUA Staff'), findsOneWidget);
       await done(t);
     });
 
