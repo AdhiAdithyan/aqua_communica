@@ -22,8 +22,8 @@ class FakeAdapter implements HttpClientAdapter {
   /// The refresh answers 200 without an access token.
   bool refreshEmpty = false;
 
-  /// A captive portal answers the refresh with a 200 web page.
-  bool refreshPortal = false;
+  /// A captive portal answers the refresh with a web page of this status.
+  int? refreshPortal;
 
   /// The next [dropNext] requests to other paths get no answer.
   int dropNext = 0;
@@ -53,10 +53,10 @@ class FakeAdapter implements HttpClientAdapter {
       }
       await Future<void>.delayed(const Duration(milliseconds: 20));
       if (refreshEmpty) return json(200, {'detail': 'ok'});
-      if (refreshPortal) {
+      if (refreshPortal case final code?) {
         return ResponseBody.fromString(
           '<html><body>Sign in to the Wi-Fi</body></html>',
-          200,
+          code,
           headers: {
             Headers.contentTypeHeader: ['text/html'],
           },
@@ -199,11 +199,13 @@ void main() {
     expect(await tokens.refresh, 'R1');
   });
 
-  test('a refresh path that answers 404 ends the session', () async {
-    server.refreshStatus = 404;
-    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
-    expect(expired, 1);
-    expect(await tokens.refresh, isNull);
+  test('a 404 or 407 on refresh keeps the session', () async {
+    for (final code in [404, 407]) {
+      server.refreshStatus = code;
+      await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    }
+    expect(expired, 0);
+    expect(await tokens.refresh, 'R1');
   });
 
   test('a throttled refresh (429) keeps the session', () async {
@@ -213,12 +215,19 @@ void main() {
     expect(await tokens.refresh, 'R1');
   });
 
-  test('a JSON refresh answer without a token keeps the session', () async {
+  test('JSON refresh answers without a token end the session on the '
+      'third in a row', () async {
     // The server never answers 200 without a token: a proxy or firewall did.
     server.refreshEmpty = true;
-    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    for (var i = 1; i < AuthInterceptor.maxNoToken; i++) {
+      await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    }
     expect(expired, 0);
     expect(await tokens.refresh, 'R1');
+    // Not stuck on "No connection" for good.
+    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    expect(expired, 1);
+    expect(await tokens.refresh, isNull);
   });
 
   test('a captive portal redirect on refresh keeps the session', () async {
@@ -229,8 +238,11 @@ void main() {
   });
 
   test('a captive portal page on refresh keeps the session', () async {
-    server.refreshPortal = true;
-    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    // 200, or a refusal status, as an HTML page: not the server's answer.
+    for (final code in [200, 200, 200, 401, 403]) {
+      server.refreshPortal = code;
+      await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    }
     expect(expired, 0);
     expect(await tokens.refresh, 'R1');
   });

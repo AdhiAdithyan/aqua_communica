@@ -77,8 +77,9 @@ flowchart TD
   C -- 401 --> R[Refresh token<br/>one at a time]
   R --> RR{Refresh answer}
   RR -- new tokens --> B
-  RR -- 4xx except 408 / 429<br/>server refused --> OUT[Clear tokens<br/>back to sign-in]
-  RR -- anything else: no answer, timeout,<br/>3xx, 5xx, 408, 429, no token in answer --> KEEP[Keep session<br/>report no connection]
+  RR -- 400 / 401 / 403 with JSON<br/>server refused --> OUT[Clear tokens<br/>back to sign-in]
+  RR -- JSON 200 without a token,<br/>third in a row --> OUT
+  RR -- anything else: no answer, timeout,<br/>redirect, HTML page, 404, 407, 408, 429, 5xx --> KEEP[Keep session<br/>report no connection]
   C -- no answer / timeout / 502 503 504 --> S{GET, HEAD or<br/>Idempotency-Key?}
   S -- no --> ERR[Show error]
   S -- yes --> N{Retries left?<br/>after 1 s, then 3 s}

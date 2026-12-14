@@ -86,6 +86,13 @@ class AuthInterceptor extends Interceptor {
   final TokenStore _tokens;
   final SessionExpired _onExpired;
 
+  /// JSON refresh answers in a row that carried no usable access token.
+  int _noToken = 0;
+
+  /// After this many, the session ends, so a refresh path that keeps
+  /// answering without a token cannot leave the app stuck offline.
+  static const maxNoToken = 3;
+
   /// Single-flight: every 401 waiting at the same time shares this refresh.
   Future<_Refresh>? _refreshing;
 
@@ -161,28 +168,34 @@ class AuthInterceptor extends Interceptor {
         data: {'refresh': refresh},
         options: noAuth(),
       );
-      // No usable token (a captive portal's page, a proxy's or firewall's
-      // JSON): the server never answers 200 without one, so this did not
-      // come from it. Keep the session; the next request refreshes again.
-      final body = res.data is Map ? res.data as Map : const {};
+      // Not JSON (a captive portal's page): the server did not answer.
+      if (res.data is! Map) return _Refresh.offline;
+      final body = res.data as Map;
       final data = body['data'] is Map ? body['data'] as Map : body;
       final tokens = data['tokens'] is Map ? data['tokens'] as Map : data;
       final access = tokens['access'];
-      if (access is! String || access.isEmpty) return _Refresh.offline;
+      if (access is! String || access.isEmpty) {
+        // JSON without a token: the server never sends one, so a proxy or
+        // firewall likely did. Keep the session for a few tries, then end
+        // it rather than stay stuck on "No connection".
+        if (++_noToken < maxNoToken) return _Refresh.offline;
+        _noToken = 0;
+        await _tokens.clear();
+        return _Refresh.expired;
+      }
+      _noToken = 0;
       // Rotation: the server blacklists the old refresh token.
       await _tokens.save(access: access, refresh: tokens['refresh'] as String?);
       return _Refresh.ok;
     } on DioException catch (e) {
-      // Only the server refusing (a 4xx other than 408 and 429) ends the
-      // session. No answer, a timeout, a redirect (a captive portal), a
-      // server fault (5xx) or throttling keeps it.
+      // Only the server refusing the token ends the session: SimpleJWT
+      // answers 400, 401 or 403 with a JSON body. Anything else keeps it:
+      // no answer, a timeout, a redirect or an HTML page (a captive
+      // portal), 407 (a proxy), 404, 408, 429, a server fault (5xx).
       final code = e.response?.statusCode;
       final refused =
-          code != null &&
-          code >= 400 &&
-          code < 500 &&
-          code != 408 &&
-          code != 429;
+          (code == 400 || code == 401 || code == 403) &&
+          e.response?.data is Map;
       if (!refused) return _Refresh.offline;
       await _tokens.clear();
       return _Refresh.expired;
