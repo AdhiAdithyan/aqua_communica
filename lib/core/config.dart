@@ -3,8 +3,8 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart' show License;
 
 import '../data/models.dart' show UserRole;
 
-/// Which app this build is. Android: `flutter run --flavor customer|staff`.
-/// iOS has no schemes per flavor yet: use `--dart-define=APP_FLAVOR=staff`.
+/// Which app this build is: `flutter run --flavor customer|staff` (Android
+/// product flavors, iOS schemes of the same names).
 enum AppFlavor {
   /// Parent and child customers. Email + password, then an emailed OTP.
   customer,
@@ -71,7 +71,8 @@ class AppConfig {
     defaultValue: false,
   );
 
-  /// The Android flavor if one was built, else APP_FLAVOR, else customer.
+  /// The flavor built (`--flavor`; always set on Android and iOS builds),
+  /// else APP_FLAVOR (tests, other platforms), else customer.
   static final flavor = AppFlavor.parse(
     appFlavor ?? const String.fromEnvironment('APP_FLAVOR'),
   );
