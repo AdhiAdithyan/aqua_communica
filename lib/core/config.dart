@@ -71,7 +71,8 @@ class AppConfig {
     defaultValue: false,
   );
 
-  /// The flavor built (`--flavor`), else APP_FLAVOR, else customer.
+  /// The flavor built (`--flavor`; always set on Android and iOS builds),
+  /// else APP_FLAVOR (tests, other platforms), else customer.
   static final flavor = AppFlavor.parse(
     appFlavor ?? const String.fromEnvironment('APP_FLAVOR'),
   );
