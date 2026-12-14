@@ -17,8 +17,12 @@ The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`).
 - After sign-in every request sends `Authorization: Bearer <access>`.
 - On `401` the app refreshes the token once (one refresh at a time for all parallel requests) and repeats the request.
 - Refresh: `POST /AQUACOMMUNICA/web/core/token/refresh/` with `{"refresh": "<token>"}` → `{"access": "...", "refresh": "..."}`. The server rotates refresh tokens, so the app always stores the new one.
-- Only the server refusing the refresh token signs the user out and clears the tokens: `400`, `401` or `403` with a JSON body (SimpleJWT, for example `token_not_valid`). Anything else keeps the session and reports a connection problem: no answer, a timeout, a redirect or an HTML page (a captive portal on hotel Wi-Fi), `407` (a proxy), `404`, `408`, `429`, a server fault (5xx) or a bad certificate.
-- A JSON `200` without an access token (the server never sends one, so a proxy or firewall likely did) keeps the session twice; the third in a row signs out, so the app cannot stay stuck on "No connection".
+- The refresh answer is handled by one rule:
+  - **A token:** saved; the session goes on.
+  - **The server refusing the token:** signed out at once and the tokens cleared. That is `400`, `401` or `403` with `"code": "token_not_valid"` or a `refresh` field error (SimpleJWT).
+  - **No answer** (no connection, a timeout): the session is kept. Nothing is known, so it does not count.
+  - **Anything else:** an HTML page or redirect (a captive portal on hotel Wi-Fi), `404`, `407`, `408`, `429`, 5xx, a gateway's JSON block page, or JSON without a token. The session is kept twice in a row; the third signs out, so a broken refresh path cannot leave the app stuck on "No connection".
+  - **The count:** it restarts on a token, on no answer, and with a new sign-in.
 
 ### Retries on a weak connection
 - `GET` and `HEAD` requests, and any request with an `Idempotency-Key` header, are sent again after 1 s and then 3 s when there is no answer, a timeout, or `502`/`503`/`504`.

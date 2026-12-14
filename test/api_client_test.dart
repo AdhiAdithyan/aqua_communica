@@ -22,6 +22,9 @@ class FakeAdapter implements HttpClientAdapter {
   /// The refresh answers 200 without an access token.
   bool refreshEmpty = false;
 
+  /// The refresh answers this status and JSON body.
+  (int, Map<String, Object?>)? refreshBody;
+
   /// A captive portal answers the refresh with a web page of this status.
   int? refreshPortal;
 
@@ -62,6 +65,9 @@ class FakeAdapter implements HttpClientAdapter {
           },
         );
       }
+      if (refreshBody case (final code, final body)?) {
+        return json(code, body);
+      }
       if (refreshStatus case final code?) {
         return json(code, {'detail': 'Server error'});
       }
@@ -69,6 +75,7 @@ class FakeAdapter implements HttpClientAdapter {
         return json(401, {
           'success': false,
           'message': 'Token is invalid or expired',
+          'code': 'token_not_valid',
         });
       return json(200, {'access': 'A2', 'refresh': 'R2'});
     }
@@ -192,58 +199,77 @@ void main() {
     expect((await dio.get('/a')).statusCode, 200);
   });
 
-  test('a server fault on refresh keeps the session', () async {
-    server.refreshStatus = 500;
-    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
-    expect(expired, 0);
-    expect(await tokens.refresh, 'R1');
-  });
-
-  test('a 404 or 407 on refresh keeps the session', () async {
-    for (final code in [404, 407]) {
-      server.refreshStatus = code;
+  test(
+    'a JSON refresh refusal without the server\'s shape is not final',
+    () async {
+      // A gateway's JSON block page: not SimpleJWT refusing the token.
+      server.refreshStatus = 403;
       await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
-    }
-    expect(expired, 0);
-    expect(await tokens.refresh, 'R1');
-  });
+      expect(expired, 0);
+      expect(await tokens.refresh, 'R1');
+    },
+  );
 
-  test('a throttled refresh (429) keeps the session', () async {
-    server.refreshStatus = 429;
-    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
-    expect(expired, 0);
-    expect(await tokens.refresh, 'R1');
-  });
-
-  test('JSON refresh answers without a token end the session on the '
-      'third in a row', () async {
-    // The server never answers 200 without a token: a proxy or firewall did.
-    server.refreshEmpty = true;
-    for (var i = 1; i < AuthInterceptor.maxNoToken; i++) {
-      await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
-    }
-    expect(expired, 0);
-    expect(await tokens.refresh, 'R1');
-    // Not stuck on "No connection" for good.
+  test('a 400 naming the refresh field is a refusal', () async {
+    server.refreshBody = (
+      400,
+      {
+        'refresh': ['This field may not be blank.'],
+      },
+    );
     await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
     expect(expired, 1);
     expect(await tokens.refresh, isNull);
   });
 
-  test('a captive portal redirect on refresh keeps the session', () async {
-    server.refreshStatus = 302;
+  for (final (name, set) in <(String, void Function(FakeAdapter))>[
+    ('a server fault (500)', (s) => s.refreshStatus = 500),
+    ('404', (s) => s.refreshStatus = 404),
+    ('407 from a proxy', (s) => s.refreshStatus = 407),
+    ('429', (s) => s.refreshStatus = 429),
+    ('a captive portal redirect', (s) => s.refreshStatus = 302),
+    ('a captive portal page', (s) => s.refreshPortal = 200),
+    ('an HTML 401 page', (s) => s.refreshPortal = 401),
+    ('JSON without a token', (s) => s.refreshEmpty = true),
+  ]) {
+    test('$name on refresh keeps the session twice, then signs out', () async {
+      set(server);
+      for (var i = 1; i < AuthInterceptor.maxUnclear; i++) {
+        await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+      }
+      expect(expired, 0);
+      expect(await tokens.refresh, 'R1');
+      // Not stuck on "No connection" for good.
+      await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+      expect(expired, 1);
+      expect(await tokens.refresh, isNull);
+    });
+  }
+
+  test('no answer in between resets the count', () async {
+    server.refreshEmpty = true;
+    for (var i = 1; i < AuthInterceptor.maxUnclear; i++) {
+      await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    }
+    server.refreshEmpty = false;
+    server.refreshOffline = true;
+    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    server.refreshOffline = false;
+    server.refreshEmpty = true;
     await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
     expect(expired, 0);
     expect(await tokens.refresh, 'R1');
   });
 
-  test('a captive portal page on refresh keeps the session', () async {
-    // 200, or a refusal status, as an HTML page: not the server's answer.
-    for (final code in [200, 200, 200, 401, 403]) {
-      server.refreshPortal = code;
+  test('a new sign-in resets the count', () async {
+    server.refreshEmpty = true;
+    for (var i = 1; i < AuthInterceptor.maxUnclear; i++) {
       await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
     }
+    // Signed out by hand and in again: a new refresh token.
+    await tokens.save(access: 'A1', refresh: 'R9');
+    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
     expect(expired, 0);
-    expect(await tokens.refresh, 'R1');
+    expect(await tokens.refresh, 'R9');
   });
 }

@@ -86,12 +86,17 @@ class AuthInterceptor extends Interceptor {
   final TokenStore _tokens;
   final SessionExpired _onExpired;
 
-  /// JSON refresh answers in a row that carried no usable access token.
-  int _noToken = 0;
+  /// Refresh answers in a row that were neither a token nor the server's
+  /// refusal (a captive portal, a proxy, a broken refresh path).
+  int _unclear = 0;
 
-  /// After this many, the session ends, so a refresh path that keeps
-  /// answering without a token cannot leave the app stuck offline.
-  static const maxNoToken = 3;
+  /// The refresh token [_unclear] counts for: a new sign-in starts again.
+  String? _unclearFor;
+
+  /// After this many unclear answers in a row the session ends, so a
+  /// refresh path that never gives a token cannot leave the app stuck on
+  /// "No connection".
+  static const maxUnclear = 3;
 
   /// Single-flight: every 401 waiting at the same time shares this refresh.
   Future<_Refresh>? _refreshing;
@@ -159,47 +164,68 @@ class AuthInterceptor extends Interceptor {
     }
   }
 
+  /// One rule for the refresh answer:
+  /// - a token: saved, the session goes on;
+  /// - the server refusing the token (SimpleJWT, see [_isRefusal]): signed
+  ///   out at once;
+  /// - no answer at all (no connection, a timeout): session kept;
+  /// - anything else (an HTML page or redirect from a captive portal, 404,
+  ///   407, 408, 429, 5xx, other JSON, JSON without a token): session kept
+  ///   [maxUnclear] - 1 times in a row, then signed out.
   Future<_Refresh> _refresh() async {
     final refresh = await _tokens.refresh;
     if (refresh == null) return _Refresh.expired;
+    if (refresh != _unclearFor) {
+      _unclear = 0;
+      _unclearFor = refresh;
+    }
     try {
       final res = await _dio.post(
         AppConfig.refreshPath,
         data: {'refresh': refresh},
         options: noAuth(),
       );
-      // Not JSON (a captive portal's page): the server did not answer.
-      if (res.data is! Map) return _Refresh.offline;
-      final body = res.data as Map;
+      final body = res.data is Map ? res.data as Map : const {};
       final data = body['data'] is Map ? body['data'] as Map : body;
       final tokens = data['tokens'] is Map ? data['tokens'] as Map : data;
       final access = tokens['access'];
-      if (access is! String || access.isEmpty) {
-        // JSON without a token: the server never sends one, so a proxy or
-        // firewall likely did. Keep the session for a few tries, then end
-        // it rather than stay stuck on "No connection".
-        if (++_noToken < maxNoToken) return _Refresh.offline;
-        _noToken = 0;
-        await _tokens.clear();
-        return _Refresh.expired;
-      }
-      _noToken = 0;
+      if (access is! String || access.isEmpty) return await _unclearAnswer();
+      _unclear = 0;
       // Rotation: the server blacklists the old refresh token.
       await _tokens.save(access: access, refresh: tokens['refresh'] as String?);
       return _Refresh.ok;
     } on DioException catch (e) {
-      // Only the server refusing the token ends the session: SimpleJWT
-      // answers 400, 401 or 403 with a JSON body. Anything else keeps it:
-      // no answer, a timeout, a redirect or an HTML page (a captive
-      // portal), 407 (a proxy), 404, 408, 429, a server fault (5xx).
-      final code = e.response?.statusCode;
-      final refused =
-          (code == 400 || code == 401 || code == 403) &&
-          e.response?.data is Map;
-      if (!refused) return _Refresh.offline;
-      await _tokens.clear();
-      return _Refresh.expired;
+      if (_isRefusal(e.response)) return _signOut();
+      if (e.response == null) {
+        // No answer: nothing is known, so it does not count.
+        _unclear = 0;
+        return _Refresh.offline;
+      }
+      return _unclearAnswer();
     }
+  }
+
+  /// SimpleJWT refusing the refresh token: 401 `{"code":
+  /// "token_not_valid", "detail": …}`, or 400 for a missing or bad field
+  /// (`{"refresh": [...]}`). A gateway's or proxy's JSON block page has
+  /// neither shape.
+  static bool _isRefusal(Response<dynamic>? r) {
+    final code = r?.statusCode;
+    if (code != 400 && code != 401 && code != 403) return false;
+    final body = r!.data;
+    if (body is! Map) return false;
+    return body['code'] == 'token_not_valid' || body['refresh'] is List;
+  }
+
+  Future<_Refresh> _unclearAnswer() async {
+    if (++_unclear < maxUnclear) return _Refresh.offline;
+    return _signOut();
+  }
+
+  Future<_Refresh> _signOut() async {
+    _unclear = 0;
+    await _tokens.clear();
+    return _Refresh.expired;
   }
 }
 
