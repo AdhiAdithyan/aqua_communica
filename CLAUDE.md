@@ -39,6 +39,9 @@ flutter run --flavor staff --dart-define=USE_FAKE_AUTH=true                 # st
 flutter run --flavor customer --dart-define=API_ORIGIN=https://<server> --dart-define=USE_FAKE_DATA=false
 ```
 
+## Documents
+`docs/README.md` indexes the SRS, wireframes, flowcharts, code tree, API, testing, build and per-role user guides. Update them when behaviour changes.
+
 ## Layout
 - `lib/core/`: config, dio client (single-flight refresh), secure token store, errors, result texts
 

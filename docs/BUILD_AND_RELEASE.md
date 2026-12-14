@@ -1,0 +1,70 @@
+# Build and release
+
+## Prerequisites
+- Flutter (Dart SDK ^3.14), Android SDK, Xcode for iOS.
+- `../aqua_kit` cloned next to this folder (`aqua_codec` path dependency).
+
+## Flavors
+
+| Flavor | App name | Android application id | iOS bundle id | Roles |
+|---|---|---|---|---|
+| `customer` | AQUA COMMUNICA | `in.co.softland.aquacommunica` | `in.co.softland.aquacommunica` | parent_user, child_user |
+| `staff` | AQUA Staff | `in.co.softland.aquacommunica.staff` | `in.co.softland.aquacommunica.staff` | executive, dealer, production |
+
+- Android: `--flavor customer|staff` is required.
+- iOS: schemes `customer` and `staff`, build configurations `Debug-`, `Release-`, `Profile-customer|staff`. Every configuration sets `FLAVOR`; the plain `Runner` scheme builds the customer app. On iOS the flavor always comes from the build, so `--dart-define=APP_FLAVOR` has no effect there.
+- Both apps install side by side.
+
+## Build settings (`--dart-define`)
+
+| Name | Default | Meaning |
+|---|---|---|
+| `API_ORIGIN` | `https://aqua.example.in` (placeholder) | Server origin |
+| `DATA_API_PATH` | `/api/v1` | Base path of the spec v1.1 data API and customers API |
+| `USE_FAKE_DATA` | `true` | Tanks, alerts, pump and customers from the built-in demo |
+| `USE_FAKE_AUTH` | `false` | Demo sign-in (any password, OTP 1234), kept in secure storage |
+
+## Run
+
+```
+flutter run --flavor customer --dart-define=API_ORIGIN=https://<server>     # real login, demo tank data
+flutter run --flavor customer --dart-define=USE_FAKE_AUTH=true                # offline demo
+flutter run --flavor staff    --dart-define=USE_FAKE_AUTH=true                # staff demo
+flutter run --flavor customer --dart-define=API_ORIGIN=https://<server> --dart-define=USE_FAKE_DATA=false   # all real
+```
+
+## Release builds
+
+### Android
+1. Create `android/key.properties` (not in git):
+   ```
+   storeFile=/path/to/upload-keystore.jks
+   storePassword=…
+   keyAlias=upload
+   keyPassword=…
+   ```
+   Without it, release builds fall back to the debug key: never ship such a build.
+2. Build each flavor:
+   ```
+   flutter build appbundle --release --flavor customer --dart-define=API_ORIGIN=https://<server> --dart-define=USE_FAKE_DATA=false
+   flutter build appbundle --release --flavor staff    --dart-define=API_ORIGIN=https://<server> --dart-define=USE_FAKE_DATA=false
+   ```
+   Output: `build/app/outputs/bundle/<flavor>Release/app-<flavor>-release.aab`.
+
+### iOS
+```
+flutter build ipa --release --flavor customer --dart-define=API_ORIGIN=https://<server> --dart-define=USE_FAKE_DATA=false
+flutter build ipa --release --flavor staff    --dart-define=API_ORIGIN=https://<server> --dart-define=USE_FAKE_DATA=false
+```
+Or archive the `customer` / `staff` scheme in Xcode. Each app needs its own App Store Connect record (two bundle ids).
+
+`build/ios/iphonesimulator/Runner.app` is shared by both flavors: install each right after building it.
+
+### Version
+`version: 1.0.0+1` in `pubspec.yaml` (name + build number), used by both flavors. Raise the build number for every store upload.
+
+## Before a release
+1. `flutter analyze` and `flutter test` pass.
+2. Run the manual checklist in [TESTING.md](TESTING.md) on both flavors.
+3. Set `USE_FAKE_DATA=false` only when the server has the data and customers APIs; otherwise customers see demo tanks (the Account tab says so).
+4. Release signing key present (Android); distribution certificates and profiles for both bundle ids (iOS).
