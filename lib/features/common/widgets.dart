@@ -27,6 +27,23 @@ String bleErrorText(Object e) => switch (e) {
   _ => errorText(e),
 };
 
+/// Shown when a Bluetooth scan cannot start.
+String scanErrorText(Object e) {
+  final s = '$e';
+  if (s.contains('Turn Bluetooth on')) return s;
+  if (s.contains('ermission')) {
+    return 'Allow Nearby devices for this app to find tanks and receivers. '
+        'If you chose Don\'t allow, turn it on in the phone\'s Settings '
+        'under Apps.';
+  }
+  if (s.toLowerCase().contains('location')) {
+    return 'Turn on Location: this phone needs it to scan for Bluetooth '
+        'devices.';
+  }
+  return 'Could not scan for devices. Check that Bluetooth is on and try '
+      'again.';
+}
+
 /// Shown when the link to a Receiver could not be set up.
 String bleConnectError(Object e) => e is FrameException
     ? e.message

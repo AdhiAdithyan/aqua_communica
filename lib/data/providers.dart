@@ -42,7 +42,11 @@ final _fakeStaffProvider = Provider<FakeStaffApi>((ref) => FakeStaffApi());
 
 final aquaApiProvider = Provider<AquaApi>(
   (ref) => AppConfig.useFakeData
-      ? FakeAquaApi(staff: ref.watch(_fakeStaffProvider))
+      ? FakeAquaApi(
+          staff: ref.watch(_fakeStaffProvider),
+          customerView: () =>
+              ref.read(currentUserProvider)?.role.isCustomer ?? false,
+        )
       : HttpAquaApi(ref.watch(dioProvider)),
 );
 

@@ -504,8 +504,13 @@ class FakeStaffApi implements StaffApi {
   }
 
   /// Demo: every customer account (customer@, family@) is Anil Kumar's.
+  static const demoAccountId = 'C1';
+
   @override
-  Future<Customer> myAccount() => customer('C1');
+  Future<Customer> myAccount() => customer(demoAccountId);
+
+  /// The demo account's sites now, for FakeAquaApi's tank list.
+  List<CustomerSite> get demoAccountSites => _find(demoAccountId).sites;
 
   @override
   Future<CustomerSite> addSite(

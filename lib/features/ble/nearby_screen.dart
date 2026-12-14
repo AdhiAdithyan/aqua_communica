@@ -83,7 +83,7 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
         androidUsesFineLocation: false,
       );
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) setState(() => _error = scanErrorText(e));
     }
   }
 

@@ -1,0 +1,33 @@
+import 'dart:async';
+
+import 'package:aqua_communica/core/api_error.dart';
+import 'package:aqua_communica/features/common/widgets.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('a denied Bluetooth permission is explained, not dumped', () {
+    final e = PlatformException(
+      code: 'startScan',
+      message: 'Permission android.permission.BLUETOOTH_SCAN required',
+    );
+    expect(scanErrorText(e), startsWith('Allow Nearby devices'));
+    expect(
+      scanErrorText('Turn Bluetooth on and try again.'),
+      'Turn Bluetooth on and try again.',
+    );
+  });
+
+  test('Bluetooth control without internet says why', () {
+    expect(
+      bleErrorText(ApiError('No connection to the server.')),
+      startsWith('No internet. Bluetooth control still needs the internet'),
+    );
+    // A server answer is shown as the server gave it.
+    expect(bleErrorText(ApiError('Not allowed', status: 403)), 'Not allowed');
+    expect(
+      bleErrorText(TimeoutException('x')),
+      'No answer from the receiver. Move closer and try again.',
+    );
+  });
+}

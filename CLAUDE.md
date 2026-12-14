@@ -41,6 +41,13 @@ flutter run --flavor customer --dart-define=API_ORIGIN=https://<server> --dart-d
 
 ## Layout
 - `lib/core/`: config, dio client (single-flight refresh), secure token store, errors, result texts
+
+## Weak signal (network and Bluetooth)
+- HTTP: GET/HEAD and requests with an Idempotency-Key are retried on no answer, timeout or 502/503/504 (1 s, then 3 s; `RetryInterceptor`). A token refresh that gets no answer keeps the session; only a refusal from the server signs out.
+- Riverpod provider retries are off (`retry: noRetry` in `main.dart`); errors show at once with Try again.
+- Tank level and alerts poll 30 s after each answer (no overlapping requests). A failed poll keeps the last data with a "No connection" note.
+- Internet pump commands: a dropped status poll does not fail an accepted command; the app keeps asking until the 70 s deadline.
+- Bluetooth: connect is tried twice (20 s each), the MTU request is optional (frames go as long writes), a lost link shows Reconnect, and a command whose challenge moved on while the server signed it is signed again once. Bluetooth control still needs the internet for each command, because the server signs it.
 - `lib/data/`: models, auth repository, AquaApi (HTTP + fake), StaffApi customers (HTTP + fake), device import, providers, pump controller, level rules
 - `lib/ble/`: AQRS/AQRA frames, Receiver link, Receiver CONFIG 0x03, TX advert classifier
 - `lib/features/`: screens
