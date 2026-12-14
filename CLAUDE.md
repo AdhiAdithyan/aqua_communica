@@ -17,7 +17,8 @@ New AQUA COMMUNICA mobile app. Keep `../aqua_kit` cloned next to this folder: `a
 - Production can also register devices in bulk from a CSV or .xlsx sheet (`lib/data/device_import.dart`): header `serial_number, secret_code, device_type, uuid` (uuid optional).
 - After sign-in, an account the flavor does not allow is logged out and told to use the other app. If the OTP-pending `apk-1/login/` response names the role (`data.role` or `data.user.role`), the app turns the account away before the OTP step (`AuthRepository.pendingRole`).
 - With `USE_FAKE_AUTH=true` the demo session is kept in secure storage, so it survives an app restart.
-- Android: `--flavor customer|staff` is required. iOS has no flavor schemes yet: use `--dart-define=APP_FLAVOR=staff` (default customer).
+- Android: `--flavor customer|staff` is required.
+- iOS: schemes `customer` and `staff` use build configurations `Debug-`, `Release-` and `Profile-customer|staff`. The staff ones set bundle id `in.co.softland.aquacommunica.staff` and display name "AQUA Staff" (`APP_DISPLAY_NAME`, read by Info.plist). The plain `Runner` scheme still builds the customer app. Add a new build setting to the flavor configurations too, or `--flavor` builds miss it.
 
 ## Roles (server `CustomUser.Role`)
 superadmin (cannot log in to the app), executive, dealer, production, parent_user (customer), child_user.
