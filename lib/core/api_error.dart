@@ -11,9 +11,10 @@ class ApiError implements Exception {
 
   bool get isSessionActive => code == 'session_active' || status == 409;
 
-  /// Reads both envelopes in use:
+  /// Reads the envelopes in use:
   /// - APK: {success:false, message, errors|data:{field:[..]}, code}
   /// - spec v1.1: {error:{code, message}}
+  /// - DRF: {detail} or top-level field errors {field:[..]}
   factory ApiError.fromDio(DioException e) {
     final res = e.response;
     final body = res?.data;
@@ -38,6 +39,23 @@ class ApiError implements Exception {
       if (msg != null) {
         return ApiError(
           '$msg',
+          code: body['code']?.toString(),
+          status: res?.statusCode,
+          fieldErrors: fields,
+        );
+      }
+      // DRF style (staff customers API): field errors at the top level,
+      // {"email": ["..."]} or {"non_field_errors": ["..."]}.
+      if (fields.isEmpty) {
+        body.forEach((k, v) {
+          if (v is List && v.isNotEmpty) {
+            fields['$k'] = v.map((x) => '$x').toList();
+          }
+        });
+      }
+      if (fields.isNotEmpty) {
+        return ApiError(
+          fields.values.first.first,
           code: body['code']?.toString(),
           status: res?.statusCode,
           fieldErrors: fields,

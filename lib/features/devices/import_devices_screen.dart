@@ -63,27 +63,35 @@ class _ImportDevicesScreenState extends ConsumerState<ImportDevicesScreen> {
         .toList();
     setState(() => _running = true);
     final repo = ref.read(authRepositoryProvider);
-    for (final r in rows) {
-      if (!mounted) return;
-      setState(() => _status[r.line] = _Status.sending);
-      try {
-        final d = await repo.registerDevice(
-          uuid: r.uuid,
-          serialNumber: r.serialNumber,
-          secretCode: r.secretCode,
-          deviceType: r.deviceType,
-        );
-        _status[r.line] = _Status.done;
-        _result[r.line] = 'Registered · id ${d.id}';
-      } on ApiError catch (e) {
-        _status[r.line] = _Status.failed;
-        _result[r.line] = e.fieldErrors.isEmpty
-            ? e.message
-            : e.fieldErrors.values.expand((v) => v).join(' ');
+    try {
+      for (final r in rows) {
+        if (!mounted) return;
+        setState(() => _status[r.line] = _Status.sending);
+        try {
+          final d = await repo.registerDevice(
+            uuid: r.uuid,
+            serialNumber: r.serialNumber,
+            secretCode: r.secretCode,
+            deviceType: r.deviceType,
+          );
+          _status[r.line] = _Status.done;
+          _result[r.line] = 'Registered · id ${d.id}';
+        } on ApiError catch (e) {
+          _status[r.line] = _Status.failed;
+          _result[r.line] = e.fieldErrors.isEmpty
+              ? e.message
+              : e.fieldErrors.values.expand((v) => v).join(' ');
+        } catch (e) {
+          // An unexpected reply (bad body shape, network glitch) fails this
+          // row only; the rest are still sent.
+          _status[r.line] = _Status.failed;
+          _result[r.line] = errorText(e);
+        }
+        if (mounted) setState(() {});
       }
-      if (mounted) setState(() {});
+    } finally {
+      if (mounted) setState(() => _running = false);
     }
-    if (mounted) setState(() => _running = false);
   }
 
   @override

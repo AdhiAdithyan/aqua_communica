@@ -186,47 +186,51 @@ class _EditSiteDialogState extends ConsumerState<_EditSiteDialog> {
           );
       if (mounted) Navigator.pop(context, true);
     } on ApiError catch (e) {
-      setState(() => _error = _apiText(e));
+      if (mounted) setState(() => _error = _apiText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Edit site'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          key: const Key('siteName'),
-          controller: _name,
-          decoration: const InputDecoration(labelText: 'Tank or site name'),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          key: const Key('sitePlace'),
-          controller: _place,
-          decoration: const InputDecoration(labelText: 'Place (optional)'),
-        ),
-        if (_error != null) ...[
+  Widget build(BuildContext context) => PopScope(
+    // No closing while saving: the result must reach the caller.
+    canPop: !_busy,
+    child: AlertDialog(
+      title: const Text('Edit site'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const Key('siteName'),
+            controller: _name,
+            decoration: const InputDecoration(labelText: 'Tank or site name'),
+          ),
           const SizedBox(height: 12),
-          NoteBox(_error!, icon: Icons.error_outline, tone: Tone.error),
+          TextField(
+            key: const Key('sitePlace'),
+            controller: _place,
+            decoration: const InputDecoration(labelText: 'Place (optional)'),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            NoteBox(_error!, icon: Icons.error_outline, tone: Tone.error),
+          ],
         ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('dialogSave'),
+          onPressed: _busy ? null : _save,
+          child: const Text('Save'),
+        ),
       ],
     ),
-    actions: [
-      TextButton(
-        onPressed: _busy ? null : () => Navigator.pop(context, false),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        key: const Key('dialogSave'),
-        onPressed: _busy ? null : _save,
-        child: const Text('Save'),
-      ),
-    ],
   );
 }
 
@@ -395,66 +399,70 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
           );
       if (mounted) Navigator.pop(context, true);
     } on ApiError catch (e) {
-      setState(() => _error = _apiText(e));
+      if (mounted) setState(() => _error = _apiText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Assign device'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          DropdownButtonFormField<String>(
-            key: const Key('assignType'),
-            initialValue: _type,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Device type'),
-            items: [
-              for (final e in deviceTypes.entries)
-                DropdownMenuItem(value: e.key, child: Text(e.value)),
-            ],
-            onChanged: (v) => setState(() => _type = v ?? _type),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('assignSerial'),
-            controller: _serial,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(
-              labelText: 'Serial number',
-              helperText: 'As registered by production',
+  Widget build(BuildContext context) => PopScope(
+    // No closing while saving: the result must reach the caller.
+    canPop: !_busy,
+    child: AlertDialog(
+      title: const Text('Assign device'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DropdownButtonFormField<String>(
+              key: const Key('assignType'),
+              initialValue: _type,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Device type'),
+              items: [
+                for (final e in deviceTypes.entries)
+                  DropdownMenuItem(value: e.key, child: Text(e.value)),
+              ],
+              onChanged: (v) => setState(() => _type = v ?? _type),
             ),
-            onSubmitted: (_) => _save(),
-          ),
-          if (_error != null) ...[
             const SizedBox(height: 12),
-            NoteBox(_error!, icon: Icons.error_outline, tone: Tone.error),
+            TextField(
+              key: const Key('assignSerial'),
+              controller: _serial,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                labelText: 'Serial number',
+                helperText: 'As registered by production',
+              ),
+              onSubmitted: (_) => _save(),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              NoteBox(_error!, icon: Icons.error_outline, tone: Tone.error),
+            ],
           ],
-        ],
+        ),
       ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('dialogSave'),
+          onPressed: _busy ? null : _save,
+          child: _busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Assign'),
+        ),
+      ],
     ),
-    actions: [
-      TextButton(
-        onPressed: _busy ? null : () => Navigator.pop(context, false),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        key: const Key('dialogSave'),
-        onPressed: _busy ? null : _save,
-        child: _busy
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Text('Assign'),
-      ),
-    ],
   );
 }
 
@@ -506,7 +514,7 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
       _changed(ref, widget.customerId);
       if (mounted) _snack(context, 'Settings saved for ${widget.site.name}.');
     } on ApiError catch (e) {
-      setState(() => _error = _apiText(e));
+      if (mounted) setState(() => _error = _apiText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

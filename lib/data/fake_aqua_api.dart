@@ -113,7 +113,12 @@ class FakeAquaApi implements AquaApi {
   @override
   Future<TankLevel> level(String siteId) async {
     await _lag();
-    final t = _tanks[siteId] ?? (throw ApiError('Site not found', status: 404));
+    // A site staff set up in the demo (FakeStaffApi) has no tank here yet:
+    // give it a fresh one so "Open live tank" works.
+    final t = _tanks.putIfAbsent(
+      siteId,
+      () => _FakeTank(lvl: 50, ageS: 30, state: 'NORMAL', battMv: 3300),
+    );
     t.tick(_now());
     return TankLevel.fromJson(t.toJson(_now()));
   }

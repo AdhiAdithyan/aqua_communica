@@ -49,11 +49,14 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
     try {
       await _link.connect();
       final st = await _link.readStatus();
+      // Left the screen meanwhile: dispose already ran, so do not subscribe.
+      if (!mounted) return;
       _sub = _link.statusUpdates.listen((s) {
         if (mounted) setState(() => _st = s);
       }, onError: (_) {});
       setState(() => _st = st);
     } catch (e) {
+      if (!mounted) return;
       setState(() => _error = 'Could not connect: $e');
     } finally {
       if (mounted) setState(() => _connecting = false);
@@ -67,12 +70,14 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
     });
     try {
       final (res, st) = await _link.pump(ref.read(aquaApiProvider), cmd);
+      if (!mounted) return;
       setState(() {
         _st = st;
         _ok = res.result == 0;
         _result = resultText(res.result);
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _ok = false;
         _result = e is TimeoutException

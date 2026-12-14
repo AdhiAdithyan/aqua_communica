@@ -49,8 +49,11 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
     try {
       await _link.connect();
       final st = await _link.readStatus();
+      if (!mounted) return;
       setState(() => _rxUid = st.rxUid);
     } catch (e) {
+      // Leaving the screen disconnects the link, which ends here too.
+      if (!mounted) return;
       setState(() => _error = 'Could not connect: $e');
     } finally {
       if (mounted) setState(() => _connecting = false);
@@ -91,6 +94,7 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
         ref.read(aquaApiProvider),
         _c,
       );
+      if (!mounted) return;
       setState(() {
         _ok = res.result == 0;
         _result = res.result == 0 && back != null
@@ -98,6 +102,7 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
             : resultText(res.result);
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _ok = false;
         _result = e is TimeoutException

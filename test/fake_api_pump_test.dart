@@ -45,4 +45,9 @@ void main() {
     );
     expect(a, b);
   });
+
+  test('a site set up by staff in the demo has a live tank', () async {
+    final l = await FakeAquaApi().level('S9');
+    expect(l.lvl, 50);
+  });
 }

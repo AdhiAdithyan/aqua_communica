@@ -295,6 +295,7 @@ abstract class _FormDialogState<T extends ConsumerStatefulWidget>
       await send();
       if (mounted) Navigator.pop(context, true);
     } on ApiError catch (e) {
+      if (!mounted) return;
       setState(
         () => error = e.fieldErrors.isEmpty
             ? e.message
@@ -305,42 +306,47 @@ abstract class _FormDialogState<T extends ConsumerStatefulWidget>
     }
   }
 
+  // While saving, the dialog cannot be closed (barrier or Back): the result
+  // must reach the caller so the screen refreshes.
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(title),
-    content: Form(
-      key: form,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ...fields(),
-            if (error != null) ...[
-              const SizedBox(height: 12),
-              NoteBox(error!, icon: Icons.error_outline, tone: Tone.error),
+  Widget build(BuildContext context) => PopScope(
+    canPop: !busy,
+    child: AlertDialog(
+      title: Text(title),
+      content: Form(
+        key: form,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ...fields(),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                NoteBox(error!, icon: Icons.error_outline, tone: Tone.error),
+              ],
             ],
-          ],
+          ),
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('dialogSave'),
+          onPressed: busy ? null : _submit,
+          child: busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(action),
+        ),
+      ],
     ),
-    actions: [
-      TextButton(
-        onPressed: busy ? null : () => Navigator.pop(context, false),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        key: const Key('dialogSave'),
-        onPressed: busy ? null : _submit,
-        child: busy
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : Text(action),
-      ),
-    ],
   );
 }
 
