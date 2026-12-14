@@ -1,6 +1,6 @@
 # AQUA COMMUNICA app documents
 
-Documents for the AQUA COMMUNICA mobile app (Flutter, Android and iOS). They describe the app as built on branch `feature/customer-permissions`. When the code and a document differ, the code is right: fix the document.
+Documents for the AQUA COMMUNICA mobile app (Flutter, Android and iOS). They describe the app as built on `main`. When the code and a document differ, the code is right: fix the document.
 
 | Document | For | What it holds |
 |---|---|---|

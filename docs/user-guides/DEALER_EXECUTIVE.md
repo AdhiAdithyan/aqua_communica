@@ -12,26 +12,27 @@ A customer account is turned away with "This is a customer account. Please use t
 
 | Tab | What it is for |
 |---|---|
-| My customers | Customers allocated to you; search; set-up |
+| Customers | Customers allocated to you (screen title "My customers"); search; set-up |
 | Alerts | Alerts of all your customers, with the customer name |
 | Nearby | Bluetooth: transmitters and Receivers near you |
 | Account | Profile, role and Log out |
 
 ## 3. Find a customer
-- **My customers** lists everyone allocated to you, with sites and device count. **Set-up pending** marks customers with an unfinished site.
+- The **Customers** tab lists everyone allocated to you, with site and device counts. **Set-up pending** marks a customer with an unfinished site; **Ready** means all sites are complete.
 - Search by name, email, phone or place.
 - No customers? Ask your administrator to allocate them.
 
 ## 4. Set up a customer at their place
 
 ### 4.1 Add the site
-Customer → **Add site** → tank or site name, place (optional) → **Save**.
+Customer → **Add site** → tank or site name, place (optional) → **Add**.
 
 ### 4.2 Assign the devices
-Open the site → **Assign device** → type and serial number (as registered by production) → **Assign**. Assign a Transmitter, a Gateway and a Receiver; the site then shows **Devices complete**.
+Open the site → **Assign device** → type and serial number (as registered by production) → **Assign**. A site needs a Transmitter and a Receiver; a Gateway, repeaters and a pump controller are optional. Once the TX and RX are there, the site card on the customer page shows **Devices complete** and **Open live tank** works. Remove a device with the unlink icon next to it.
 
-- *Not registered*: production has not registered that serial.
-- *On another site*: the device is in use elsewhere; remove it there first.
+- "No registered device has this serial number.": production has not registered that serial.
+- "This device is already assigned to another site.": the device is in use elsewhere; remove it there first.
+- "This site already has a TX. Remove it first.": a site takes one TX, one GW and one RX.
 
 ### 4.3 Pump and alarm settings
 On the site page, set:
@@ -43,16 +44,16 @@ Then tap **Save settings**.
 
 ### 4.4 Receiver pump mode
 Stand next to the Receiver:
-1. **Find receiver nearby** (or Nearby → Scan) → tap the Receiver → **Receiver settings**.
-2. The values shown are defaults, not what is on the Receiver: match the customer's starter wiring.
-3. Set start hold, stop-until-start and starter pulse (1–10 s) → **Send to receiver** → confirm.
+1. **Find receiver nearby** (works once the site has a Receiver) or the Nearby tab → **Scan** → tap the Receiver → **Receiver settings**.
+2. The app reads the Receiver's current settings. If it cannot, a warning says the values are defaults: check each one against the customer's starter panel.
+3. Set start hold, stop-until-start and starter pulse (1–10 s) → **Send to receiver** → **Send**.
 4. Wait for "Saved on the receiver…". The Receiver reads the values back; a mismatch is reported.
 
 ### 4.5 Check it works
 **Open live tank**: the level should show within a few minutes. Try **Start pump** and **Stop pump** with the customer.
 
 ### 4.6 Family members
-Customer page → **Add family member** → first name, last name (optional), email → **Save**. The person gets an email to set a password. Remove with the bin icon. The account holder cannot be removed.
+Customer page → **Add family member** → first name, last name (optional), email address → **Add**. The person gets an email to set a password. Remove with the remove-person icon next to their name. The account holder cannot be removed.
 
 ## 5. Day to day
 - **Alerts**: open alerts first; **Ack** with a note when you have handled one.

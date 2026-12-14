@@ -3,21 +3,21 @@
 For production staff (role `production`). You register new AQUA devices so dealers and customers can assign them to sites.
 
 ## 1. Sign in
-Open **AQUA Staff**, enter your work email and password, tap **Sign in**.
+Open **AQUA Staff**, enter your work email and password, tap **Sign in**. (Until the server stops sending codes to staff, you may still be asked for the 4-digit emailed code.)
 
 Tabs: **Register**, **Nearby**, **Account**.
 
 ## 2. Register one device
 1. **Register** tab.
 2. Choose the **Product role**: Transmitter, Gateway, Receiver, Repeater FR#1, Repeater FR#2 or Pump ctrl.
-3. Enter the **Serial number** and the 10-character **Secret code** from the carton label.
+3. Enter the **Serial number** and the **Secret code** (up to 10 characters) from the carton label.
 4. **Device UUID**: leave empty to let the server create one, or enter it as 8-4-4-4-12 hex digits.
 5. Tap **Register**.
 
-The device appears under **Registered this session**, and a message "Registered <serial>" shows. The form clears for the next one. If the server refuses (for example "Device with this serial number already exists."), the message shows under the field.
+The device appears under **Registered this session**, and a message "Registered <serial>" shows. The form clears for the next one. If the server refuses, a field message (for example "Device with this serial number already exists.") shows under that field; any other message shows in a red box above **Register**.
 
 ## 3. Register many devices from a sheet
-1. **Register** tab → the import icon (top right) → **Import devices**.
+1. **Register** tab → the import icon at the top right (tooltip "Import CSV / Excel"). It opens the **Import devices** screen.
 2. Prepare a CSV or Excel (.xlsx) sheet. First row:
 
    ```
@@ -39,6 +39,6 @@ The device appears under **Registered this session**, and a message "Registered 
 | Message | What to do |
 |---|---|
 | Device with this serial number already exists. | Already registered; skip it |
-| A field message under Secret code | Check the code on the label (10 characters) |
+| A field message under Secret code | Check the code on the label (up to 10 characters) |
 | No connection / did not answer in time | Move to better signal and press Register again |
 | Number cell flagged in a sheet | Format the column as Text, retype the values, import again |

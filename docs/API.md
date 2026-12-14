@@ -6,7 +6,7 @@ Every server call the app makes, with request and response shapes as the app rea
 |---|---|---|
 | Sign-in and devices | `/AQUACOMMUNICA/apk-1` | Live on the server |
 | Token refresh | `/AQUACOMMUNICA/web/core/token/refresh/` | Live |
-| Tanks, alerts, pump commands | `DATA_API_PATH` (default `/api/v1`) | Spec v1.1 section 12. Pending on the server; `FakeAquaApi` serves the same shapes |
+| Tanks, alerts, pump commands | `DATA_API_PATH` (default `/api/v1`) | Spec v1.1 section 12. Pending on the server; `FakeAquaApi` serves the same shapes, except `ble-command`, which it refuses (501): Bluetooth control needs the real server |
 | Customers, sites, family | `DATA_API_PATH` | Pending; full contract in [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md); `FakeStaffApi` serves it |
 
 The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`).
@@ -26,7 +26,7 @@ The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`).
 - A request whose token refresh got no answer is not resent: the refresh may have reached the server and rotated the token, so the next user action refreshes once more instead.
 
 ### Idempotency
-- `POST /devices/{rx}/commands` and `POST /devices/{rx}/ble-command` carry `Idempotency-Key: <uuid>`. One key per button press; the retry reuses it, so the server runs the command once.
+- `POST /devices/{rx}/commands` and `POST /devices/{rx}/ble-command` carry `Idempotency-Key: <uuid>`. One key per button press; an HTTP retry reuses it, so the server runs the command once. For `ble-command`, the single re-sign after a moved challenge (result 4 or 5) is a new request with a new key.
 
 ### Errors
 The app reads these error bodies and shows the message as it is:
@@ -168,7 +168,7 @@ The phone holds no key. For every Bluetooth command it asks the server to sign a
 ```
 `cmd`: `1` pump start, `2` pump stop, `3` CONFIG (arg1 = mode bits, arg2 = starter pulse 1–10 s).
 
-Who may ask: staff for allocated customers' Receivers; parent_user for their own Receivers (all commands); child_user START and STOP only. See [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md#customer-access).
+Who may ask: staff for allocated customers' Receivers; parent_user for their own Receivers (all commands); child_user START and STOP only; production none. The app offers Bluetooth Start/Stop from Nearby to every role, so the server must refuse the others. See [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md#customer-access).
 
 ## Customers, sites and family
 

@@ -4,7 +4,7 @@
 |---|---|
 | Product | AQUA COMMUNICA mobile app: flavors "AQUA COMMUNICA" (customers) and "AQUA Staff" (staff) |
 | Platforms | Android and iOS (Flutter) |
-| Version | 1.0.0 (branch `feature/customer-permissions`) |
+| Version | 1.0.0 (`main`) |
 | Date | 14 Dec 2026 |
 | Related | [API.md](API.md), [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md), [FLOWCHARTS.md](FLOWCHARTS.md), [WIREFRAMES.md](WIREFRAMES.md), AQUA API specification v1.1, AQUA phone–device interface v0.9 |
 
@@ -27,7 +27,7 @@ The app does not hold device keys. The server signs every Bluetooth command.
 
 | Term | Meaning |
 |---|---|
-| Site | One tank installation: a TX, a GW, an RX, optional repeaters |
+| Site | One tank installation: a TX and an RX, with an optional Gateway, repeaters and pump controller. Without a Gateway, the Receiver takes the TX directly and uploads itself |
 | TX, FR, GW, RX, PC | Transmitter, repeater, gateway, Receiver, pump controller |
 | AQRS, AQRC, AQRA | Receiver Bluetooth frames: status (32 B), command (32 B), result (12 B) |
 | Challenge | 8 bytes in AQRS that change after every command; a signed command is valid for one challenge |
@@ -90,7 +90,7 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 | Id | Requirement |
 |---|---|
 | F-NAV-1 | Customers shall see the tabs Tanks, Home, Alerts, Nearby, Account. |
-| F-NAV-2 | Dealers and executives shall see My customers, Alerts, Nearby, Account. |
+| F-NAV-2 | Dealers and executives shall see Customers (screen title My customers), Alerts, Nearby, Account. |
 | F-NAV-3 | Production shall see Register, Nearby, Account. |
 
 ### 3.3 Tanks and live level (spec section 15)
@@ -108,7 +108,7 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 | Id | Requirement |
 |---|---|
 | F-PUMP-1 | Every signed-in role that sees a tank may start and stop its pump, family members included. |
-| F-PUMP-2 | START shall be disabled at 100 %, on stale data, and during stop hold. |
+| F-PUMP-2 | START shall be disabled at 100 %, on stale data, on a sensor fault, and during stop hold. |
 | F-PUMP-3 | Each press shall send one command with a new `Idempotency-Key`; a retry shall reuse it. |
 | F-PUMP-4 | The app shall poll the command status every 2 s until a result or a 70 s deadline, and show the result text (section 3.10). |
 | F-PUMP-5 | A status poll that gets no answer, or `502`/`503`/`504`, shall not fail an accepted command. |
@@ -121,14 +121,14 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 | F-ALERT-2 | A user shall be able to acknowledge an open alert with an optional note. |
 | F-ALERT-3 | Customers shall see only their own account's alerts; staff see their customers' alerts. |
 
-### 3.6 Account and site set-up (Home tab and My customers)
+### 3.6 Account and site set-up (Home tab and Customers tab)
 
 | Id | Requirement |
 |---|---|
 | F-SITE-1 | Staff shall list and search their allocated customers. |
 | F-SITE-2 | The customer page (staff) and the Home tab (customers) shall show contact details, sites with device completeness, and app users. |
 | F-SITE-3 | Users with edit rights shall add and rename sites. |
-| F-SITE-4 | Users with edit rights shall assign a registered device to a site by serial number and type, and remove it. A site takes one TX, one GW and one RX. |
+| F-SITE-4 | Users with edit rights shall assign a registered device to a site by serial number and type, and remove it. A site takes at most one TX, one GW and one RX; repeaters and pump controllers are not limited. A site is complete, and its live tank opens, once it has a TX and an RX. |
 | F-SITE-5 | Users with edit rights shall set the pump run limit (5–120 min), the low-water alert (off, 25 %, 50 %) and the offline alert delay (10–120 min). Out-of-range stored values shall be flagged. |
 | F-SITE-6 | Users with family rights shall add a family member by name and email and remove family members. The account holder cannot be removed. |
 | F-SITE-7 | A family member shall see the same pages read-only, with a note that only the account holder can make changes. |
@@ -142,14 +142,14 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 | F-BLE-3 | Next to a Receiver, the user shall start and stop the pump over Bluetooth: read status (AQRS), get a signed frame from the server, write it (AQRC), wait for the result (AQRA, 8 s). |
 | F-BLE-4 | If the challenge moved on while the server was signing (result 4 or 5), the app shall sign again once. |
 | F-BLE-5 | The app shall ignore results of other commands, but accept a refusal that names no command (the Receiver could not read the frame). |
-| F-BLE-6 | Users with edit rights shall set the Receiver pump mode (start hold, stop until start, starter pulse 1–10 s) over Bluetooth (CONFIG 0x03), and the app shall check the read-back. |
+| F-BLE-6 | Users with edit rights shall set the Receiver pump mode (start hold, stop until start, starter pulse 1–10 s) over Bluetooth (CONFIG 0x03). The app shall read the current settings first (profile 0004) and warn when it can only show defaults, and shall check the read-back. |
 | F-BLE-7 | A lost link shall show a message with Reconnect. |
 
 ### 3.8 Device registration (production)
 
 | Id | Requirement |
 |---|---|
-| F-REG-1 | Production shall register one device: type, serial number, 10-character secret code, optional UUID. |
+| F-REG-1 | Production shall register one device: type, serial number, secret code of up to 10 characters, optional UUID. |
 | F-REG-2 | Production shall register many devices from a CSV or .xlsx sheet with header `serial_number, secret_code, device_type, uuid` (uuid optional), with a per-row result. |
 | F-REG-3 | Cells an .xlsx stores as numbers in `serial_number` or `secret_code` shall be flagged, not registered (a leading zero may be lost). |
 
@@ -168,6 +168,8 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 | Add and remove family members | | ✓ | ✓ | |
 
 Defined in `UserRole` (`lib/data/models.dart`): `canRegisterDevices`, `canManageCustomers`, `isCustomer`, `canEditSites`, `canManageFamily`.
+
+The Nearby tab is on every role's bar, and tapping a Receiver there opens Bluetooth Start/Stop for every role, production included. The server must refuse `ble-command` for production (and CONFIG for child_user); the app does not hide it.
 
 ### 3.10 Result codes
 Server command results and Bluetooth AQRA results share one table: see [API.md](API.md#result-codes).

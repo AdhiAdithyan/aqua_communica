@@ -47,7 +47,7 @@ flowchart TD
 ```mermaid
 flowchart LR
   U{Role} -- parent_user / child_user --> C[Tanks · Home · Alerts · Nearby · Account]
-  U -- dealer / executive --> D[My customers · Alerts · Nearby · Account]
+  U -- dealer / executive --> D[Customers · Alerts · Nearby · Account]
   U -- production --> P[Register · Nearby · Account]
 ```
 
@@ -114,14 +114,18 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A[Nearby: pick Receiver] --> C[Connect<br/>2 tries × 20 s]
+  N[Nearby: Scan, tap Receiver] --> P{Staff or<br/>account holder?}
+  P -- yes --> CH{Pump control or<br/>Receiver settings?}
+  CH -- Receiver settings --> CFG[Receiver pump mode screen<br/>CONFIG 0x03, same signing path]
+  CH -- Pump control --> C
+  P -- no, any other role --> C[Connect<br/>2 tries × 20 s]
   C -- fail --> CE[Could not connect<br/>Reconnect]
   C -- ok --> S[Read status AQRS<br/>challenge bytes 24–31]
   S --> B[Press Start / Stop<br/>new Idempotency-Key]
   B --> Q[POST /devices/rx/ble-command<br/>challenge → signed 32-byte frame]
   Q -- no internet --> NI[Bluetooth control needs<br/>the internet for each command]
   Q -- ok --> W[Write AQRC, long write]
-  W --> R{AQRA for this<br/>command within 8 s?}
+  W --> R{AQRA for this command,<br/>or a refusal naming no<br/>command, within 8 s?}
   R -- no --> TO[No answer from the receiver.<br/>Move closer]
   R -- result 4 or 5,<br/>first try --> S2[Read status again<br/>new key] --> Q
   R -- other result --> SH[Show result text<br/>read status again]
@@ -134,16 +138,16 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A[My customers → customer<br/>or Home tab] --> B[Add site: name, location]
+  A[Customers tab → customer<br/>or Home tab] --> B[Add site: name, place → Add]
   B --> C[Open site]
   C --> D[Assign device:<br/>type + serial]
-  D -- 404 not registered / 409 on another site --> DE[Show message] --> D
-  D -- ok --> E{TX, GW and RX<br/>assigned?}
+  D -- 404 not registered / 409 on another site<br/>or class already on site --> DE[Show message] --> D
+  D -- ok --> E{TX and RX assigned?<br/>GW, repeaters, pump<br/>controller optional}
   E -- no --> D
-  E -- yes --> F[Devices complete]
-  F --> G[Pump & alarm settings → Save]
-  F --> H[Find receiver nearby →<br/>Receiver pump mode over Bluetooth]
-  F --> I[Open live tank]
+  E -- yes --> F[Site card: Devices complete]
+  C --> G[Pump & alarm settings → Save settings]
+  D -- RX assigned --> H[Find receiver nearby → Scan →<br/>Receiver pump mode over Bluetooth]
+  F --> I[Open live tank<br/>enabled only now]
 ```
 
 ## 9. Family member access

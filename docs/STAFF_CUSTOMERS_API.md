@@ -1,6 +1,6 @@
 # Staff customers API (for the server team)
 
-The AQUA Staff app has a **My customers** tab for dealers and company executives. It lists the customers allocated to the signed-in staff member and lets them set up each customer site on site. The AQUA COMMUNICA app uses the same endpoints for its **Home** tab, where customers see and manage their own account (see Customer access). None of these endpoints exist on the server yet. Until they do, the app uses `FakeStaffApi` (`lib/data/customers.dart`), which returns exactly these shapes (`USE_FAKE_DATA=true`, the default).
+The AQUA Staff app has a **Customers** tab (screen title "My customers") for dealers and company executives. It lists the customers allocated to the signed-in staff member and lets them set up each customer site on site. The AQUA COMMUNICA app uses the same endpoints for its **Home** tab, where customers see and manage their own account (see Customer access). None of these endpoints exist on the server yet. Until they do, the app uses `FakeStaffApi` (`lib/data/customers.dart`), which returns exactly these shapes (`USE_FAKE_DATA=true`, the default).
 
 - **Base path:** `DATA_API_PATH` (default `/api/v1`), the same as the tank data API.
 - **Auth:** `Authorization: Bearer <access>`, the same as the rest of the API.
