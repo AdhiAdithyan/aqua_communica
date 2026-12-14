@@ -1,3 +1,5 @@
+import 'dart:io' show SocketException;
+
 import 'package:dio/dio.dart';
 
 /// One error type for the UI. [message] is what the server said, ready to show.
@@ -19,6 +21,19 @@ class ApiError implements Exception {
   /// either, so this, not a missing status, says "no internet".
   final bool offline;
   final Map<String, List<String>> fieldErrors;
+
+  /// Whether [e] means the server could not be reached: no connection, no
+  /// answer in time, or a socket error dio did not classify. A cancelled
+  /// request or a bad certificate is not a weak connection.
+  static bool unreachable(DioException e) => switch (e.type) {
+    DioExceptionType.connectionTimeout ||
+    DioExceptionType.sendTimeout ||
+    DioExceptionType.receiveTimeout ||
+    DioExceptionType.connectionError => true,
+    DioExceptionType.unknown =>
+      e.response == null && e.error is SocketException,
+    _ => false,
+  };
 
   bool get isSessionActive => code == 'session_active' || status == 409;
 
@@ -89,7 +104,7 @@ class ApiError implements Exception {
         return ApiError(
           'Request failed (${res?.statusCode ?? 'no response'}).',
           status: res?.statusCode,
-          offline: res == null,
+          offline: unreachable(e),
         );
     }
   }

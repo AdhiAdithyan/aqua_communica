@@ -45,12 +45,7 @@ Future<(RxResult, RxStatus)> runPumpCommand(
 
     // Only this command's answer: another result can arrive meanwhile.
     final resultF = t.resultBytes
-        .where(
-          (v) =>
-              v.length == 12 &&
-              String.fromCharCodes(v.sublist(0, 4)) == 'AQRA' &&
-              v[5] == cmd,
-        )
+        .where((v) => isResultFor(v, cmd))
         .map(RxResult.parse)
         .first
         .timeout(

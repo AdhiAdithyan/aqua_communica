@@ -16,6 +16,9 @@ class FakeAdapter implements HttpClientAdapter {
   /// The refresh request gets no answer (weak signal).
   bool refreshOffline = false;
 
+  /// The refresh request gets this HTTP status, such as a 500.
+  int? refreshStatus;
+
   /// The next [dropNext] requests to other paths get no answer.
   int dropNext = 0;
   final seenPaths = <String>[];
@@ -43,6 +46,9 @@ class FakeAdapter implements HttpClientAdapter {
         );
       }
       await Future<void>.delayed(const Duration(milliseconds: 20));
+      if (refreshStatus case final code?) {
+        return json(code, {'detail': 'Server error'});
+      }
       if (refreshFails)
         return json(401, {
           'success': false,
@@ -165,5 +171,12 @@ void main() {
     // Signal is back: the next call refreshes and succeeds.
     server.refreshOffline = false;
     expect((await dio.get('/a')).statusCode, 200);
+  });
+
+  test('a server fault on refresh keeps the session', () async {
+    server.refreshStatus = 500;
+    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    expect(expired, 0);
+    expect(await tokens.refresh, 'R1');
   });
 }

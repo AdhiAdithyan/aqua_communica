@@ -92,6 +92,15 @@ class RxResult {
   }
 }
 
+/// Whether the AQRA frame [v] answers command [cmd]. A frame the Receiver
+/// could not read (BAD_FRAME, checked before anything else) may carry no
+/// command in [5], so a refusal with command 0 counts as this command's
+/// answer. Results of other commands (an auto-stop, an earlier STOP) do not.
+bool isResultFor(List<int> v, int cmd) =>
+    v.length == 12 &&
+    String.fromCharCodes(v.sublist(0, 4)) == 'AQRA' &&
+    (v[5] == cmd || (v[5] == 0 && v[6] != 0));
+
 /// AQRC command codes (spec 16.2).
 abstract final class RxCmd {
   static const pumpStart = 0x01;

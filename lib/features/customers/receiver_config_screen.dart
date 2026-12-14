@@ -11,7 +11,8 @@ import '../../data/providers.dart';
 import '../common/theme.dart';
 import '../common/widgets.dart';
 
-/// Staff: set the Receiver's pump mode over Bluetooth (AQRC CONFIG 0x03).
+/// Staff and the account holder: set the Receiver's pump mode over Bluetooth
+/// (AQRC CONFIG 0x03).
 /// The server signs the frame; the app holds no key.
 class ReceiverConfigScreen extends ConsumerStatefulWidget {
   const ReceiverConfigScreen({super.key, required this.device});

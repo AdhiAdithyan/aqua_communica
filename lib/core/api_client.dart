@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 
+import 'api_error.dart';
 import 'config.dart';
 import 'token_store.dart';
 
@@ -43,20 +44,10 @@ class RetryInterceptor extends Interceptor {
   final Dio _dio;
   final List<Duration> delays;
 
-  static bool isTransient(DioException e) => switch (e.type) {
-    DioExceptionType.connectionTimeout ||
-    DioExceptionType.sendTimeout ||
-    DioExceptionType.receiveTimeout ||
-    DioExceptionType.connectionError => true,
-    DioExceptionType.badResponse => const {
-      502,
-      503,
-      504,
-    }.contains(e.response?.statusCode),
-    // A socket error that dio did not classify.
-    DioExceptionType.unknown => e.response == null,
-    _ => false,
-  };
+  static bool isTransient(DioException e) =>
+      ApiError.unreachable(e) ||
+      (e.type == DioExceptionType.badResponse &&
+          const {502, 503, 504}.contains(e.response?.statusCode));
 
   static bool _safe(RequestOptions o) =>
       o.method == 'GET' ||
@@ -126,8 +117,9 @@ class AuthInterceptor extends Interceptor {
       () => _refreshing = null,
     ));
     if (r == _Refresh.offline) {
-      // No answer from the refresh endpoint: keep the session and report a
-      // connection problem; the next request refreshes again.
+      // No answer, or a server fault, from the refresh endpoint: keep the
+      // session and report a connection problem; the next request
+      // refreshes again.
       return handler.next(
         DioException(
           requestOptions: req,
@@ -168,9 +160,9 @@ class AuthInterceptor extends Interceptor {
       await _tokens.save(access: access, refresh: tokens['refresh'] as String?);
       return _Refresh.ok;
     } on DioException catch (e) {
-      // Only the server saying no ends the session. A weak connection must
-      // not sign the user out.
-      if (e.response == null || RetryInterceptor.isTransient(e)) {
+      // Only the server refusing the refresh token ends the session. A weak
+      // connection or a server fault (5xx) must not sign the user out.
+      if (!const {400, 401, 403}.contains(e.response?.statusCode)) {
         return _Refresh.offline;
       }
       await _tokens.clear();
