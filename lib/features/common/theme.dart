@@ -238,13 +238,20 @@ abstract final class Aqua {
         style: ButtonStyle(
           visualDensity: VisualDensity.standard,
           textStyle: WidgetStatePropertyAll(text.labelLarge),
+          // Selected segment is filled with the primary colour so the choice
+          // reads at a glance; the others stay plain.
           backgroundColor: WidgetStateProperty.resolveWith(
-            (s) =>
-                s.contains(WidgetState.selected) ? surfaceLowest : surfaceLow,
+            (s) => s.contains(WidgetState.selected) ? primary : surfaceLowest,
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
-            (s) =>
-                s.contains(WidgetState.selected) ? onSurface : onSurfaceVariant,
+            (s) => s.contains(WidgetState.selected)
+                ? Colors.white
+                : onSurfaceVariant,
+          ),
+          iconColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected)
+                ? Colors.white
+                : onSurfaceVariant,
           ),
           side: const WidgetStatePropertyAll(BorderSide(color: outlineVariant)),
         ),

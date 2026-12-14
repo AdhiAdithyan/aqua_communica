@@ -26,6 +26,11 @@ abstract class AuthRepository {
     bool force = false,
   });
 
+  /// Role of the account an OTP was just emailed to, when the login response
+  /// names it (null otherwise). Lets the app turn away an account that
+  /// belongs to the other app before the user waits for a code.
+  UserRole? get pendingRole;
+
   Future<AppUser> verifyOtp({required String email, required String otp});
   Future<void> logout();
   Future<AppUser?> restore();
@@ -92,6 +97,7 @@ class HttpAuthRepository implements AuthRepository {
     required String password,
     bool force = false,
   }) async {
+    pendingRole = null;
     final body = await _post('${AppConfig.apkPrefix}/login/', {
       'email': email.trim(),
       'password': password,
@@ -100,7 +106,21 @@ class HttpAuthRepository implements AuthRepository {
     }, auth: false);
     final data = body['data'];
     if (data is Map && data['tokens'] is Map) return _signedIn(data);
+    pendingRole = _roleOf(data);
     return null;
+  }
+
+  @override
+  UserRole? pendingRole;
+
+  /// `data.role` or `data.user.role` of an OTP-pending login response.
+  static UserRole? _roleOf(Object? data) {
+    if (data is! Map) return null;
+    final user = data['user'];
+    final raw = data['role'] ?? (user is Map ? user['role'] : null);
+    if (raw is! String) return null;
+    final r = UserRole.parse(raw);
+    return r == UserRole.unknown ? null : r;
   }
 
   @override
@@ -175,7 +195,21 @@ class HttpAuthRepository implements AuthRepository {
 /// Staff sign in with the password alone; customers then need the OTP.
 /// role is taken from the email prefix: production@, dealer@, ... else parent_user.
 class FakeAuthRepository implements AuthRepository {
+  /// With [store], the demo session survives an app restart like a real one.
+  /// Tests leave it out and keep the session in memory.
+  FakeAuthRepository({this.store});
+
+  final FlutterSecureStorage? store;
+  static const _kUser = 'aqua.demoUser';
   AppUser? _user;
+
+  Future<AppUser> _save(AppUser u) async {
+    await store?.write(key: _kUser, value: jsonEncode(u.toJson()));
+    return _user = u;
+  }
+
+  @override
+  UserRole? pendingRole;
   String? _pendingEmail;
   final _serials = <String>{};
 
@@ -185,6 +219,7 @@ class FakeAuthRepository implements AuthRepository {
     required String password,
     bool force = false,
   }) async {
+    pendingRole = null;
     await Future<void>.delayed(const Duration(milliseconds: 300));
     if (password.isEmpty)
       throw ApiError('Invalid email or password.', status: 401);
@@ -205,9 +240,10 @@ class FakeAuthRepository implements AuthRepository {
     final user = _userFor(email);
     if (user.role == UserRole.parentUser || user.role == UserRole.childUser) {
       _pendingEmail = email.trim(); // customers: OTP emailed
+      pendingRole = user.role;
       return null;
     }
-    return _user = user;
+    return _save(user);
   }
 
   @override
@@ -219,7 +255,7 @@ class FakeAuthRepository implements AuthRepository {
     if (otp != '1234' || _pendingEmail != email.trim()) {
       throw ApiError('Invalid or expired OTP.', status: 401);
     }
-    return _user = _userFor(email);
+    return _save(_userFor(email));
   }
 
   /// Role from the email prefix: customer@, family@, production@, dealer@ …
@@ -240,10 +276,20 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> logout() async => _user = null;
+  Future<void> logout() async {
+    _user = null;
+    await store?.delete(key: _kUser);
+  }
 
   @override
-  Future<AppUser?> restore() async => _user;
+  Future<AppUser?> restore() async {
+    final s = store;
+    if (_user != null || s == null) return _user;
+    final raw = await s.read(key: _kUser);
+    return _user = raw == null
+        ? null
+        : AppUser.fromJson(jsonDecode(raw) as Map);
+  }
 
   @override
   Future<RegisteredDevice> registerDevice({

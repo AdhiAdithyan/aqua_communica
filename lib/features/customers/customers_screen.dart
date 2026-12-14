@@ -44,7 +44,10 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                     hintText: 'Search name, email, phone or place',
                     prefixIcon: Icon(Icons.search),
                   ),
+                  textInputAction: TextInputAction.search,
                   onChanged: (v) => setState(() => _q = v),
+                  onTapOutside: (_) =>
+                      FocusManager.instance.primaryFocus?.unfocus(),
                 ),
                 const SizedBox(height: 8),
                 SectionHeader(
@@ -82,11 +85,17 @@ class _CustomerCard extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final sub = t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant);
     return AquaCard(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => CustomerDetailScreen(customerId: c.id, name: c.name),
-        ),
-      ),
+      onTap: () {
+        // Drop the search focus so the keyboard does not pop up again when
+        // this screen comes back.
+        FocusManager.instance.primaryFocus?.unfocus();
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                CustomerDetailScreen(customerId: c.id, name: c.name),
+          ),
+        );
+      },
       child: Row(
         children: [
           IconTile(Icons.person_outline),

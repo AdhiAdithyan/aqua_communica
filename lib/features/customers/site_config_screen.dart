@@ -551,7 +551,6 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
               ButtonSegment(value: 50, label: Text('50 %')),
             ],
             selected: {_s.lowAlarmPct},
-            showSelectedIcon: false,
             onSelectionChanged: (v) =>
                 setState(() => _s = _s.copyWith(lowAlarmPct: v.first)),
           ),

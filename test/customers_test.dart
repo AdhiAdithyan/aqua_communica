@@ -266,6 +266,14 @@ void main() {
       await done(t);
     });
 
+    testWidgets('dealer alerts name the site and customer', (t) async {
+      await boot(t, 'dealer@x.in');
+      await tap(t, find.text('Alerts'));
+      // FakeAquaApi raises LOW_BATTERY on S1, Anil Kumar's tank.
+      expect(find.text('Home – overhead tank · Anil Kumar'), findsWidgets);
+      await done(t);
+    });
+
     testWidgets('dealer sets up a new customer site', (t) async {
       await boot(t, 'dealer@x.in');
       expect(find.text('My customers'), findsOneWidget);

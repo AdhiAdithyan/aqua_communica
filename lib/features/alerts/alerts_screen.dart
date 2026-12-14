@@ -12,6 +12,7 @@ class AlertsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final alerts = ref.watch(alertsProvider);
+    final labels = ref.watch(siteLabelsProvider).value ?? const {};
     return Scaffold(
       appBar: AppBar(
         title: const AquaTitle('Alerts', subtitle: 'Active alerts first'),
@@ -48,7 +49,7 @@ class AlertsScreen extends ConsumerWidget {
                         children: [
                           for (final (i, a) in list.indexed) ...[
                             if (i > 0) const Divider(),
-                            _AlertTile(a),
+                            _AlertTile(a, site: labels[a.siteId]),
                           ],
                         ],
                       ),
@@ -62,8 +63,11 @@ class AlertsScreen extends ConsumerWidget {
 }
 
 class _AlertTile extends ConsumerWidget {
-  const _AlertTile(this.a);
+  const _AlertTile(this.a, {this.site});
   final AquaAlert a;
+
+  /// Tank or site name (and customer, for staff), when known.
+  final String? site;
 
   static String title(String type) => switch (type) {
     'DEVICE_OFFLINE' => 'Device offline',
@@ -134,14 +138,21 @@ class _AlertTile extends ConsumerWidget {
           color: a.active ? Aqua.onSurface : Aqua.onSurfaceVariant,
         ),
       ),
-      subtitle: Text(
-        [
-          if (a.detail != null) a.detail!,
-          'Raised ${ago(a.raisedAt)}',
-          if (a.clearedAt != null) 'cleared ${ago(a.clearedAt!)}',
-          if (a.acked) 'acknowledged${a.note != null ? ': ${a.note}' : ''}',
-        ].join(' · '),
-        style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (site != null)
+            Text(site!, style: t.bodyMedium?.copyWith(color: Aqua.onSurface)),
+          Text(
+            [
+              if (a.detail != null) a.detail!,
+              'Raised ${ago(a.raisedAt)}',
+              if (a.clearedAt != null) 'cleared ${ago(a.clearedAt!)}',
+              if (a.acked) 'acknowledged${a.note != null ? ': ${a.note}' : ''}',
+            ].join(' · '),
+            style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
+          ),
+        ],
       ),
       trailing: a.active && !a.acked
           ? OutlinedButton(

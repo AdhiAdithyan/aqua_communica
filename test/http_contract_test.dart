@@ -206,6 +206,43 @@ void main() {
       }
     });
 
+    test(
+      'OTP-pending login exposes the role when the server sends it',
+      () async {
+        server.on(
+          'POST',
+          '$apk/login/',
+          (_) => (
+            200,
+            {
+              'success': true,
+              'message': 'OTP sent',
+              'data': {
+                'user': {'email': 'user@example.com', 'role': 'parent_user'},
+              },
+            },
+          ),
+        );
+        expect(
+          await auth.login(email: 'user@example.com', password: 'x'),
+          isNull,
+        );
+        expect(auth.pendingRole, UserRole.parentUser);
+
+        // No role in the response: unknown, the app checks after the OTP.
+        server.on(
+          'POST',
+          '$apk/login/',
+          (_) => (200, {'success': true, 'message': 'OTP sent', 'data': {}}),
+        );
+        expect(
+          await auth.login(email: 'user@example.com', password: 'x'),
+          isNull,
+        );
+        expect(auth.pendingRole, isNull);
+      },
+    );
+
     test('verify-otp stores tokens and user; restore after restart', () async {
       server.on('POST', '$apk/login/verify-otp/', (r) {
         expect(r.body, {'email': 'user@example.com', 'otp': '0427'});

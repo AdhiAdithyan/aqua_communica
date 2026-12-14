@@ -15,7 +15,8 @@ New AQUA COMMUNICA mobile app. Keep `../aqua_kit` cloned next to this folder: `a
 - `customer` (app id `in.co.softland.aquacommunica`, "AQUA COMMUNICA"): parent_user and child_user. Email + password on `apk-1/login/`, then the emailed OTP on `apk-1/login/verify-otp/` (the live server flow).
 - `staff` (app id suffix `.staff`, "AQUA Staff"): executive, dealer, production. Email + password, **no OTP**. Same `apk-1/login/`; signs in when the response has `data.tokens`. The live server still emails an OTP to every role, so until it skips OTP for staff, the app falls back to the OTP screen.
 - Production can also register devices in bulk from a CSV or .xlsx sheet (`lib/data/device_import.dart`): header `serial_number, secret_code, device_type, uuid` (uuid optional).
-- After sign-in, an account the flavor does not allow is logged out and told to use the other app.
+- After sign-in, an account the flavor does not allow is logged out and told to use the other app. If the OTP-pending `apk-1/login/` response names the role (`data.role` or `data.user.role`), the app turns the account away before the OTP step (`AuthRepository.pendingRole`).
+- With `USE_FAKE_AUTH=true` the demo session is kept in secure storage, so it survives an app restart.
 - Android: `--flavor customer|staff` is required. iOS has no flavor schemes yet: use `--dart-define=APP_FLAVOR=staff` (default customer).
 
 ## Roles (server `CustomUser.Role`)

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../core/api_client.dart';
 import '../core/api_error.dart';
@@ -27,7 +28,7 @@ final dioProvider = Provider<Dio>(
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AppConfig.useFakeAuth
-      ? FakeAuthRepository()
+      ? FakeAuthRepository(store: const FlutterSecureStorage())
       : HttpAuthRepository(
           ref.watch(dioProvider),
           ref.watch(tokenStoreProvider),
@@ -102,7 +103,15 @@ class AuthNotifier extends Notifier<AuthState> {
       password: password,
       force: force,
     );
-    if (user == null) return true;
+    if (user == null) {
+      // An OTP was emailed. When the server already told us the role, turn
+      // away an account for the other app now, not after the code is typed.
+      final role = _repo.pendingRole;
+      if (role != null && !ref.read(flavorProvider).allows(role)) {
+        throw ApiError(_wrongAppMessage(), status: 403, code: 'wrong_app');
+      }
+      return true;
+    }
     await _accept(user);
     return false;
   }
@@ -190,6 +199,23 @@ final alertsProvider = StreamProvider.autoDispose<List<AquaAlert>>(
     return list;
   }),
 );
+
+/// siteId to the label shown on an alert row: the tank or site name, and for
+/// dealers and executives also the customer, since they see many customers.
+final siteLabelsProvider = FutureProvider.autoDispose<Map<String, String>>((
+  ref,
+) async {
+  final role = ref.watch(currentUserProvider)?.role;
+  if (role != null && role.canManageCustomers) {
+    final list = await ref.watch(customersProvider.future);
+    return {
+      for (final c in list)
+        for (final s in c.sites) s.siteId: '${s.name} · ${c.name}',
+    };
+  }
+  final sites = await ref.watch(sitesProvider.future);
+  return {for (final s in sites) s.siteId: s.name};
+});
 
 typedef HistoryKey = ({String tx, bool week});
 

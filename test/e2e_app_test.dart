@@ -120,10 +120,9 @@ void main() {
 
     testWidgets('staff app turns away customer accounts', (t) async {
       await boot(t, flavor: AppFlavor.staff);
-      // The server asks a customer account for its OTP; the app then
-      // rejects the role.
+      // The login response names the customer role, so the app turns the
+      // account away before the user waits for an OTP.
       await login(t, 'customer@x.in');
-      await otp(t, '1234');
       expect(
         find.text(
           'This is a customer account. Please use the AQUA COMMUNICA app.',
@@ -131,7 +130,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('My tanks'), findsNothing);
-      // Back on the sign-in screen, not stuck on the spent code.
+      // Still on the sign-in screen: no code was asked for.
       expect(find.text('Verify login'), findsNothing);
       expect(find.text('Sign in to AQUA Staff'), findsOneWidget);
       await done(t);
