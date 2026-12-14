@@ -44,6 +44,19 @@ void main() {
     expect(UserRole.childUser.canManageFamily, isFalse);
     expect(UserRole.production.canEditSites, isFalse);
     expect(UserRole.childUser.isCustomer, isTrue);
+    // Pumps: staff and customers (family too); production only registers.
+    expect(
+      [
+        for (final r in UserRole.values)
+          if (r.canControlPumps) r,
+      ],
+      [
+        UserRole.executive,
+        UserRole.dealer,
+        UserRole.parentUser,
+        UserRole.childUser,
+      ],
+    );
     expect(UserRole.dealer.isCustomer, isFalse);
   });
 

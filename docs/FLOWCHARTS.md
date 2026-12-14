@@ -78,7 +78,7 @@ flowchart TD
   R --> RR{Refresh answer}
   RR -- new tokens --> B
   RR -- other 4xx / other failure --> OUT[Clear tokens<br/>back to sign-in]
-  RR -- no answer / timeout / 5xx / 429 / 408 --> KEEP[Keep session<br/>report no connection]
+  RR -- no answer / timeout / 5xx / 429 / 408<br/>/ non-JSON 200 --> KEEP[Keep session<br/>report no connection]
   C -- no answer / timeout / 502 503 504 --> S{GET, HEAD or<br/>Idempotency-Key?}
   S -- no --> ERR[Show error]
   S -- yes --> N{Retries left?<br/>after 1 s, then 3 s}
@@ -114,11 +114,12 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  N[Nearby: Scan, tap Receiver] --> P{Staff or<br/>account holder?}
-  P -- yes --> CH{Pump control or<br/>Receiver settings?}
+  N[Nearby: Scan, tap Receiver] --> P{Role}
+  P -- staff or<br/>account holder --> CH{Pump control or<br/>Receiver settings?}
   CH -- Receiver settings --> CFG[Receiver pump mode screen<br/>CONFIG 0x03, same signing path]
   CH -- Pump control --> C
-  P -- no, any other role --> C[Connect<br/>2 tries × 20 s]
+  P -- family member --> C[Connect<br/>2 tries × 20 s]
+  P -- production --> NO[Receiver listed,<br/>cannot be opened]
   C -- fail --> CE[Could not connect<br/>Reconnect]
   C -- ok --> S[Read status AQRS<br/>challenge bytes 24–31]
   S --> B[Press Start / Stop<br/>new Idempotency-Key]

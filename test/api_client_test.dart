@@ -22,6 +22,9 @@ class FakeAdapter implements HttpClientAdapter {
   /// The refresh answers 200 without an access token.
   bool refreshEmpty = false;
 
+  /// A captive portal answers the refresh with a 200 web page.
+  bool refreshPortal = false;
+
   /// The next [dropNext] requests to other paths get no answer.
   int dropNext = 0;
   final seenPaths = <String>[];
@@ -50,6 +53,15 @@ class FakeAdapter implements HttpClientAdapter {
       }
       await Future<void>.delayed(const Duration(milliseconds: 20));
       if (refreshEmpty) return json(200, {'detail': 'ok'});
+      if (refreshPortal) {
+        return ResponseBody.fromString(
+          '<html><body>Sign in to the Wi-Fi</body></html>',
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['text/html'],
+          },
+        );
+      }
       if (refreshStatus case final code?) {
         return json(code, {'detail': 'Server error'});
       }
@@ -207,5 +219,12 @@ void main() {
     expect(expired, 1);
     // Cleared, so the next app start does not sign the user back in.
     expect(await tokens.refresh, isNull);
+  });
+
+  test('a captive portal page on refresh keeps the session', () async {
+    server.refreshPortal = true;
+    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    expect(expired, 0);
+    expect(await tokens.refresh, 'R1');
   });
 }

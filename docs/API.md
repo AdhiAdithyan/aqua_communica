@@ -17,7 +17,7 @@ The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`).
 - After sign-in every request sends `Authorization: Bearer <access>`.
 - On `401` the app refreshes the token once (one refresh at a time for all parallel requests) and repeats the request.
 - Refresh: `POST /AQUACOMMUNICA/web/core/token/refresh/` with `{"refresh": "<token>"}` → `{"access": "...", "refresh": "..."}`. The server rotates refresh tokens, so the app always stores the new one.
-- A refresh that gets no answer, a timeout, a server fault (5xx), `429` (throttled) or `408` keeps the session and reports a connection problem. Any other failure (a refusal such as `401`, a `404`, a bad certificate) signs the user out, because waiting will not fix it.
+- A refresh that gets no answer, a timeout, a server fault (5xx), `429` (throttled), `408`, or a 200 that is not JSON (a captive portal's page on hotel Wi-Fi) keeps the session and reports a connection problem. A JSON answer without an access token clears the tokens and signs out. Any other failure (a refusal such as `401`, a `404`, a bad certificate) signs the user out, because waiting will not fix it.
 
 ### Retries on a weak connection
 - `GET` and `HEAD` requests, and any request with an `Idempotency-Key` header, are sent again after 1 s and then 3 s when there is no answer, a timeout, or `502`/`503`/`504`.
@@ -168,7 +168,7 @@ The phone holds no key. For every Bluetooth command it asks the server to sign a
 ```
 `cmd`: `1` pump start, `2` pump stop, `3` CONFIG (arg1 = mode bits, arg2 = starter pulse 1–10 s).
 
-Who may ask: staff for allocated customers' Receivers; parent_user for their own Receivers (all commands); child_user START and STOP only; production none. The app offers Bluetooth Start/Stop from Nearby to every role, so the server must refuse the others. See [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md#customer-access).
+Who may ask: staff for allocated customers' Receivers; parent_user for their own Receivers (all commands); child_user START and STOP only; production none. The app does not let production open a Receiver from Nearby, but the server must still refuse whatever a role may not do. See [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md#customer-access).
 
 ## Customers, sites and family
 

@@ -422,7 +422,7 @@ Account holder and staff:
 ```
 - **Empty list:** "Stand near the tank or receiver and tap Scan." While scanning: "Looking for AQUA devices…".
 - **Scan button:** becomes [Stop] while scanning. A scan runs 20 s.
-- **Tapping a Receiver:** opens Pump control. Staff and the account holder first choose "Pump control" (Start or stop the pump) or "Receiver settings" (Start-hold, stop-until-start, starter pulse).
+- **Tapping a Receiver:** production cannot open it (no arrow). For family members it opens Pump control. Staff and the account holder first choose "Pump control" (Start or stop the pump) or "Receiver settings" (Start-hold, stop-until-start, starter pulse).
 
 ## 14. Receiver control over Bluetooth
 

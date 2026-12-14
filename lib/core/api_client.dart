@@ -161,13 +161,17 @@ class AuthInterceptor extends Interceptor {
         data: {'refresh': refresh},
         options: noAuth(),
       );
-      final body = res.data is Map ? res.data as Map : const {};
+      // Not JSON (a captive portal's login page on hotel Wi-Fi, a proxy):
+      // the server did not answer, so keep the session.
+      if (res.data is! Map) return _Refresh.offline;
+      final body = res.data as Map;
       final data = body['data'] is Map ? body['data'] as Map : body;
       final tokens = data['tokens'] is Map ? data['tokens'] as Map : data;
       final access = tokens['access'] as String?;
       if (access == null) {
-        // Not a usable answer: end the session for good, or the stored
-        // refresh token would sign the user back in on the next start.
+        // The server answered without a token: end the session for good,
+        // or the stored refresh token would sign the user back in on the
+        // next start.
         await _tokens.clear();
         return _Refresh.expired;
       }

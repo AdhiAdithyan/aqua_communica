@@ -29,6 +29,7 @@ superadmin (cannot log in to the app), executive, dealer, production, parent_use
   - production registers devices (`canRegisterDevices`).
   - Staff (dealer, executive) for their allocated customers, and parent_user for their own account (`canEditSites`, `canManageFamily`): add and rename sites, assign and remove devices, pump and alarm settings, Receiver pump mode over Bluetooth, add and remove family members.
   - child_user views the Home tab only: no device or settings changes, no device add or remove, no family changes. Pump start/stop stays allowed.
+  - Pump start/stop (internet and Bluetooth) is for staff and customers (`canControlPumps`); production sees Receivers in Nearby but cannot open them.
 
 ## Run
 ```
@@ -46,7 +47,7 @@ flutter run --flavor customer --dart-define=API_ORIGIN=https://<server> --dart-d
 - `lib/core/`: config, dio client (single-flight refresh), secure token store, errors, result texts
 
 ## Weak signal (network and Bluetooth)
-- HTTP: GET/HEAD and requests with an Idempotency-Key are retried on no answer, timeout or 502/503/504 (1 s, then 3 s; `RetryInterceptor`). A token refresh that gets no answer, a timeout, a 5xx, 429 or 408 keeps the session; any other failure (a refusal, 404, bad certificate) signs out.
+- HTTP: GET/HEAD and requests with an Idempotency-Key are retried on no answer, timeout or 502/503/504 (1 s, then 3 s; `RetryInterceptor`). A token refresh that gets no answer, a timeout, a 5xx, 429, 408 or a non-JSON 200 (captive portal) keeps the session; any other failure (a refusal, 404, bad certificate) signs out.
 - Riverpod provider retries are off (`retry: noRetry` in `main.dart`); errors show at once with Try again.
 - Tank level and alerts poll 30 s after each answer (no overlapping requests). A failed poll keeps the last data with a "No connection" note.
 - Internet pump commands: a dropped status poll does not fail an accepted command; the app keeps asking until the 70 s deadline.

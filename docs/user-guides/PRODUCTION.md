@@ -32,7 +32,7 @@ The device appears under **Registered this session**, and a message "Registered 
 **Excel tip:** format the `serial_number` and `secret_code` columns as Text. A cell Excel stores as a number is flagged and not registered, because a leading zero may already be lost.
 
 ## 4. Nearby
-**Nearby** → **Scan** lists AQUA transmitters and Receivers around you. Use it to check that a device is powered and advertising.
+**Nearby** → **Scan** lists AQUA transmitters and Receivers around you. Use it to check that a device is powered and advertising. Receivers are listed only: production cannot open them or control pumps.
 
 ## 5. Problems
 
