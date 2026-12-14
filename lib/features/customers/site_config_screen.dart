@@ -495,17 +495,22 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
   bool _busy = false;
   String? _error;
 
-  bool get _dirty {
-    final o = widget.site.settings;
-    return o.pumpMaxRunMin != _s.pumpMaxRunMin ||
-        o.lowAlarmPct != _s.lowAlarmPct ||
-        o.offlineAlertMin != _s.offlineAlertMin;
-  }
+  bool get _dirty => _differs(widget.site.settings, _s);
+
+  static bool _differs(SiteSettings a, SiteSettings b) =>
+      a.pumpMaxRunMin != b.pumpMaxRunMin ||
+      a.lowAlarmPct != b.lowAlarmPct ||
+      a.offlineAlertMin != b.offlineAlertMin;
 
   @override
   void didUpdateWidget(_SettingsCard old) {
     super.didUpdateWidget(old);
-    if (!_busy && !_dirty) _s = widget.site.settings;
+    // Compare with the settings this card was showing (the old widget's),
+    // not the new ones: untouched values then follow a re-fetch, while the
+    // user's unsaved edits are kept.
+    if (!_busy && !_differs(old.site.settings, _s)) {
+      _s = widget.site.settings;
+    }
   }
 
   Future<void> _save() async {

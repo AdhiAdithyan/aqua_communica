@@ -256,7 +256,11 @@ void main() {
       await settle(t);
     }
 
-    Future<void> boot(WidgetTester t, String email) async {
+    Future<void> boot(
+      WidgetTester t,
+      String email, {
+      FakeStaffApi? staff,
+    }) async {
       t.view.physicalSize = const Size(1080, 2400);
       t.view.devicePixelRatio = 3;
       addTearDown(t.view.reset);
@@ -266,7 +270,7 @@ void main() {
             flavorProvider.overrideWithValue(AppFlavor.staff),
             authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
             aquaApiProvider.overrideWithValue(FakeAquaApi()),
-            staffApiProvider.overrideWithValue(FakeStaffApi()),
+            staffApiProvider.overrideWithValue(staff ?? FakeStaffApi()),
           ],
           child: const AquaApp(),
         ),
@@ -287,6 +291,35 @@ void main() {
       await boot(t, 'production@x.in');
       expect(find.text('Customers'), findsNothing);
       expect(find.text('Register device'), findsOneWidget);
+      await done(t);
+    });
+
+    testWidgets('untouched settings follow a re-fetch, edits are kept', (
+      t,
+    ) async {
+      final staff = FakeStaffApi(delay: Duration.zero);
+      await boot(t, 'dealer@x.in', staff: staff);
+      await tap(t, find.text('Anil Kumar'));
+      await tap(t, find.text('Home – overhead tank'));
+      expect(find.text('30 min'), findsOneWidget);
+      final c = ProviderScope.containerOf(
+        t.element(find.byKey(const Key('saveSettings'))),
+      );
+
+      // Another dealer changes the run limit; this card was not touched.
+      await t.runAsync(
+        () => staff.saveSettings('S1', const SiteSettings(pumpMaxRunMin: 45)),
+      );
+      c.invalidate(customerProvider('C1'));
+      await settle(t);
+      expect(find.text('45 min'), findsOneWidget);
+      expect(find.text('Saved'), findsOneWidget);
+
+      // Unsaved edit here, then another re-fetch: the edit stays.
+      await tap(t, find.text('50 %'));
+      c.invalidate(customerProvider('C1'));
+      await settle(t);
+      expect(find.text('Save settings'), findsOneWidget);
       await done(t);
     });
 
