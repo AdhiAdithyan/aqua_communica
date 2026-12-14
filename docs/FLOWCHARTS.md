@@ -77,8 +77,8 @@ flowchart TD
   C -- 401 --> R[Refresh token<br/>one at a time]
   R --> RR{Refresh answer}
   RR -- new tokens --> B
-  RR -- 400 / 401 / 403 --> OUT[Clear tokens<br/>back to sign-in]
-  RR -- no answer / 5xx --> KEEP[Keep session<br/>report no connection]
+  RR -- 4xx / other failure --> OUT[Clear tokens<br/>back to sign-in]
+  RR -- no answer / timeout / 5xx --> KEEP[Keep session<br/>report no connection]
   C -- no answer / timeout / 502 503 504 --> S{GET, HEAD or<br/>Idempotency-Key?}
   S -- no --> ERR[Show error]
   S -- yes --> N{Retries left?<br/>after 1 s, then 3 s}

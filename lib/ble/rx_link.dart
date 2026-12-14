@@ -94,16 +94,24 @@ class RxLink implements RxTransport {
   /// Connects and finds the AQUA service. A weak or busy link often fails
   /// the first time (Android GATT 133), so it tries once more.
   Future<void> connect() async {
+    _closed = false;
     try {
       await _connectOnce();
     } on FrameException {
       rethrow; // not an AQUA receiver: trying again will not help
     } catch (_) {
-      await disconnect();
+      // The screen closed (disconnect) during the first try: leave the
+      // Receiver free instead of holding it for another 20 s.
+      if (_closed) rethrow;
+      await _drop();
       await Future<void>.delayed(const Duration(seconds: 1));
+      if (_closed) rethrow;
       await _connectOnce();
     }
   }
+
+  /// Set by [disconnect]: no further connect attempt.
+  bool _closed = false;
 
   Future<void> _connectOnce() async {
     await device.connect(
@@ -124,8 +132,10 @@ class RxLink implements RxTransport {
       orElse: () =>
           throw FrameException('This device has no AQUA receiver service'),
     );
-    BluetoothCharacteristic c(Guid g) =>
-        s.characteristics.firstWhere((x) => x.uuid == g);
+    BluetoothCharacteristic c(Guid g) => s.characteristics.firstWhere(
+      (x) => x.uuid == g,
+      orElse: () => throw FrameException('The receiver is missing $g'),
+    );
     _st = c(_status);
     _cmd = c(_command);
     _res = c(_result);
@@ -135,8 +145,14 @@ class RxLink implements RxTransport {
     await _res!.setNotifyValue(true);
   }
 
+  /// Closes the link and stops a connect in progress from trying again.
   /// Best effort: closing a link that never came up must not throw.
-  Future<void> disconnect() async {
+  Future<void> disconnect() {
+    _closed = true;
+    return _drop();
+  }
+
+  Future<void> _drop() async {
     try {
       await device.disconnect();
     } catch (_) {}

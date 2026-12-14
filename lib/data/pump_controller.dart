@@ -44,9 +44,14 @@ class PumpController extends Notifier<PumpUiState> {
       while (DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(pollEvery);
         if (!ref.mounted) return;
+        // One poll (with its HTTP retries) must not run past the deadline.
+        final left = deadline.difference(DateTime.now());
+        if (left <= Duration.zero) break;
         final CommandStatus st;
         try {
-          st = await api.command(id);
+          st = await api.command(id).timeout(left);
+        } on TimeoutException {
+          break;
         } on ApiError catch (e) {
           // The screen may have closed while the request was out.
           if (!ref.mounted) return;
@@ -71,6 +76,7 @@ class PumpController extends Notifier<PumpUiState> {
         );
         return;
       }
+      if (!ref.mounted) return;
       state = const PumpUiState(
         ok: false,
         message:

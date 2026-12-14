@@ -160,9 +160,11 @@ class AuthInterceptor extends Interceptor {
       await _tokens.save(access: access, refresh: tokens['refresh'] as String?);
       return _Refresh.ok;
     } on DioException catch (e) {
-      // Only the server refusing the refresh token ends the session. A weak
-      // connection or a server fault (5xx) must not sign the user out.
-      if (!const {400, 401, 403}.contains(e.response?.statusCode)) {
+      // A weak connection or a server fault (5xx) must not sign the user
+      // out. Any other failure (a refusal, a 404 or 429, a bad certificate)
+      // will not get better by waiting, so the session ends.
+      final code = e.response?.statusCode;
+      if (RetryInterceptor.isTransient(e) || (code != null && code >= 500)) {
         return _Refresh.offline;
       }
       await _tokens.clear();

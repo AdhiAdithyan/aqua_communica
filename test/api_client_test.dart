@@ -179,4 +179,11 @@ void main() {
     expect(expired, 0);
     expect(await tokens.refresh, 'R1');
   });
+
+  test('a refresh path that answers 404 ends the session', () async {
+    server.refreshStatus = 404;
+    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    expect(expired, 1);
+    expect(await tokens.refresh, isNull);
+  });
 }
