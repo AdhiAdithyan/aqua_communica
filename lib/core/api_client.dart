@@ -165,7 +165,12 @@ class AuthInterceptor extends Interceptor {
       final data = body['data'] is Map ? body['data'] as Map : body;
       final tokens = data['tokens'] is Map ? data['tokens'] as Map : data;
       final access = tokens['access'] as String?;
-      if (access == null) return _Refresh.expired;
+      if (access == null) {
+        // Not a usable answer: end the session for good, or the stored
+        // refresh token would sign the user back in on the next start.
+        await _tokens.clear();
+        return _Refresh.expired;
+      }
       // Rotation: the server blacklists the old refresh token.
       await _tokens.save(access: access, refresh: tokens['refresh'] as String?);
       return _Refresh.ok;

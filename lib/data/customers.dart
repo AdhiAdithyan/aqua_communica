@@ -576,7 +576,8 @@ class FakeStaffApi implements StaffApi {
     final (c, i) = _site(siteId);
     final o = c.sites[i];
     final cls = clsForType(deviceType);
-    if (cls != 'FR' && o.devices.any((d) => d.cls == cls)) {
+    // Repeaters and pump controllers are not limited (STAFF_CUSTOMERS_API.md).
+    if (cls != 'FR' && cls != 'PC' && o.devices.any((d) => d.cls == cls)) {
       throw ApiError(
         'This site already has a $cls. Remove it first.',
         status: 409,

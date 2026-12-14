@@ -19,6 +19,9 @@ class FakeAdapter implements HttpClientAdapter {
   /// The refresh request gets this HTTP status, such as a 500.
   int? refreshStatus;
 
+  /// The refresh answers 200 without an access token.
+  bool refreshEmpty = false;
+
   /// The next [dropNext] requests to other paths get no answer.
   int dropNext = 0;
   final seenPaths = <String>[];
@@ -46,6 +49,7 @@ class FakeAdapter implements HttpClientAdapter {
         );
       }
       await Future<void>.delayed(const Duration(milliseconds: 20));
+      if (refreshEmpty) return json(200, {'detail': 'ok'});
       if (refreshStatus case final code?) {
         return json(code, {'detail': 'Server error'});
       }
@@ -195,5 +199,13 @@ void main() {
     await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
     expect(expired, 0);
     expect(await tokens.refresh, 'R1');
+  });
+
+  test('a refresh answer without a token ends the session for good', () async {
+    server.refreshEmpty = true;
+    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    expect(expired, 1);
+    // Cleared, so the next app start does not sign the user back in.
+    expect(await tokens.refresh, isNull);
   });
 }

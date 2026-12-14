@@ -24,7 +24,8 @@ abstract class RxTransport {
 ///
 /// On a slow connection the challenge can change while the server signs
 /// (BAD_CHALLENGE, 4 or 5): the command is signed again once with the new
-/// challenge. The Idempotency-Key stays the same for one press.
+/// challenge, as a new request with a new Idempotency-Key. An HTTP retry of
+/// one signing request keeps its key.
 Future<(RxResult, RxStatus)> runPumpCommand(
   RxTransport t,
   AquaApi api,
