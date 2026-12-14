@@ -46,6 +46,8 @@ class CustomerDetailScreen extends ConsumerWidget {
             : AquaTitle(name, subtitle: 'Customer', mark: false),
       ),
       body: async.when(
+        // A failed refresh keeps the account shown, with a note.
+        skipError: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ErrorView(
           e,
@@ -56,6 +58,10 @@ class CustomerDetailScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
+              if (async.hasError) ...[
+                const OfflineNote(),
+                const SizedBox(height: 12),
+              ],
               if (role == UserRole.childUser) ...[
                 const NoteBox(
                   'You can see this account. Only the account holder can '

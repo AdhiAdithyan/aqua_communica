@@ -113,7 +113,7 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
       body: _connecting
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-          ? ErrorView(_error!, onRetry: _connect)
+          ? ErrorView(_error!, onRetry: _connect, retryLabel: 'Reconnect')
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [

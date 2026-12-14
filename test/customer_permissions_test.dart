@@ -1,4 +1,5 @@
 import 'package:aqua_communica/app.dart';
+import 'package:aqua_communica/core/api_error.dart';
 import 'package:aqua_communica/core/config.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
 import 'package:aqua_communica/data/customers.dart';
@@ -8,6 +9,16 @@ import 'package:aqua_communica/data/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Demo account data that can lose its connection.
+class FlakyStaffApi extends FakeStaffApi {
+  bool down = false;
+
+  @override
+  Future<Customer> customer(String id) => down
+      ? throw ApiError('No connection to the server.')
+      : super.customer(id);
+}
 
 void main() {
   test('who may do what', () {
@@ -50,13 +61,18 @@ void main() {
       await settle(t);
     }
 
-    Future<void> boot(WidgetTester t, String email) async {
+    Future<void> boot(
+      WidgetTester t,
+      String email, {
+      FakeStaffApi? staffApi,
+    }) async {
       t.view.physicalSize = const Size(1080, 2400);
       t.view.devicePixelRatio = 3;
       addTearDown(t.view.reset);
-      final staff = FakeStaffApi();
+      final staff = staffApi ?? FakeStaffApi();
       await t.pumpWidget(
         ProviderScope(
+          retry: noRetry, // as in main.dart
           overrides: [
             flavorProvider.overrideWithValue(AppFlavor.customer),
             authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
@@ -125,6 +141,22 @@ void main() {
       expect(slider.onChanged, isNull);
       // The tank itself still opens.
       expect(find.byKey(const Key('openTank')), findsOneWidget);
+      await done(t);
+    });
+
+    testWidgets('a failed refresh keeps the account shown', (t) async {
+      final staff = FlakyStaffApi();
+      await boot(t, 'customer@x.in', staffApi: staff);
+      expect(find.text('Devi Kumar'), findsOneWidget);
+
+      staff.down = true;
+      final c = ProviderScope.containerOf(t.element(find.byType(AquaApp)));
+      c.invalidate(myAccountProvider);
+      c.invalidate(customerProvider(FakeStaffApi.demoAccountId));
+      await settle(t);
+      expect(find.text('Devi Kumar'), findsOneWidget);
+      expect(find.textContaining('No connection.'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
       await done(t);
     });
   });

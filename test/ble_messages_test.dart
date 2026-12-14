@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:aqua_communica/core/api_error.dart';
 import 'package:aqua_communica/features/common/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,5 +30,18 @@ void main() {
       bleErrorText(TimeoutException('x')),
       'No answer from the receiver. Move closer and try again.',
     );
+  });
+
+  testWidgets('a written message is shown as it is, with Reconnect', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ErrorView(bleLostText, onRetry: () {}, retryLabel: 'Reconnect'),
+        ),
+      ),
+    );
+    expect(find.text(bleLostText), findsOneWidget);
+    expect(find.textContaining('Something went wrong'), findsNothing);
+    expect(find.text('Reconnect'), findsOneWidget);
   });
 }

@@ -38,7 +38,8 @@ class SiteConfigScreen extends ConsumerWidget {
         ),
       ),
       body: switch ((async, site)) {
-        (AsyncError(:final error), _) => ErrorView(
+        // A failed refresh keeps the site shown, with a note.
+        (AsyncError(:final error), null) => ErrorView(
           error,
           onRetry: () => ref.invalidate(customerProvider(customerId)),
         ),
@@ -51,6 +52,10 @@ class SiteConfigScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (async.hasError) ...[
+                const OfflineNote(),
+                const SizedBox(height: 12),
+              ],
               if (!edit) ...[
                 const NoteBox(
                   'Only the account holder can change devices and '

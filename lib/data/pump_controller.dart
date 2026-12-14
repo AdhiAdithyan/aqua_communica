@@ -48,9 +48,9 @@ class PumpController extends Notifier<PumpUiState> {
         try {
           st = await api.command(id);
         } on ApiError catch (e) {
-          // The command was accepted; a weak connection must not report it
-          // as failed. Keep asking until the deadline.
-          if (e.status != null) rethrow;
+          // The command was accepted; a weak connection or a busy gateway
+          // must not report it as failed. Keep asking until the deadline.
+          if (!const {null, 502, 503, 504}.contains(e.status)) rethrow;
           state = const PumpUiState(
             busy: true,
             message: 'Waiting for the connection…',

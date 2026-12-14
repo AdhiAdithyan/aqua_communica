@@ -13,13 +13,15 @@ class MyHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(myAccountProvider);
-    return switch (async) {
-      AsyncData(:final value) => CustomerDetailScreen(
+    // A failed refresh keeps the account that is already shown; the page
+    // itself notes when it cannot reach the server.
+    return switch (async.value) {
+      final value? => CustomerDetailScreen(
         customerId: value.id,
         name: value.name,
         own: true,
       ),
-      _ => Scaffold(
+      null => Scaffold(
         appBar: AppBar(title: const AquaTitle('My home', mark: false)),
         body: async.hasError
             ? ErrorView(

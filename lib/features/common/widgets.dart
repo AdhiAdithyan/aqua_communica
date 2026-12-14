@@ -55,9 +55,17 @@ const bleLostText =
     'The Bluetooth link to the receiver was lost. Move closer and reconnect.';
 
 class ErrorView extends StatelessWidget {
-  const ErrorView(this.error, {super.key, this.onRetry});
+  const ErrorView(
+    this.error, {
+    super.key,
+    this.onRetry,
+    this.retryLabel = 'Try again',
+  });
+
+  /// A String is a message written for the user and is shown as it is.
   final Object error;
   final VoidCallback? onRetry;
+  final String retryLabel;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -73,10 +81,13 @@ class ErrorView extends StatelessWidget {
             size: 56,
           ),
           const SizedBox(height: 16),
-          Text(errorText(error), textAlign: TextAlign.center),
+          Text(
+            error is String ? error as String : errorText(error),
+            textAlign: TextAlign.center,
+          ),
           if (onRetry != null) ...[
             const SizedBox(height: 16),
-            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+            OutlinedButton(onPressed: onRetry, child: Text(retryLabel)),
           ],
         ],
       ),
