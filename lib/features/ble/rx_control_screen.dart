@@ -50,7 +50,12 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
       await _link.connect();
       final st = await _link.readStatus();
       // Left the screen meanwhile: dispose already ran, so do not subscribe.
-      if (!mounted) return;
+      if (!mounted) {
+        // Left the screen while connecting: dispose ran before the link was
+        // up, so drop it now.
+        await _link.disconnect();
+        return;
+      }
       _sub = _link.statusUpdates.listen((s) {
         if (mounted) setState(() => _st = s);
       }, onError: (_) {});

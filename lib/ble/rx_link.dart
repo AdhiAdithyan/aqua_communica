@@ -59,9 +59,10 @@ class RxLink implements RxTransport {
   static final _status = Guid('843c0001-f215-4e9f-8ac9-a019bba5bb9b');
   static final _command = Guid('843c0002-f215-4e9f-8ac9-a019bba5bb9b');
   static final _result = Guid('843c0003-f215-4e9f-8ac9-a019bba5bb9b');
+  static final _profile = Guid('843c0004-f215-4e9f-8ac9-a019bba5bb9b');
   static const namePrefix = 'AQRX-';
 
-  BluetoothCharacteristic? _st, _cmd, _res;
+  BluetoothCharacteristic? _st, _cmd, _res, _prof;
 
   Future<void> connect() async {
     await device.connect(license: AppConfig.bleLicense, mtu: null);
@@ -79,6 +80,8 @@ class RxLink implements RxTransport {
     _st = c(_status);
     _cmd = c(_command);
     _res = c(_result);
+    // Profile (0004) is optional: older firmware may not expose it.
+    _prof = s.characteristics.where((x) => x.uuid == _profile).firstOrNull;
     await _st!.setNotifyValue(true);
     await _res!.setNotifyValue(true);
   }
@@ -94,6 +97,9 @@ class RxLink implements RxTransport {
 
   @override
   Stream<List<int>> get resultBytes => _res!.onValueReceived;
+
+  /// Raw Profile read (26 B), or null when the Receiver has no 0004.
+  Future<List<int>?> readProfileBytes() async => _prof?.read();
 
   Future<RxStatus> readStatus() async =>
       RxStatus.parse(await readStatusBytes());

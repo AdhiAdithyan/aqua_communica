@@ -40,6 +40,20 @@ class RxConfig {
     );
   }
 
+  /// Current settings from a Profile read (characteristic 0004, 26 B):
+  /// [0] source, [1] restart needed, [2–25] active body, whose [3] holds the
+  /// mode bits and [14] the pulse. null when the read is not a version-1
+  /// profile or the pulse is out of range.
+  static RxConfig? fromProfile(List<int> b) {
+    if (b.length != 26 || b[2] != 1) return null;
+    final c = RxConfig(
+      startHold: b[2 + 3] & 1 != 0,
+      stopUntilStart: b[2 + 3] & 2 != 0,
+      pulseS: b[2 + 14],
+    );
+    return c.valid ? c : null;
+  }
+
   @override
   bool operator ==(Object other) =>
       other is RxConfig &&

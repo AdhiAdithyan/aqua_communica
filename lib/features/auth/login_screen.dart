@@ -51,14 +51,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         MaterialPageRoute<String>(
           builder: (_) => OtpScreen(
             email: _email.text.trim(),
-            resend: () async {
-              // A staff resend can sign in directly once the server stops
-              // sending OTPs: then leave the OTP screen.
-              if (!await start() && mounted) {
-                FocusManager.instance.primaryFocus?.unfocus();
-                Navigator.of(context).popUntil((r) => r.isFirst);
-              }
-            },
+            // A staff resend can sign in directly once the server stops
+            // sending OTPs; the OTP screen then leaves by itself (this
+            // screen is disposed as soon as the user is signed in).
+            resend: start,
           ),
         ),
       );

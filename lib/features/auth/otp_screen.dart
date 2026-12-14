@@ -13,7 +13,10 @@ import '../common/widgets.dart';
 class OtpScreen extends ConsumerStatefulWidget {
   const OtpScreen({super.key, required this.email, required this.resend});
   final String email;
-  final Future<void> Function() resend;
+
+  /// Asks for a new code. Returns true when a code was sent, false when the
+  /// server signed the user in directly (staff, once it skips the OTP).
+  final Future<bool> Function() resend;
 
   @override
   ConsumerState<OtpScreen> createState() => _OtpScreenState();
@@ -80,7 +83,15 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   Future<void> _resend() async {
     setState(() => _busy = true);
     try {
-      await widget.resend();
+      final codeSent = await widget.resend();
+      if (!mounted) return;
+      if (!codeSent) {
+        // Signed in: home is showing under this route, so leave it from here
+        // (the sign-in screen is already gone).
+        FocusManager.instance.primaryFocus?.unfocus();
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        return;
+      }
       _startTimer();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -88,7 +99,14 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         );
       }
     } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.display);
+      if (!mounted) return;
+      if (e.code == 'wrong_app') {
+        // Same as a verified code: back to sign-in with the message.
+        FocusManager.instance.primaryFocus?.unfocus();
+        Navigator.of(context).pop(e.display);
+        return;
+      }
+      setState(() => _error = e.display);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -29,6 +29,9 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
   bool? _ok;
   RxConfig _c = const RxConfig();
 
+  /// True once [_c] holds the receiver's own settings, not defaults.
+  bool _fromReceiver = false;
+
   @override
   void initState() {
     super.initState();
@@ -49,8 +52,28 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
     try {
       await _link.connect();
       final st = await _link.readStatus();
-      if (!mounted) return;
-      setState(() => _rxUid = st.rxUid);
+      if (!mounted) {
+        // Left the screen while connecting: dispose ran before the link was
+        // up, so drop it now.
+        await _link.disconnect();
+        return;
+      }
+      RxConfig? current;
+      try {
+        final p = await _link.readProfileBytes();
+        current = p == null ? null : RxConfig.fromProfile(p);
+      } catch (_) {
+        current = null; // shown as defaults, with a warning
+      }
+      if (!mounted) {
+        await _link.disconnect();
+        return;
+      }
+      setState(() {
+        _rxUid = st.rxUid;
+        if (current != null) _c = current;
+        _fromReceiver = current != null;
+      });
     } catch (e) {
       // Leaving the screen disconnects the link, which ends here too.
       if (!mounted) return;
@@ -96,6 +119,11 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
       );
       if (!mounted) return;
       setState(() {
+        if (res.result == 0 && back != null) {
+          // The receiver's read-back is now its real setting.
+          _c = back;
+          _fromReceiver = true;
+        }
         _ok = res.result == 0;
         _result = res.result == 0 && back != null
             ? 'Saved on the receiver: pulse ${back.pulseS} s.'
@@ -146,6 +174,16 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
                         'The receiver reads the values back after saving.',
                         style: sub,
                       ),
+                      if (!_fromReceiver) ...[
+                        const SizedBox(height: 12),
+                        const NoteBox(
+                          'Could not read the receiver\'s current settings. '
+                          'The values below are defaults, not the '
+                          'receiver\'s: check each one before sending.',
+                          icon: Icons.warning_amber_rounded,
+                          tone: Tone.warning,
+                        ),
+                      ],
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Start-hold'),

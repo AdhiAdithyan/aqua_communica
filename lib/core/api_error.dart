@@ -31,7 +31,9 @@ class ApiError implements Exception {
       for (final src in [body['errors'], body['data']]) {
         if (src is Map) {
           src.forEach((k, v) {
-            if (v is List) fields['$k'] = v.map((x) => '$x').toList();
+            if (v is List && v.isNotEmpty) {
+              fields['$k'] = v.map((x) => '$x').toList();
+            }
           });
         }
       }

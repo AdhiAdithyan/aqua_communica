@@ -83,8 +83,10 @@ class CustomerSite {
   Site get asSite =>
       Site(siteId: siteId, name: name, location: location, devices: devices);
 
-  /// Classes a working tank needs; repeaters are optional.
-  static const requiredClasses = ['TX', 'GW', 'RX'];
+  /// Classes a working tank needs. The Gateway is optional: a Receiver can
+  /// take the TX directly and upload itself (Receiver profile path 1, phone
+  /// interface spec v0.9 section 2.4). Repeaters are optional too.
+  static const requiredClasses = ['TX', 'RX'];
   List<String> get missing => [
     for (final c in requiredClasses)
       if (!devices.any((d) => d.cls == c)) c,
@@ -140,7 +142,7 @@ class Customer {
 
   int get deviceCount => sites.fold(0, (n, s) => n + s.devices.length);
 
-  /// Sites still missing a TX, Gateway or Receiver.
+  /// Sites still missing a TX or Receiver.
   int get incompleteSites => sites.where((s) => s.missing.isNotEmpty).length;
 
   bool matches(String q) {

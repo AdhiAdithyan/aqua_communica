@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:aqua_communica/core/config.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
 import 'package:aqua_communica/data/device_import.dart';
 import 'package:aqua_communica/data/providers.dart';
@@ -110,6 +111,20 @@ void main() {
         deviceType: 'receiver',
       ),
     );
+    // Signed in as production, as on the real screen.
+    await t.runAsync(
+      () => repo.login(email: 'production@x.in', password: 'pw'),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        flavorProvider.overrideWithValue(AppFlavor.staff),
+        authRepositoryProvider.overrideWithValue(repo),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(authProvider);
+    await t.runAsync(() => Future<void>.delayed(Duration.zero));
+    expect(container.read(authProvider), isA<SignedIn>());
     final parsed = parseDeviceRows([
       ['serial_number', 'secret_code', 'device_type'],
       ['SN-A', '1', 'tx'],
@@ -117,8 +132,8 @@ void main() {
       ['SN-B', '', 'tx'],
     ]);
     await t.pumpWidget(
-      ProviderScope(
-        overrides: [authRepositoryProvider.overrideWithValue(repo)],
+      UncontrolledProviderScope(
+        container: container,
         child: MaterialApp(
           theme: Aqua.theme(),
           home: ImportDevicesScreen(initial: parsed, fileName: 'f.csv'),

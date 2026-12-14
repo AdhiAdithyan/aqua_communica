@@ -102,7 +102,7 @@ void main() {
       final list = await api.customers();
       expect(list, hasLength(4));
       final joseph = list.firstWhere((c) => c.id == 'C4');
-      expect(joseph.sites.single.missing, ['TX', 'GW', 'RX']);
+      expect(joseph.sites.single.missing, ['TX', 'RX']);
       expect(joseph.incompleteSites, 1);
       expect(list.first.matches('thrissur'), isTrue);
       expect(list.first.matches('palakkad'), isFalse);
@@ -178,6 +178,30 @@ void main() {
   });
 
   group('Receiver CONFIG 0x03', () {
+    test('current settings come from the Profile read (0004)', () {
+      // [0] source, [1] restart needed, [2..25] body: [0] version 1,
+      // [3] mode bits, [14] pulse.
+      List<int> profile({int version = 1, int mode = 0, int pulse = 2}) {
+        final b = List<int>.filled(26, 0);
+        b[2] = version;
+        b[2 + 3] = mode;
+        b[2 + 14] = pulse;
+        return b;
+      }
+
+      expect(
+        RxConfig.fromProfile(profile(mode: 1, pulse: 5)),
+        const RxConfig(startHold: true, pulseS: 5),
+      );
+      expect(
+        RxConfig.fromProfile(profile(mode: 2, pulse: 3)),
+        const RxConfig(stopUntilStart: true, pulseS: 3),
+      );
+      expect(RxConfig.fromProfile(profile(version: 2)), isNull);
+      expect(RxConfig.fromProfile(profile(pulse: 0)), isNull);
+      expect(RxConfig.fromProfile(List<int>.filled(24, 0)), isNull);
+    });
+
     test('sends mode bits and pulse, checks the read-back', () async {
       final rx = ConfigReceiver();
       final api = SigningApi();
@@ -286,7 +310,7 @@ void main() {
       await tap(t, find.text('Joseph Varghese'));
 
       // Customer page: site needing devices, account holder.
-      expect(find.text('Needs TX, GW, RX'), findsOneWidget);
+      expect(find.text('Needs TX, RX'), findsOneWidget);
       expect(find.text('Account holder · joseph.v@example.in'), findsOneWidget);
 
       // Family member.
@@ -299,7 +323,7 @@ void main() {
       // Site set-up.
       await tap(t, find.text('New house'));
       expect(
-        find.text('Add Transmitter, Gateway, Receiver to finish this site.'),
+        find.text('Add Transmitter, Receiver to finish this site.'),
         findsOneWidget,
       );
       for (final (type, serial) in [

@@ -63,9 +63,12 @@ class _ImportDevicesScreenState extends ConsumerState<ImportDevicesScreen> {
         .toList();
     setState(() => _running = true);
     final repo = ref.read(authRepositoryProvider);
+    final session = ref.read(authProvider);
     try {
       for (final r in rows) {
-        if (!mounted) return;
+        // Stop when the screen is gone or the session changed (logout or
+        // expiry: every further row would fail with 401).
+        if (!mounted || !identical(ref.read(authProvider), session)) return;
         setState(() => _status[r.line] = _Status.sending);
         try {
           final d = await repo.registerDevice(
@@ -77,6 +80,11 @@ class _ImportDevicesScreenState extends ConsumerState<ImportDevicesScreen> {
           _status[r.line] = _Status.done;
           _result[r.line] = 'Registered · id ${d.id}';
         } on ApiError catch (e) {
+          if (e.status == 401) {
+            // Session ended: leave this row to send again after sign-in.
+            _status.remove(r.line);
+            return;
+          }
           _status[r.line] = _Status.failed;
           _result[r.line] = e.fieldErrors.isEmpty
               ? e.message

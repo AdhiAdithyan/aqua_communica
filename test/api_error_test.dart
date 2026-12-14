@@ -43,4 +43,12 @@ void main() {
   test('body without errors falls back to the status', () {
     expect(parse(500, {'success': false}).message, 'Request failed (500).');
   });
+
+  test('empty field-error lists do not crash', () {
+    final e = parse(400, {
+      'success': false,
+      'errors': {'email': <String>[]},
+    });
+    expect(e.message, 'Request failed (400).');
+  });
 }
