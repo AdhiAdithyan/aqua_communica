@@ -48,15 +48,20 @@ class PumpController extends Notifier<PumpUiState> {
         try {
           st = await api.command(id);
         } on ApiError catch (e) {
+          // The screen may have closed while the request was out.
+          if (!ref.mounted) return;
           // The command was accepted; a weak connection or a busy gateway
           // must not report it as failed. Keep asking until the deadline.
-          if (!const {null, 502, 503, 504}.contains(e.status)) rethrow;
+          if (!e.offline && !const {502, 503, 504}.contains(e.status)) {
+            rethrow;
+          }
           state = const PumpUiState(
             busy: true,
             message: 'Waiting for the connection…',
           );
           continue;
         }
+        if (!ref.mounted) return;
         if (st.state == CommandState.sent) continue;
         final res = st.state == CommandState.expired ? 11 : (st.res ?? 11);
         state = PumpUiState(

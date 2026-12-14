@@ -17,7 +17,7 @@ String bleErrorText(Object e) => switch (e) {
   TimeoutException() =>
     'No answer from the receiver. Move closer and try again.',
   // The server signs every command: Bluetooth control needs the internet.
-  ApiError(status: null) =>
+  ApiError(offline: true) =>
     'No internet. Bluetooth control still needs the internet for each '
         'command, because the server signs it. Move to better signal and '
         'try again.',

@@ -21,8 +21,13 @@ void main() {
 
   test('Bluetooth control without internet says why', () {
     expect(
-      bleErrorText(ApiError('No connection to the server.')),
+      bleErrorText(ApiError('No connection to the server.', offline: true)),
       startsWith('No internet. Bluetooth control still needs the internet'),
+    );
+    // An error the app raised itself is not "no internet".
+    expect(
+      bleErrorText(ApiError('Server returned a bad frame.')),
+      'Server returned a bad frame.',
     );
     // A server answer is shown as the server gave it.
     expect(bleErrorText(ApiError('Not allowed', status: 403)), 'Not allowed');

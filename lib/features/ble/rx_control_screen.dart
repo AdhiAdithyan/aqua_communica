@@ -50,6 +50,9 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
     });
     await _lost?.cancel();
     _lost = null;
+    // Reconnect after a lost link: the old status listener goes too.
+    await _sub?.cancel();
+    _sub = null;
     try {
       await _link.connect();
       final st = await _link.readStatus();

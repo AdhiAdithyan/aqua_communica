@@ -16,7 +16,7 @@ class DroppingApi extends FakeAquaApi {
   @override
   Future<TankLevel> level(String siteId) async {
     calls++;
-    if (offline) throw ApiError('No connection to the server.');
+    if (offline) throw ApiError('No connection to the server.', offline: true);
     return super.level(siteId);
   }
 }

@@ -16,7 +16,7 @@ class FlakyStaffApi extends FakeStaffApi {
 
   @override
   Future<Customer> customer(String id) => down
-      ? throw ApiError('No connection to the server.')
+      ? throw ApiError('No connection to the server.', offline: true)
       : super.customer(id);
 }
 

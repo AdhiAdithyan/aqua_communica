@@ -51,4 +51,22 @@ void main() {
     });
     expect(e.message, 'Request failed (400).');
   });
+
+  test('only an unreachable server counts as offline', () {
+    final o = RequestOptions(path: '/x');
+    for (final t in [
+      DioExceptionType.connectionTimeout,
+      DioExceptionType.receiveTimeout,
+      DioExceptionType.connectionError,
+      DioExceptionType.unknown,
+    ]) {
+      expect(
+        ApiError.fromDio(DioException(requestOptions: o, type: t)).offline,
+        isTrue,
+        reason: '$t',
+      );
+    }
+    expect(parse(503, 'Service Unavailable').offline, isFalse);
+    expect(parse(400, {'detail': 'Bad'}).offline, isFalse);
+  });
 }
