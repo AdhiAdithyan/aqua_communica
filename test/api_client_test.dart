@@ -199,16 +199,19 @@ void main() {
     expect((await dio.get('/a')).statusCode, 200);
   });
 
-  test(
-    'a JSON refresh refusal without the server\'s shape is not final',
-    () async {
-      // A gateway's JSON block page: not SimpleJWT refusing the token.
-      server.refreshStatus = 403;
-      await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
-      expect(expired, 0);
-      expect(await tokens.refresh, 'R1');
-    },
-  );
+  test('a refusal inside the server envelope signs out at once', () async {
+    server.refreshBody = (
+      400,
+      {
+        'success': false,
+        'message': 'Token is invalid or expired',
+        'errors': {'code': 'token_not_valid'},
+      },
+    );
+    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    expect(expired, 1);
+    expect(await tokens.refresh, isNull);
+  });
 
   test('a 400 naming the refresh field is a refusal', () async {
     server.refreshBody = (
@@ -219,11 +222,17 @@ void main() {
     );
     await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
     expect(expired, 1);
-    expect(await tokens.refresh, isNull);
+  });
+
+  test('any JSON 401 from the refresh path is a refusal', () async {
+    server.refreshBody = (401, {'detail': 'Unauthorized'});
+    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    expect(expired, 1);
   });
 
   for (final (name, set) in <(String, void Function(FakeAdapter))>[
-    ('a server fault (500)', (s) => s.refreshStatus = 500),
+    ('a gateway JSON 403', (s) => s.refreshStatus = 403),
+    ('a server fault (503)', (s) => s.refreshStatus = 503),
     ('404', (s) => s.refreshStatus = 404),
     ('407 from a proxy', (s) => s.refreshStatus = 407),
     ('429', (s) => s.refreshStatus = 429),
@@ -232,44 +241,50 @@ void main() {
     ('an HTML 401 page', (s) => s.refreshPortal = 401),
     ('JSON without a token', (s) => s.refreshEmpty = true),
   ]) {
-    test('$name on refresh keeps the session twice, then signs out', () async {
+    test('$name on refresh keeps the session, however often', () async {
       set(server);
-      for (var i = 1; i < AuthInterceptor.maxUnclear; i++) {
+      for (var i = 0; i < 5; i++) {
         await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
       }
       expect(expired, 0);
       expect(await tokens.refresh, 'R1');
-      // Not stuck on "No connection" for good.
-      await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
-      expect(expired, 1);
-      expect(await tokens.refresh, isNull);
     });
   }
 
-  test('no answer in between resets the count', () async {
-    server.refreshEmpty = true;
-    for (var i = 1; i < AuthInterceptor.maxUnclear; i++) {
-      await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+  group('refresh token expiry', () {
+    String jwt(DateTime exp) {
+      String part(Object o) =>
+          base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
+      return '${part({'alg': 'HS256'})}.'
+          '${part({'exp': exp.millisecondsSinceEpoch ~/ 1000})}.sig';
     }
-    server.refreshEmpty = false;
-    server.refreshOffline = true;
-    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
-    server.refreshOffline = false;
-    server.refreshEmpty = true;
-    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
-    expect(expired, 0);
-    expect(await tokens.refresh, 'R1');
-  });
 
-  test('a new sign-in resets the count', () async {
-    server.refreshEmpty = true;
-    for (var i = 1; i < AuthInterceptor.maxUnclear; i++) {
+    test('an expired refresh token signs out without asking', () async {
+      await tokens.save(
+        access: 'A1',
+        refresh: jwt(DateTime.now().subtract(const Duration(minutes: 1))),
+      );
+      server.refreshStatus = 503;
       await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
-    }
-    // Signed out by hand and in again: a new refresh token.
-    await tokens.save(access: 'A1', refresh: 'R9');
-    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
-    expect(expired, 0);
-    expect(await tokens.refresh, 'R9');
+      expect(expired, 1);
+      expect(server.refreshCalls, 0);
+      expect(await tokens.refresh, isNull);
+    });
+
+    test('a refresh token still valid is sent', () async {
+      await tokens.save(
+        access: 'A1',
+        refresh: jwt(DateTime.now().add(const Duration(hours: 1))),
+      );
+      server.refreshStatus = 503;
+      await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+      expect(expired, 0);
+      expect(server.refreshCalls, 1);
+    });
+
+    test('a token that is not a JWT is not taken as expired', () {
+      expect(AuthInterceptor.jwtExpired('R1'), isFalse);
+      expect(AuthInterceptor.jwtExpired('a.%%%.c'), isFalse);
+    });
   });
 }

@@ -182,7 +182,7 @@ Server command results and Bluetooth AQRA results share one table: see [API.md](
 |---|---|
 | N-NET-1 | Safe requests (GET, HEAD, or with an Idempotency-Key) shall be retried after 1 s and 3 s on no answer, timeout, or 502/503/504. |
 | N-NET-2 | A failed refresh of shown data shall keep the last data with a "No connection" note, not replace it with an error. |
-| N-NET-3 | A refusal of the token refresh by the server (400/401/403 with `token_not_valid` or a `refresh` field error) shall sign out at once. No answer shall keep the session. Any other answer without a token (portal page, redirect, 404, 407, 408, 429, 5xx, other JSON) shall keep it twice in a row and sign out on the third. |
+| N-NET-3 | A refusal of the token refresh by the server (a JSON 401, or a 400/403 naming `token_not_valid` or the `refresh` field) shall sign out at once, as shall a refresh token whose own expiry has passed. Anything else (no answer, timeout, bad certificate, portal page or redirect, 404, 407, 408, 429, 5xx, JSON without a token) shall keep the session. |
 | N-NET-4 | Polls shall not overlap: the next one starts 30 s after the previous answer. |
 | N-NET-5 | Errors shall show at once with Try again, without hidden repeated retries. |
 | N-BLE-1 | Bluetooth connect shall be tried twice, 20 s each. The MTU request is optional; frames are written as long writes. |

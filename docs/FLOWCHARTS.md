@@ -74,14 +74,13 @@ flowchart TD
   A[Request] --> B[Send with Bearer token]
   B --> C{Answer}
   C -- 2xx --> OK[Done]
-  C -- 401 --> R[Refresh token<br/>one at a time]
+  C -- 401 --> X{Refresh token's<br/>own expiry passed?}
+  X -- yes --> OUT
+  X -- no --> R[Refresh token<br/>one at a time]
   R --> RR{Refresh answer}
   RR -- new tokens --> B
-  RR -- server refused: 400 / 401 / 403<br/>token_not_valid or refresh field --> OUT[Clear tokens<br/>back to sign-in]
-  RR -- no answer / timeout --> KEEP[Keep session<br/>report no connection]
-  RR -- anything else: portal page, redirect,<br/>404, 407, 408, 429, 5xx, no token --> UN{Third in a row?}
-  UN -- no --> KEEP
-  UN -- yes --> OUT
+  RR -- server refused: JSON 401, or 400 / 403<br/>naming token_not_valid or refresh --> OUT[Clear tokens<br/>back to sign-in]
+  RR -- anything else: no answer, timeout, portal,<br/>404, 407, 408, 429, 5xx, no token --> KEEP[Keep session<br/>report no connection]
   C -- no answer / timeout / 502 503 504 --> S{GET, HEAD or<br/>Idempotency-Key?}
   S -- no --> ERR[Show error]
   S -- yes --> N{Retries left?<br/>after 1 s, then 3 s}

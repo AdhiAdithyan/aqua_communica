@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
@@ -86,18 +87,6 @@ class AuthInterceptor extends Interceptor {
   final TokenStore _tokens;
   final SessionExpired _onExpired;
 
-  /// Refresh answers in a row that were neither a token nor the server's
-  /// refusal (a captive portal, a proxy, a broken refresh path).
-  int _unclear = 0;
-
-  /// The refresh token [_unclear] counts for: a new sign-in starts again.
-  String? _unclearFor;
-
-  /// After this many unclear answers in a row the session ends, so a
-  /// refresh path that never gives a token cannot leave the app stuck on
-  /// "No connection".
-  static const maxUnclear = 3;
-
   /// Single-flight: every 401 waiting at the same time shares this refresh.
   Future<_Refresh>? _refreshing;
 
@@ -166,19 +155,17 @@ class AuthInterceptor extends Interceptor {
 
   /// One rule for the refresh answer:
   /// - a token: saved, the session goes on;
-  /// - the server refusing the token (SimpleJWT, see [_isRefusal]): signed
-  ///   out at once;
-  /// - no answer at all (no connection, a timeout): session kept;
-  /// - anything else (an HTML page or redirect from a captive portal, 404,
-  ///   407, 408, 429, 5xx, other JSON, JSON without a token): session kept
-  ///   [maxUnclear] - 1 times in a row, then signed out.
+  /// - the server refusing the token ([isRefusal]): signed out at once;
+  /// - the refresh token's own expiry has passed: signed out without asking,
+  ///   because the server would refuse it;
+  /// - anything else (no answer, a timeout, a bad certificate, a captive
+  ///   portal's page or redirect, 404, 407, 408, 429, 5xx, JSON without a
+  ///   token): the session is kept and the next request tries again. The
+  ///   refresh token's expiry bounds how long this can last.
   Future<_Refresh> _refresh() async {
     final refresh = await _tokens.refresh;
     if (refresh == null) return _Refresh.expired;
-    if (refresh != _unclearFor) {
-      _unclear = 0;
-      _unclearFor = refresh;
-    }
+    if (jwtExpired(refresh)) return _signOut();
     try {
       final res = await _dio.post(
         AppConfig.refreshPath,
@@ -189,41 +176,55 @@ class AuthInterceptor extends Interceptor {
       final data = body['data'] is Map ? body['data'] as Map : body;
       final tokens = data['tokens'] is Map ? data['tokens'] as Map : data;
       final access = tokens['access'];
-      if (access is! String || access.isEmpty) return await _unclearAnswer();
-      _unclear = 0;
+      if (access is! String || access.isEmpty) return _Refresh.offline;
       // Rotation: the server blacklists the old refresh token.
       await _tokens.save(access: access, refresh: tokens['refresh'] as String?);
       return _Refresh.ok;
     } on DioException catch (e) {
-      if (_isRefusal(e.response)) return _signOut();
-      if (e.response == null) {
-        // No answer: nothing is known, so it does not count.
-        _unclear = 0;
-        return _Refresh.offline;
-      }
-      return _unclearAnswer();
+      if (isRefusal(e.response)) return _signOut();
+      return _Refresh.offline;
     }
   }
 
-  /// SimpleJWT refusing the refresh token: 401 `{"code":
-  /// "token_not_valid", "detail": …}`, or 400 for a missing or bad field
-  /// (`{"refresh": [...]}`). A gateway's or proxy's JSON block page has
-  /// neither shape.
-  static bool _isRefusal(Response<dynamic>? r) {
+  /// The server refusing the refresh token: a 401 with a JSON body, or a
+  /// 400 or 403 whose JSON names `token_not_valid` or the `refresh` field
+  /// anywhere (SimpleJWT, or inside the server's `{success, message, …}`
+  /// envelope). A gateway's JSON 403 block page names neither.
+  static bool isRefusal(Response<dynamic>? r) {
     final code = r?.statusCode;
-    if (code != 400 && code != 401 && code != 403) return false;
-    final body = r!.data;
+    final body = r?.data;
     if (body is! Map) return false;
-    return body['code'] == 'token_not_valid' || body['refresh'] is List;
+    if (code == 401) return true;
+    if (code != 400 && code != 403) return false;
+    return _names(body);
   }
 
-  Future<_Refresh> _unclearAnswer() async {
-    if (++_unclear < maxUnclear) return _Refresh.offline;
-    return _signOut();
+  static bool _names(Object? v) => switch (v) {
+    'token_not_valid' => true,
+    Map() => v.keys.contains('refresh') || v.values.any(_names),
+    List() => v.any(_names),
+    _ => false,
+  };
+
+  /// True when [jwt] carries an `exp` that has passed. A token that is not
+  /// a JWT, or has no `exp`, is not taken as expired.
+  static bool jwtExpired(String jwt, {DateTime? now}) {
+    final parts = jwt.split('.');
+    if (parts.length != 3) return false;
+    try {
+      final claims = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      final exp = claims is Map ? claims['exp'] : null;
+      if (exp is! num) return false;
+      final at = DateTime.fromMillisecondsSinceEpoch((exp * 1000).toInt());
+      return !(now ?? DateTime.now()).isBefore(at);
+    } on FormatException {
+      return false;
+    }
   }
 
   Future<_Refresh> _signOut() async {
-    _unclear = 0;
     await _tokens.clear();
     return _Refresh.expired;
   }

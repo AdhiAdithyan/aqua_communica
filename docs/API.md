@@ -19,10 +19,9 @@ The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`).
 - Refresh: `POST /AQUACOMMUNICA/web/core/token/refresh/` with `{"refresh": "<token>"}` → `{"access": "...", "refresh": "..."}`. The server rotates refresh tokens, so the app always stores the new one.
 - The refresh answer is handled by one rule:
   - **A token:** saved; the session goes on.
-  - **The server refusing the token:** signed out at once and the tokens cleared. That is `400`, `401` or `403` with `"code": "token_not_valid"` or a `refresh` field error (SimpleJWT).
-  - **No answer** (no connection, a timeout): the session is kept. Nothing is known, so it does not count.
-  - **Anything else:** an HTML page or redirect (a captive portal on hotel Wi-Fi), `404`, `407`, `408`, `429`, 5xx, a gateway's JSON block page, or JSON without a token. The session is kept twice in a row; the third signs out, so a broken refresh path cannot leave the app stuck on "No connection".
-  - **The count:** it restarts on a token, on no answer, and with a new sign-in.
+  - **The server refusing the token:** signed out at once and the tokens cleared. That is a `401` with a JSON body, or a `400` or `403` whose JSON names `token_not_valid` or the `refresh` field anywhere (SimpleJWT, or inside the server's `{success, message, …}` envelope).
+  - **The refresh token's own expiry (`exp`) has passed:** signed out without asking the server, which would refuse it.
+  - **Anything else:** the session is kept and the next request tries again. That covers no answer, a timeout, a bad certificate, an HTML page or redirect (a captive portal on hotel Wi-Fi), `404`, `407`, `408`, `429`, 5xx, a gateway's JSON block page, and JSON without a token. The refresh token's expiry bounds how long the app can stay on "No connection".
 
 ### Retries on a weak connection
 - `GET` and `HEAD` requests, and any request with an `Idempotency-Key` header, are sent again after 1 s and then 3 s when there is no answer, a timeout, or `502`/`503`/`504`.
