@@ -11,7 +11,8 @@ class LevelView {
   bool get sensorFault => l.patFault || l.state == 'SENSOR_FAULT';
 
   /// Fresh = not older than 600 s and not in a no-data state.
-  bool get fresh => l.ageS <= AppConfig.staleAfterS && !_noDataStates.contains(l.state);
+  bool get fresh =>
+      l.ageS <= AppConfig.staleAfterS && !_noDataStates.contains(l.state);
 
   /// Level to display, or null for grey "No data" / sensor fault.
   int? get shownLevel => (sensorFault || !fresh) ? null : l.lvl;
@@ -45,15 +46,48 @@ class LevelView {
 
   /// START is disabled at 100 %, on stale data, or during stop hold.
   bool get canStart =>
-      fresh && !sensorFault && l.lvl != 100 && l.pump.phase != PumpPhase.stopping;
+      fresh &&
+      !sensorFault &&
+      l.lvl != 100 &&
+      l.pump.phase != PumpPhase.stopping;
 
   String? get startBlockedReason {
     if (sensorFault) return 'Sensor fault – check probes';
     if (!fresh) return 'No fresh level data';
     if (l.lvl == 100) return 'Tank is full';
-    if (l.pump.phase == PumpPhase.stopping) return 'Pump is in stop hold, try later';
+    if (l.pump.phase == PumpPhase.stopping)
+      return 'Pump is in stop hold, try later';
     return null;
   }
 }
 
 enum BatteryLevel { ok, warning, critical }
+
+/// The five reported level bands of spec section 15, top to bottom,
+/// as (lowest level in the band, label).
+const levelBands = <(int, String)>[
+  (100, 'Full (100%)'),
+  (75, '75% to <100%'),
+  (50, '50% to <75%'),
+  (25, '25% to <50%'),
+  (0, 'Below 25%'),
+];
+
+/// Band label for a reported level, e.g. 50 -> "50% to <75%".
+String bandLabel(int level) {
+  for (final (min, label) in levelBands) {
+    if (level >= min) return label;
+  }
+  return levelBands.last.$2;
+}
+
+extension LevelBandView on LevelView {
+  /// Band of the shown level, or null when no level is shown.
+  String? get band => shownLevel == null ? null : bandLabel(shownLevel!);
+
+  /// Too old (or in a no-data state) to show; a sensor fault is not "stale".
+  bool get isStale => !fresh && !sensorFault;
+
+  /// The pump is shown as running only while the data is fresh.
+  bool get pumpRunningShown => fresh && l.pump.phase == PumpPhase.running;
+}

@@ -38,6 +38,23 @@ android {
         versionName = flutter.versionName
     }
 
+    // Two apps from one code base (lib/core/config.dart AppFlavor):
+    //   customer: parent and child customers, email + OTP sign-in.
+    //   staff:    executive, dealer, production, email + password, no OTP.
+    // Build with: flutter run --flavor customer | --flavor staff
+    flavorDimensions += "audience"
+    productFlavors {
+        create("customer") {
+            dimension = "audience"
+            manifestPlaceholders["appName"] = "AQUA COMMUNICA"
+        }
+        create("staff") {
+            dimension = "audience"
+            applicationIdSuffix = ".staff"
+            manifestPlaceholders["appName"] = "AQUA Staff"
+        }
+    }
+
     signingConfigs {
         create("release") {
             if (keystorePropertiesFile.exists()) {

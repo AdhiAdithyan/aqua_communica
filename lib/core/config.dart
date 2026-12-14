@@ -1,4 +1,40 @@
+import 'package:flutter/services.dart' show appFlavor;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart' show License;
+
+import '../data/models.dart' show UserRole;
+
+/// Which app this build is. Android: `flutter run --flavor customer|staff`.
+/// iOS has no schemes per flavor yet: use `--dart-define=APP_FLAVOR=staff`.
+enum AppFlavor {
+  /// Parent and child customers. Email + password, then an emailed OTP.
+  customer,
+
+  /// Company executives, dealers and production. Email + password, no OTP.
+  staff;
+
+  static AppFlavor parse(String? s) => switch (s) {
+    'staff' => staff,
+    _ => customer,
+  };
+
+  /// Only customers verify sign-in with an emailed OTP; the server decides,
+  /// this drives the screen texts.
+  bool get usesOtp => this == customer;
+
+  String get appName => switch (this) {
+    customer => 'AQUA COMMUNICA',
+    staff => 'AQUA Staff',
+  };
+
+  /// Roles this app lets in; others are told to use the other app.
+  bool allows(UserRole r) => switch (this) {
+    customer => r == UserRole.parentUser || r == UserRole.childUser,
+    staff =>
+      r == UserRole.executive ||
+          r == UserRole.dealer ||
+          r == UserRole.production,
+  };
+}
 
 /// Build-time configuration. Nothing secret lives here.
 ///
@@ -10,22 +46,38 @@ class AppConfig {
 
   /// Server origin, without a path. The APK auth endpoints live under
   /// `/AQUACOMMUNICA/apk-1/`, the token refresh under `/AQUACOMMUNICA/web/core/`.
-  static const apiOrigin =
-      String.fromEnvironment('API_ORIGIN', defaultValue: 'https://aqua.example.in');
+  static const apiOrigin = String.fromEnvironment(
+    'API_ORIGIN',
+    defaultValue: 'https://aqua.example.in',
+  );
 
   /// Base path of the spec v1.1 section 12 data API (sites, levels, alerts,
   /// commands). Pending on the server: see Pending_API_List.
-  static const dataApiPath =
-      String.fromEnvironment('DATA_API_PATH', defaultValue: '/api/v1');
+  static const dataApiPath = String.fromEnvironment(
+    'DATA_API_PATH',
+    defaultValue: '/api/v1',
+  );
 
   /// While the server's data endpoints are pending, the app reads tanks,
   /// alerts, history and pump commands from [FakeAquaApi].
-  static const useFakeData = bool.fromEnvironment('USE_FAKE_DATA', defaultValue: true);
+  static const useFakeData = bool.fromEnvironment(
+    'USE_FAKE_DATA',
+    defaultValue: true,
+  );
 
   /// Auth against a local fake as well (demo / UI tests without a server).
-  static const useFakeAuth = bool.fromEnvironment('USE_FAKE_AUTH', defaultValue: false);
+  static const useFakeAuth = bool.fromEnvironment(
+    'USE_FAKE_AUTH',
+    defaultValue: false,
+  );
+
+  /// The Android flavor if one was built, else APP_FLAVOR, else customer.
+  static final flavor = AppFlavor.parse(
+    appFlavor ?? const String.fromEnvironment('APP_FLAVOR'),
+  );
 
   static const apkPrefix = '/AQUACOMMUNICA/apk-1';
+
   static const refreshPath = '/AQUACOMMUNICA/web/core/token/refresh/';
 
   /// flutter_blue_plus 2.x requires a licence choice on connect. Softland is a

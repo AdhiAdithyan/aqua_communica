@@ -2,29 +2,56 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../core/api_client.dart';
+import '../core/api_error.dart';
 import '../core/config.dart';
 import '../core/token_store.dart';
 import 'aqua_api.dart';
 import 'auth_repository.dart';
+import 'customers.dart';
 import 'fake_aqua_api.dart';
 import 'models.dart';
 
+/// The build's flavor; tests override it.
+final flavorProvider = Provider<AppFlavor>((ref) => AppConfig.flavor);
+
 final tokenStoreProvider = Provider<TokenStore>((ref) => SecureTokenStore());
 
-final dioProvider = Provider<Dio>((ref) => buildDio(
-      tokens: ref.watch(tokenStoreProvider),
-      onSessionExpired: () => ref.read(authProvider.notifier).expired(),
-    ));
+final dioProvider = Provider<Dio>(
+  (ref) => buildDio(
+    tokens: ref.watch(tokenStoreProvider),
+    onSessionExpired: () => ref.read(authProvider.notifier).expired(),
+  ),
+);
 
-final authRepositoryProvider = Provider<AuthRepository>((ref) => AppConfig.useFakeAuth
-    ? FakeAuthRepository()
-    : HttpAuthRepository(ref.watch(dioProvider), ref.watch(tokenStoreProvider)));
+final authRepositoryProvider = Provider<AuthRepository>(
+  (ref) => AppConfig.useFakeAuth
+      ? FakeAuthRepository(store: const FlutterSecureStorage())
+      : HttpAuthRepository(
+          ref.watch(dioProvider),
+          ref.watch(tokenStoreProvider),
+        ),
+);
 
 /// One line switches from the fake to the real data API.
+/// One demo staff data set, shared by both fake APIs: a site set up in the
+/// customers tab then has a live tank and takes pump commands.
+final _fakeStaffProvider = Provider<FakeStaffApi>((ref) => FakeStaffApi());
+
 final aquaApiProvider = Provider<AquaApi>(
-    (ref) => AppConfig.useFakeData ? FakeAquaApi() : HttpAquaApi(ref.watch(dioProvider)));
+  (ref) => AppConfig.useFakeData
+      ? FakeAquaApi(staff: ref.watch(_fakeStaffProvider))
+      : HttpAquaApi(ref.watch(dioProvider)),
+);
+
+/// Staff customer set-up (pending on the server, like the data API).
+final staffApiProvider = Provider<StaffApi>(
+  (ref) => AppConfig.useFakeData
+      ? ref.watch(_fakeStaffProvider)
+      : HttpStaffApi(ref.watch(dioProvider)),
+);
 
 // ---- Auth ------------------------------------------------------------------
 
@@ -57,14 +84,75 @@ class AuthNotifier extends Notifier<AuthState> {
 
   Future<void> _restore() async {
     final u = await _repo.restore();
-    state = u == null ? const SignedOut() : SignedIn(u);
+    if (u == null) {
+      state = const SignedOut();
+    } else if (!ref.read(flavorProvider).allows(u.role)) {
+      // A session saved by the other app (same install, new flavor).
+      await _repo.logout();
+      state = SignedOut(_wrongAppMessage(u.role));
+    } else {
+      state = SignedIn(u);
+    }
   }
 
-  Future<void> login(String email, String password, {bool force = false}) =>
-      _repo.login(email: email, password: password, force: force);
+  /// Email + password. Returns true when the server emailed an OTP
+  /// (customers) instead of signing in (staff).
+  Future<bool> login(
+    String email,
+    String password, {
+    bool force = false,
+  }) async {
+    final user = await _repo.login(
+      email: email,
+      password: password,
+      force: force,
+    );
+    if (user == null) {
+      // An OTP was emailed. When the server already told us the role, turn
+      // away an account for the other app now, not after the code is typed.
+      final role = _repo.pendingRole;
+      if (role != null && !ref.read(flavorProvider).allows(role)) {
+        throw ApiError(_wrongAppMessage(role), status: 403, code: 'wrong_app');
+      }
+      return true;
+    }
+    await _accept(user);
+    return false;
+  }
 
   Future<void> verifyOtp(String email, String otp) async {
-    state = SignedIn(await _repo.verifyOtp(email: email, otp: otp));
+    await _accept(await _repo.verifyOtp(email: email, otp: otp));
+  }
+
+  /// Why [role] cannot use this app. Points to the other app only when that
+  /// app takes the role; otherwise (superadmin, a role the app does not
+  /// know) says the account cannot use either app.
+  String _wrongAppMessage(UserRole role) {
+    final flavor = ref.read(flavorProvider);
+    final other = flavor == AppFlavor.customer
+        ? AppFlavor.staff
+        : AppFlavor.customer;
+    if (!other.allows(role)) {
+      return 'This account cannot sign in to the AQUA apps. '
+          'Please contact AQUA support.';
+    }
+    return flavor == AppFlavor.customer
+        ? 'This account is for AQUA staff. Please use the AQUA Staff app.'
+        : 'This is a customer account. Please use the AQUA COMMUNICA app.';
+  }
+
+  /// Signs in [user] if this app's flavor allows the role.
+  Future<void> _accept(AppUser user) async {
+    final flavor = ref.read(flavorProvider);
+    if (!flavor.allows(user.role)) {
+      await _repo.logout();
+      throw ApiError(
+        _wrongAppMessage(user.role),
+        status: 403,
+        code: 'wrong_app',
+      );
+    }
+    state = SignedIn(user);
   }
 
   Future<void> logout() async {
@@ -73,11 +161,14 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   void expired() {
-    if (state is SignedIn) state = const SignedOut('Your session has ended. Please log in again.');
+    if (state is SignedIn)
+      state = const SignedOut('Your session has ended. Please log in again.');
   }
 }
 
-final authProvider = NotifierProvider<AuthNotifier, AuthState>(AuthNotifier.new);
+final authProvider = NotifierProvider<AuthNotifier, AuthState>(
+  AuthNotifier.new,
+);
 
 final currentUserProvider = Provider<AppUser?>((ref) {
   final s = ref.watch(authProvider);
@@ -106,28 +197,66 @@ Stream<T> _poll<T>(Ref ref, Future<T> Function() fetch) {
   return c.stream;
 }
 
-final sitesProvider = FutureProvider.autoDispose<List<Site>>((ref) => ref.watch(aquaApiProvider).sites());
+final sitesProvider = FutureProvider.autoDispose<List<Site>>(
+  (ref) => ref.watch(aquaApiProvider).sites(),
+);
 
 final levelProvider = StreamProvider.autoDispose.family<TankLevel, String>(
-    (ref, siteId) => _poll(ref, () => ref.watch(aquaApiProvider).level(siteId)));
+  (ref, siteId) => _poll(ref, () => ref.watch(aquaApiProvider).level(siteId)),
+);
 
 final deviceProvider = FutureProvider.autoDispose.family<DeviceInfo, String>(
-    (ref, uid) => ref.watch(aquaApiProvider).device(uid));
+  (ref, uid) => ref.watch(aquaApiProvider).device(uid),
+);
 
-final alertsProvider = StreamProvider.autoDispose<List<AquaAlert>>((ref) => _poll(ref, () async {
-      final list = await ref.watch(aquaApiProvider).alerts();
-      // Active first, then newest first.
-      list.sort((a, b) {
-        if (a.active != b.active) return a.active ? -1 : 1;
-        return b.raisedAt.compareTo(a.raisedAt);
-      });
-      return list;
-    }));
+final alertsProvider = StreamProvider.autoDispose<List<AquaAlert>>(
+  (ref) => _poll(ref, () async {
+    final list = await ref.watch(aquaApiProvider).alerts();
+    // Active first, then newest first.
+    list.sort((a, b) {
+      if (a.active != b.active) return a.active ? -1 : 1;
+      return b.raisedAt.compareTo(a.raisedAt);
+    });
+    return list;
+  }),
+);
+
+/// siteId to the label shown on an alert row: the tank or site name, and for
+/// dealers and executives also the customer, since they see many customers.
+final siteLabelsProvider = FutureProvider.autoDispose<Map<String, String>>((
+  ref,
+) async {
+  final role = ref.watch(currentUserProvider)?.role;
+  if (role != null && role.canManageCustomers) {
+    final list = await ref.watch(customersProvider.future);
+    return {
+      for (final c in list)
+        for (final s in c.sites) s.siteId: '${s.name} · ${c.name}',
+    };
+  }
+  final sites = await ref.watch(sitesProvider.future);
+  return {for (final s in sites) s.siteId: s.name};
+});
 
 typedef HistoryKey = ({String tx, bool week});
 
-final historyProvider = FutureProvider.autoDispose.family<List<LevelPoint>, HistoryKey>((ref, k) {
-  final to = DateTime.now();
-  final from = to.subtract(k.week ? const Duration(days: 7) : const Duration(hours: 24));
-  return ref.watch(aquaApiProvider).levels(k.tx, from, to, k.week ? '1h' : '5m');
-});
+final historyProvider = FutureProvider.autoDispose
+    .family<List<LevelPoint>, HistoryKey>((ref, k) {
+      final to = DateTime.now();
+      final from = to.subtract(
+        k.week ? const Duration(days: 7) : const Duration(hours: 24),
+      );
+      return ref
+          .watch(aquaApiProvider)
+          .levels(k.tx, from, to, k.week ? '1h' : '5m');
+    });
+
+// ---- Staff: allocated customers -----------------------------------------------
+
+final customersProvider = FutureProvider.autoDispose<List<Customer>>(
+  (ref) => ref.watch(staffApiProvider).customers(),
+);
+
+final customerProvider = FutureProvider.autoDispose.family<Customer, String>(
+  (ref, id) => ref.watch(staffApiProvider).customer(id),
+);

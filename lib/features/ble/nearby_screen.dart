@@ -1,21 +1,29 @@
 import 'dart:async';
 
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ble/tx_scanner.dart';
+import '../../data/providers.dart';
+import '../common/theme.dart';
+import '../common/widgets.dart';
+import '../customers/receiver_config_screen.dart';
 import 'rx_control_screen.dart';
 
 /// Scans for transmitter adverts (0x2ED0 Origin24, legacy 0x01D9) and
 /// AQRX- receivers.
-class NearbyScreen extends StatefulWidget {
-  const NearbyScreen({super.key});
+class NearbyScreen extends ConsumerStatefulWidget {
+  const NearbyScreen({super.key, this.standalone = false});
+
+  /// Pushed from a site (back arrow, no brand mark) rather than a home tab.
+  final bool standalone;
 
   @override
-  State<NearbyScreen> createState() => _NearbyScreenState();
+  ConsumerState<NearbyScreen> createState() => _NearbyScreenState();
 }
 
-class _NearbyScreenState extends State<NearbyScreen> {
+class _NearbyScreenState extends ConsumerState<NearbyScreen> {
   final _found = <String, NearbyDevice>{};
   StreamSubscription<List<ScanResult>>? _sub;
   StreamSubscription<bool>? _scanSub;
@@ -52,7 +60,10 @@ class _NearbyScreenState extends State<NearbyScreen> {
         await FlutterBluePlus.adapterState
             .where((s) => s == BluetoothAdapterState.on)
             .first
-            .timeout(const Duration(seconds: 3), onTimeout: () => throw 'Turn Bluetooth on and try again.');
+            .timeout(
+              const Duration(seconds: 3),
+              onTimeout: () => throw 'Turn Bluetooth on and try again.',
+            );
       }
       _sub?.cancel();
       _sub = FlutterBluePlus.onScanResults.listen((rs) {
@@ -78,75 +89,173 @@ class _NearbyScreenState extends State<NearbyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final list = _found.values.toList()..sort((a, b) => b.result.rssi.compareTo(a.result.rssi));
+    final t = Theme.of(context).textTheme;
+    final list = _found.values.toList()
+      ..sort((a, b) => b.result.rssi.compareTo(a.result.rssi));
     return Scaffold(
-      appBar: AppBar(title: const Text('Nearby devices')),
+      appBar: AppBar(
+        title: AquaTitle(
+          'Nearby devices',
+          subtitle: 'Bluetooth · transmitters and receivers',
+          mark: !widget.standalone,
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _scanning ? FlutterBluePlus.stopScan : _scan,
-        icon: Icon(_scanning ? Icons.stop : Icons.bluetooth_searching),
+        icon: Icon(_scanning ? Icons.stop_rounded : Icons.bluetooth_searching),
         label: Text(_scanning ? 'Stop' : 'Scan'),
       ),
-      body: Column(children: [
-        if (_scanning) const LinearProgressIndicator(),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          ),
-        Expanded(
-          child: list.isEmpty
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Text('Stand near the tank or receiver and tap Scan.', textAlign: TextAlign.center),
+      body: Column(
+        children: [
+          if (_scanning) const LinearProgressIndicator(minHeight: 3),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: NoteBox(
+                _error!,
+                icon: Icons.bluetooth_disabled,
+                tone: Tone.error,
+              ),
+            ),
+          Expanded(
+            child: list.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const IconTile(Icons.bluetooth_searching, size: 64),
+                          const SizedBox(height: 16),
+                          Text(
+                            _scanning ? 'Looking for AQUA devices…' : 'Stand near the tank or receiver and tap Scan.',
+                            textAlign: TextAlign.center,
+                            style: t.bodyMedium?.copyWith(
+                              color: Aqua.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                    children: [
+                      SectionHeader(
+                        'Found',
+                        trailing:
+                            '${list.length} ${list.length == 1 ? 'device' : 'devices'}',
+                      ),
+                      Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          children: [
+                            for (final (i, d) in list.indexed) ...[
+                              if (i > 0) const Divider(),
+                              _tile(d),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 88),
-                  itemCount: list.length,
-                  itemBuilder: (_, i) => _tile(list[i]),
-                ),
-        ),
-      ]),
+          ),
+        ],
+      ),
     );
   }
 
+  Widget _signal(int rssi) => Text(
+    '$rssi dBm',
+    style: Aqua.monoSm.copyWith(color: Aqua.onSurfaceVariant),
+  );
+
   Widget _tile(NearbyDevice d) {
+    final t = Theme.of(context).textTheme;
+    final sub = t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant);
     if (d.isReceiver) {
       return ListTile(
-        leading: const Icon(Icons.router),
-        title: Text(d.name),
-        subtitle: Text('Receiver · ${d.result.rssi} dBm'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () {
+        leading: const IconTile(Icons.memory),
+        title: Text(d.name, style: t.titleMedium),
+        subtitle: Text('Receiver · ${d.result.rssi} dBm', style: sub),
+        trailing: const Icon(Icons.chevron_right, color: Aqua.outline),
+        onTap: () async {
           FlutterBluePlus.stopScan();
+          final device = d.result.device;
+          // Dealers and executives may also set the Receiver's pump mode.
+          final staff =
+              ref.read(currentUserProvider)?.role.canManageCustomers ?? false;
+          final settings = staff
+              ? await showModalBottomSheet<bool>(
+                  context: context,
+                  builder: (ctx) => SafeArea(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.power_settings_new),
+                          title: const Text('Pump control'),
+                          subtitle: const Text('Start or stop the pump'),
+                          onTap: () => Navigator.pop(ctx, false),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.tune),
+                          title: const Text('Receiver settings'),
+                          subtitle: const Text(
+                            'Start-hold, stop-until-start, starter pulse',
+                          ),
+                          onTap: () => Navigator.pop(ctx, true),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : false;
+          if (settings == null || !mounted) return;
           Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => RxControlScreen(device: d.result.device)));
+            MaterialPageRoute<void>(
+              builder: (_) => settings
+                  ? ReceiverConfigScreen(device: device)
+                  : RxControlScreen(device: device),
+            ),
+          );
         },
       );
     }
     final r = d.record;
     if (r != null) {
       final level = r.patFault ? 'Sensor fault – check probes' : '${r.lvl} %';
-      final batt = r.battV != null ? '${r.battV!.toStringAsFixed(2)} V' : (r.batt != null ? '${r.batt} %' : '—');
+      final batt = r.battV != null
+          ? '${r.battV!.toStringAsFixed(2)} V'
+          : (r.batt != null ? '${r.batt} %' : '—');
       return ListTile(
-        leading: const Icon(Icons.sensors),
-        title: Text('TX ${r.tx}'),
-        subtitle: Text([
-          'Level $level',
-          'Inflow ${r.flow ? 'yes' : 'no'}',
-          'Battery $batt',
-          if (r.route.isNotEmpty) 'Route ${r.route}',
-          '${d.result.rssi} dBm',
-        ].join(' · ')),
+        leading: const IconTile(Icons.sensors),
+        title: Text(
+          'TX ${r.tx}',
+          style: Aqua.monoMd.copyWith(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          [
+            'Level $level',
+            'Inflow ${r.flow ? 'yes' : 'no'}',
+            'Battery $batt',
+            if (r.route.isNotEmpty) 'Route ${r.route}',
+          ].join(' · '),
+          style: sub,
+        ),
+        trailing: _signal(d.result.rssi),
       );
     }
     return ListTile(
-      leading: const Icon(Icons.sensors_off),
-      title: Text(d.name),
-      subtitle: Text(d.legacy
-          ? 'Older transmitter (0x01D9) – use the previous app to read it'
-          : 'Unreadable advert: ${d.error}'),
+      leading: const IconTile(Icons.sensors_off, color: Aqua.outline),
+      title: Text(d.name, style: t.titleMedium),
+      subtitle: Text(
+        d.legacy
+            ? 'Older transmitter (0x01D9) – use the previous app to read it'
+            : 'Unreadable advert: ${d.error}',
+        style: sub,
+      ),
+      trailing: _signal(d.result.rssi),
     );
   }
 }

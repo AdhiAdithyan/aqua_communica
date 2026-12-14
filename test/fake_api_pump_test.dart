@@ -1,3 +1,5 @@
+import 'package:aqua_communica/core/api_error.dart';
+import 'package:aqua_communica/data/customers.dart';
 import 'package:aqua_communica/data/fake_aqua_api.dart';
 import 'package:aqua_communica/data/models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,8 +35,46 @@ void main() {
   });
 
   test('same Idempotency-Key returns the same command', () async {
-    final a = await api.sendCommand('50000001', 'PUMP_START', idempotencyKey: 'same');
-    final b = await api.sendCommand('50000001', 'PUMP_START', idempotencyKey: 'same');
+    final a = await api.sendCommand(
+      '50000001',
+      'PUMP_START',
+      idempotencyKey: 'same',
+    );
+    final b = await api.sendCommand(
+      '50000001',
+      'PUMP_START',
+      idempotencyKey: 'same',
+    );
     expect(a, b);
+  });
+
+  test('a site set up by staff in the demo has a tank and pump', () async {
+    final staff = FakeStaffApi(delay: Duration.zero);
+    await staff.assignDevice(
+      'S4',
+      serialNumber: 'SN-TX-9',
+      deviceType: 'transmitter',
+    );
+    final rx = await staff.assignDevice(
+      'S4',
+      deviceType: 'receiver',
+      serialNumber: 'SN-RX-9',
+    );
+    final api = FakeAquaApi(staff: staff);
+    expect((await api.level('S4')).lvl, 50);
+    final id = await api.sendCommand(rx.uid, 'PUMP_START', idempotencyKey: 'k');
+    expect(id, isNotEmpty);
+  });
+
+  test('an unknown site or device is a 404', () async {
+    final api = FakeAquaApi(staff: FakeStaffApi(delay: Duration.zero));
+    await expectLater(
+      api.level('S99'),
+      throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)),
+    );
+    await expectLater(
+      api.sendCommand('99999999', 'PUMP_START', idempotencyKey: 'x'),
+      throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)),
+    );
   });
 }

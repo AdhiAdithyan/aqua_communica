@@ -11,11 +11,18 @@ LevelView v({
   bool flow = true,
   int? battMv = 3300,
   String phase = 'IDLE',
-}) =>
-    LevelView(TankLevel.fromJson({
-      'tx': '10000001', 'lvl': lvl, 'flow': flow, 'patFault': pat, 'battMv': battMv,
-      'ageS': ageS, 'state': state, 'pump': {'phase': phase, 'leftS': 0},
-    }));
+}) => LevelView(
+  TankLevel.fromJson({
+    'tx': '10000001',
+    'lvl': lvl,
+    'flow': flow,
+    'patFault': pat,
+    'battMv': battMv,
+    'ageS': ageS,
+    'state': state,
+    'pump': {'phase': phase, 'leftS': 0},
+  }),
+);
 
 void main() {
   group('spec 15 level rule', () {

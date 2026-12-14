@@ -10,12 +10,20 @@ class FrameException implements Exception {
   String toString() => message;
 }
 
-int _u32(List<int> b, int o) => b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24;
+int _u32(List<int> b, int o) =>
+    b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24;
 String _uidHex(int v) => v.toRadixString(16).padLeft(8, '0').toUpperCase();
 
 const rxStates = [
-  'BOOT_SAFE', 'UNPROVISIONED', 'WAIT_FRESH', 'NORMAL', 'COMM_LOSS',
-  'SENSOR_FAULT', 'STORAGE_FAULT', 'OTA', 'RETIRED',
+  'BOOT_SAFE',
+  'UNPROVISIONED',
+  'WAIT_FRESH',
+  'NORMAL',
+  'COMM_LOSS',
+  'SENSOR_FAULT',
+  'STORAGE_FAULT',
+  'OTA',
+  'RETIRED',
 ];
 
 /// AQRS, 32 bytes. Only version 1 is handled (spec 16.1).
@@ -24,14 +32,20 @@ class RxStatus {
   final Uint8List raw;
 
   factory RxStatus.parse(List<int> b) {
-    if (b.length != 32) throw FrameException('STATUS must be 32 bytes, got ${b.length}');
-    if (String.fromCharCodes(b.sublist(0, 4)) != 'AQRS') throw FrameException('STATUS magic is not AQRS');
-    if (b[4] != 1) throw FrameException('Receiver status version ${b[4]} is not supported; update the app');
+    if (b.length != 32)
+      throw FrameException('STATUS must be 32 bytes, got ${b.length}');
+    if (String.fromCharCodes(b.sublist(0, 4)) != 'AQRS')
+      throw FrameException('STATUS magic is not AQRS');
+    if (b[4] != 1)
+      throw FrameException(
+        'Receiver status version ${b[4]} is not supported; update the app',
+      );
     return RxStatus._(Uint8List.fromList(b));
   }
 
   int get stateCode => raw[5];
-  String get state => stateCode < rxStates.length ? rxStates[stateCode] : 'UNKNOWN($stateCode)';
+  String get state =>
+      stateCode < rxStates.length ? rxStates[stateCode] : 'UNKNOWN($stateCode)';
   bool get fresh => raw[6] & 1 != 0;
   bool get pumpRunning => raw[6] & 2 != 0;
   bool get pumpStopping => raw[6] & 4 != 0;
@@ -70,8 +84,10 @@ class RxResult {
   final int command, result, pumpLeftS;
 
   factory RxResult.parse(List<int> b) {
-    if (b.length != 12) throw FrameException('RESULT must be 12 bytes, got ${b.length}');
-    if (String.fromCharCodes(b.sublist(0, 4)) != 'AQRA') throw FrameException('RESULT magic is not AQRA');
+    if (b.length != 12)
+      throw FrameException('RESULT must be 12 bytes, got ${b.length}');
+    if (String.fromCharCodes(b.sublist(0, 4)) != 'AQRA')
+      throw FrameException('RESULT magic is not AQRA');
     return RxResult._(b[5], b[6], b[8] | b[9] << 8);
   }
 }

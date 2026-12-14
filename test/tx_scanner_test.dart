@@ -5,13 +5,22 @@ import 'package:flutter_test/flutter_test.dart';
 
 const vecA = '0103000010C8B91680FF850030030D0100000000A6481AF5';
 
-List<int> hex(String h) => [for (var i = 0; i < h.length; i += 2) int.parse(h.substring(i, i + 2), radix: 16)];
+List<int> hex(String h) => [
+  for (var i = 0; i < h.length; i += 2)
+    int.parse(h.substring(i, i + 2), radix: 16),
+];
 
-ScanResult adv({String name = '', Map<int, List<int>> msd = const {}}) => ScanResult(
+ScanResult adv({String name = '', Map<int, List<int>> msd = const {}}) =>
+    ScanResult(
       device: BluetoothDevice.fromId('AA:BB:CC:DD:EE:FF'),
       advertisementData: AdvertisementData(
-        advName: name, txPowerLevel: null, appearance: null, connectable: true,
-        manufacturerData: msd, serviceData: const {}, serviceUuids: const [],
+        advName: name,
+        txPowerLevel: null,
+        appearance: null,
+        connectable: true,
+        manufacturerData: msd,
+        serviceData: const {},
+        serviceUuids: const [],
       ),
       rssi: -60,
       timeStamp: DateTime(2026),
@@ -33,7 +42,16 @@ void main() {
   });
 
   test('legacy 0x01D9 transmitter is recognised', () {
-    expect(classify(adv(msd: {companyLegacy: [1, 2, 3]}))!.legacy, isTrue);
+    expect(
+      classify(
+        adv(
+          msd: {
+            companyLegacy: [1, 2, 3],
+          },
+        ),
+      )!.legacy,
+      isTrue,
+    );
   });
 
   test('AQRX- receiver by advertised name', () {

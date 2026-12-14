@@ -15,12 +15,14 @@ Dio buildDio({
   String baseUrl = AppConfig.apiOrigin,
   HttpClientAdapter? adapter,
 }) {
-  final dio = Dio(BaseOptions(
-    baseUrl: baseUrl,
-    connectTimeout: const Duration(seconds: 15),
-    receiveTimeout: const Duration(seconds: 20),
-    contentType: 'application/json',
-  ));
+  final dio = Dio(
+    BaseOptions(
+      baseUrl: baseUrl,
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 20),
+      contentType: 'application/json',
+    ),
+  );
   if (adapter != null) dio.httpClientAdapter = adapter;
   dio.interceptors.add(AuthInterceptor(dio, tokens, onSessionExpired));
   return dio;
@@ -44,7 +46,10 @@ class AuthInterceptor extends Interceptor {
       (o ?? Options()).copyWith(extra: {...?o?.extra, _skipAuth: true});
 
   @override
-  Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
+  Future<void> onRequest(
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
     if (options.extra[_skipAuth] != true) {
       final t = await _tokens.access;
       if (t != null) options.headers['Authorization'] = 'Bearer $t';
@@ -53,13 +58,18 @@ class AuthInterceptor extends Interceptor {
   }
 
   @override
-  Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
+  Future<void> onError(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
     final req = err.requestOptions;
     final is401 = err.response?.statusCode == 401;
     if (!is401 || req.extra[_skipAuth] == true || req.extra[_retried] == true) {
       return handler.next(err);
     }
-    final ok = await (_refreshing ??= _refresh().whenComplete(() => _refreshing = null));
+    final ok = await (_refreshing ??= _refresh().whenComplete(
+      () => _refreshing = null,
+    ));
     if (!ok) {
       _onExpired();
       return handler.next(err);
@@ -78,8 +88,11 @@ class AuthInterceptor extends Interceptor {
     final refresh = await _tokens.refresh;
     if (refresh == null) return false;
     try {
-      final res = await _dio.post(AppConfig.refreshPath,
-          data: {'refresh': refresh}, options: noAuth());
+      final res = await _dio.post(
+        AppConfig.refreshPath,
+        data: {'refresh': refresh},
+        options: noAuth(),
+      );
       final body = res.data is Map ? res.data as Map : const {};
       final data = body['data'] is Map ? body['data'] as Map : body;
       final tokens = data['tokens'] is Map ? data['tokens'] as Map : data;

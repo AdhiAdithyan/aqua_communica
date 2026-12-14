@@ -10,13 +10,22 @@ abstract class AquaApi {
   Future<List<Site>> sites();
   Future<TankLevel> level(String siteId);
   Future<DeviceInfo> device(String uid);
-  Future<List<LevelPoint>> levels(String txUid, DateTime from, DateTime to, String bucket);
+  Future<List<LevelPoint>> levels(
+    String txUid,
+    DateTime from,
+    DateTime to,
+    String bucket,
+  );
   Future<List<AquaAlert>> alerts();
   Future<void> ackAlert(String id, {String? note});
 
   /// POST /devices/{rxUid}/commands -> 202 {cmdId}.
   /// [idempotencyKey]: one UUID per button press, reused on retry.
-  Future<String> sendCommand(String rxUid, String cmd, {required String idempotencyKey});
+  Future<String> sendCommand(
+    String rxUid,
+    String cmd, {
+    required String idempotencyKey,
+  });
   Future<CommandStatus> command(String cmdId);
 
   /// POST /devices/{rxUid}/ble-command -> {frame: 64 hex}. The server signs;
@@ -31,17 +40,23 @@ abstract class AquaApi {
   });
 }
 
-String toHex(List<int> b) => b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+String toHex(List<int> b) =>
+    b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
 
-List<int> fromHex(String h) =>
-    [for (var i = 0; i + 1 < h.length; i += 2) int.parse(h.substring(i, i + 2), radix: 16)];
+List<int> fromHex(String h) => [
+  for (var i = 0; i + 1 < h.length; i += 2)
+    int.parse(h.substring(i, i + 2), radix: 16),
+];
 
 class HttpAquaApi implements AquaApi {
   HttpAquaApi(this._dio);
   final Dio _dio;
   static const _p = AppConfig.dataApiPath;
 
-  Future<T> _call<T>(Future<Response> Function() f, T Function(dynamic) map) async {
+  Future<T> _call<T>(
+    Future<Response> Function() f,
+    T Function(dynamic) map,
+  ) async {
     try {
       return map((await f()).data);
     } on DioException catch (e) {
@@ -52,47 +67,75 @@ class HttpAquaApi implements AquaApi {
   List _items(dynamic d) => d is List ? d : (d as Map)['items'] as List;
 
   @override
-  Future<List<Site>> sites() =>
-      _call(() => _dio.get('$_p/sites'), (d) => [for (final s in _items(d)) Site.fromJson(s as Map)]);
+  Future<List<Site>> sites() => _call(
+    () => _dio.get('$_p/sites'),
+    (d) => [for (final s in _items(d)) Site.fromJson(s as Map)],
+  );
 
   @override
-  Future<TankLevel> level(String siteId) =>
-      _call(() => _dio.get('$_p/sites/$siteId/level'), (d) => TankLevel.fromJson(d as Map));
+  Future<TankLevel> level(String siteId) => _call(
+    () => _dio.get('$_p/sites/$siteId/level'),
+    (d) => TankLevel.fromJson(d as Map),
+  );
 
   @override
-  Future<DeviceInfo> device(String uid) =>
-      _call(() => _dio.get('$_p/devices/$uid'), (d) => DeviceInfo.fromJson(d as Map));
+  Future<DeviceInfo> device(String uid) => _call(
+    () => _dio.get('$_p/devices/$uid'),
+    (d) => DeviceInfo.fromJson(d as Map),
+  );
 
   @override
-  Future<List<LevelPoint>> levels(String txUid, DateTime from, DateTime to, String bucket) => _call(
-        () => _dio.get('$_p/devices/$txUid/levels', queryParameters: {
-          'from': from.toUtc().toIso8601String(),
-          'to': to.toUtc().toIso8601String(),
-          'bucket': bucket,
-        }),
-        (d) => [for (final p in _items(d)) LevelPoint.fromJson(p as Map)],
-      );
+  Future<List<LevelPoint>> levels(
+    String txUid,
+    DateTime from,
+    DateTime to,
+    String bucket,
+  ) => _call(
+    () => _dio.get(
+      '$_p/devices/$txUid/levels',
+      queryParameters: {
+        'from': from.toUtc().toIso8601String(),
+        'to': to.toUtc().toIso8601String(),
+        'bucket': bucket,
+      },
+    ),
+    (d) => [for (final p in _items(d)) LevelPoint.fromJson(p as Map)],
+  );
 
   @override
-  Future<List<AquaAlert>> alerts() =>
-      _call(() => _dio.get('$_p/alerts'), (d) => [for (final a in _items(d)) AquaAlert.fromJson(a as Map)]);
+  Future<List<AquaAlert>> alerts() => _call(
+    () => _dio.get('$_p/alerts'),
+    (d) => [for (final a in _items(d)) AquaAlert.fromJson(a as Map)],
+  );
 
   @override
   Future<void> ackAlert(String id, {String? note}) => _call(
-      () => _dio.post('$_p/alerts/$id/ack', data: {if (note != null && note.isNotEmpty) 'note': note}),
-      (_) {});
+    () => _dio.post(
+      '$_p/alerts/$id/ack',
+      data: {if (note != null && note.isNotEmpty) 'note': note},
+    ),
+    (_) {},
+  );
 
   @override
-  Future<String> sendCommand(String rxUid, String cmd, {required String idempotencyKey}) => _call(
-        () => _dio.post('$_p/devices/$rxUid/commands',
-            data: {'cmd': cmd, 'args': {}},
-            options: Options(headers: {'Idempotency-Key': idempotencyKey})),
-        (d) => '${(d as Map)['cmdId']}',
-      );
+  Future<String> sendCommand(
+    String rxUid,
+    String cmd, {
+    required String idempotencyKey,
+  }) => _call(
+    () => _dio.post(
+      '$_p/devices/$rxUid/commands',
+      data: {'cmd': cmd, 'args': {}},
+      options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+    ),
+    (d) => '${(d as Map)['cmdId']}',
+  );
 
   @override
-  Future<CommandStatus> command(String cmdId) =>
-      _call(() => _dio.get('$_p/commands/$cmdId'), (d) => CommandStatus.fromJson(d as Map));
+  Future<CommandStatus> command(String cmdId) => _call(
+    () => _dio.get('$_p/commands/$cmdId'),
+    (d) => CommandStatus.fromJson(d as Map),
+  );
 
   @override
   Future<List<int>> bleCommandFrame(
@@ -102,15 +145,21 @@ class HttpAquaApi implements AquaApi {
     int arg2 = 0,
     required List<int> challenge,
     required String idempotencyKey,
-  }) =>
-      _call(
-        () => _dio.post('$_p/devices/$rxUid/ble-command',
-            data: {'cmd': cmd, 'arg1': arg1, 'arg2': arg2, 'challenge': toHex(challenge)},
-            options: Options(headers: {'Idempotency-Key': idempotencyKey})),
-        (d) {
-          final f = fromHex('${(d as Map)['frame']}');
-          if (f.length != 32) throw ApiError('Server returned a bad frame.');
-          return f;
-        },
-      );
+  }) => _call(
+    () => _dio.post(
+      '$_p/devices/$rxUid/ble-command',
+      data: {
+        'cmd': cmd,
+        'arg1': arg1,
+        'arg2': arg2,
+        'challenge': toHex(challenge),
+      },
+      options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+    ),
+    (d) {
+      final f = fromHex('${(d as Map)['frame']}');
+      if (f.length != 32) throw ApiError('Server returned a bad frame.');
+      return f;
+    },
+  );
 }

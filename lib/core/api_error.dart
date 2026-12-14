@@ -11,42 +11,73 @@ class ApiError implements Exception {
 
   bool get isSessionActive => code == 'session_active' || status == 409;
 
-  /// Reads both envelopes in use:
+  /// Reads the envelopes in use:
   /// - APK: {success:false, message, errors|data:{field:[..]}, code}
   /// - spec v1.1: {error:{code, message}}
+  /// - DRF: {detail} or top-level field errors {field:[..]}
   factory ApiError.fromDio(DioException e) {
     final res = e.response;
     final body = res?.data;
     if (body is Map) {
       if (body['error'] is Map) {
         final err = body['error'] as Map;
-        return ApiError('${err['message'] ?? 'Request failed'}',
-            code: err['code']?.toString(), status: res?.statusCode);
+        return ApiError(
+          '${err['message'] ?? 'Request failed'}',
+          code: err['code']?.toString(),
+          status: res?.statusCode,
+        );
       }
       final fields = <String, List<String>>{};
       for (final src in [body['errors'], body['data']]) {
         if (src is Map) {
           src.forEach((k, v) {
-            if (v is List) fields['$k'] = v.map((x) => '$x').toList();
+            if (v is List && v.isNotEmpty) {
+              fields['$k'] = v.map((x) => '$x').toList();
+            }
           });
         }
       }
       final msg = body['message'] ?? body['detail'];
       if (msg != null) {
-        return ApiError('$msg',
-            code: body['code']?.toString(), status: res?.statusCode, fieldErrors: fields);
+        return ApiError(
+          '$msg',
+          code: body['code']?.toString(),
+          status: res?.statusCode,
+          fieldErrors: fields,
+        );
+      }
+      // DRF style (staff customers API): field errors at the top level,
+      // {"email": ["..."]} or {"non_field_errors": ["..."]}.
+      if (fields.isEmpty) {
+        body.forEach((k, v) {
+          if (v is List && v.isNotEmpty) {
+            fields['$k'] = v.map((x) => '$x').toList();
+          }
+        });
+      }
+      if (fields.isNotEmpty) {
+        return ApiError(
+          fields.values.first.first,
+          code: body['code']?.toString(),
+          status: res?.statusCode,
+          fieldErrors: fields,
+        );
       }
     }
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.receiveTimeout:
       case DioExceptionType.sendTimeout:
-        return ApiError('The server did not answer in time. Check your connection.');
+        return ApiError(
+          'The server did not answer in time. Check your connection.',
+        );
       case DioExceptionType.connectionError:
         return ApiError('No connection to the server.');
       default:
-        return ApiError('Request failed (${res?.statusCode ?? 'no response'}).',
-            status: res?.statusCode);
+        return ApiError(
+          'Request failed (${res?.statusCode ?? 'no response'}).',
+          status: res?.statusCode,
+        );
     }
   }
 

@@ -9,7 +9,12 @@ import 'package:aqua_communica/data/fake_aqua_api.dart';
 import 'package:aqua_communica/core/result_texts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-List<int> le32(int v) => [v & 0xFF, v >> 8 & 0xFF, v >> 16 & 0xFF, v >> 24 & 0xFF];
+List<int> le32(int v) => [
+  v & 0xFF,
+  v >> 8 & 0xFF,
+  v >> 16 & 0xFF,
+  v >> 24 & 0xFF,
+];
 
 /// Receiver: checks the challenge, applies spec 16.4 rules, rotates challenge.
 class FakeReceiver implements RxTransport {
@@ -28,10 +33,18 @@ class FakeReceiver implements RxTransport {
   Future<List<int>> readStatusBytes() async {
     final relays = !fresh ? 0x0F : [0, 1, 3, 7, 15][level ~/ 25];
     return [
-      ...'AQRS'.codeUnits, 1, fresh ? 3 : 4,
-      (fresh ? 1 : 0) | (running ? 2 : 0) | (stopping ? 4 : 0), relays,
-      ...le32(uid), ...le32(0x10000001), ...le32(fresh ? 20 : 900),
-      0, 255, running ? 0x58 : 0, running ? 0x02 : 0,
+      ...'AQRS'.codeUnits,
+      1,
+      fresh ? 3 : 4,
+      (fresh ? 1 : 0) | (running ? 2 : 0) | (stopping ? 4 : 0),
+      relays,
+      ...le32(uid),
+      ...le32(0x10000001),
+      ...le32(fresh ? 20 : 900),
+      0,
+      255,
+      running ? 0x58 : 0,
+      running ? 0x02 : 0,
       ...challenge,
     ];
   }
@@ -49,7 +62,13 @@ class FakeReceiver implements RxTransport {
     } else if (ch.toString() != challenge.toString()) {
       res = 5;
     } else if (f[5] == RxCmd.pumpStart) {
-      res = !fresh ? 1 : level == 100 ? 2 : stopping ? 3 : 0;
+      res = !fresh
+          ? 1
+          : level == 100
+          ? 2
+          : stopping
+          ? 3
+          : 0;
       if (res == 0) running = true;
     } else if (f[5] == RxCmd.pumpStop) {
       res = running ? 0 : 6;
@@ -59,7 +78,19 @@ class FakeReceiver implements RxTransport {
       }
     }
     _nonce++; // challenge changes after every command
-    scheduleMicrotask(() => _results.add([...'AQRA'.codeUnits, 1, f[5], res, 0, 0x58, 0x02, 0, 0]));
+    scheduleMicrotask(
+      () => _results.add([
+        ...'AQRA'.codeUnits,
+        1,
+        f[5],
+        res,
+        0,
+        0x58,
+        0x02,
+        0,
+        0,
+      ]),
+    );
   }
 
   @override
@@ -72,13 +103,28 @@ class SigningApi extends FakeAquaApi {
   bool stale = false;
 
   @override
-  Future<List<int>> bleCommandFrame(String rxUid,
-      {required int cmd, int arg1 = 0, int arg2 = 0, required List<int> challenge, required String idempotencyKey}) async {
+  Future<List<int>> bleCommandFrame(
+    String rxUid, {
+    required int cmd,
+    int arg1 = 0,
+    int arg2 = 0,
+    required List<int> challenge,
+    required String idempotencyKey,
+  }) async {
     expect(rxUid, '50000001');
     expect(idempotencyKey, isNotEmpty);
     calls.add(challenge);
     final ch = stale ? List.filled(8, 0) : challenge;
-    return [...'AQRC'.codeUnits, 1, cmd, arg1, arg2, ...le32(0x50000001), ...ch, ...List.filled(12, 0xAA)];
+    return [
+      ...'AQRC'.codeUnits,
+      1,
+      cmd,
+      arg1,
+      arg2,
+      ...le32(0x50000001),
+      ...ch,
+      ...List.filled(12, 0xAA),
+    ];
   }
 }
 
@@ -93,17 +139,47 @@ void main() {
     final (r2, s2) = await runPumpCommand(rx, api, RxCmd.pumpStop);
     expect(resultText(r2.result), 'OK');
     expect(s2.pumpStopping, isTrue);
-    expect(api.calls[0], isNot(api.calls[1]), reason: 'new challenge for each command');
+    expect(
+      api.calls[0],
+      isNot(api.calls[1]),
+      reason: 'new challenge for each command',
+    );
     expect(rx.writes.every((w) => w.length == 32), isTrue);
   });
 
   test('result texts from the Receiver rules', () async {
     final api = SigningApi();
-    expect(resultText((await runPumpCommand(FakeReceiver(level: 100), api, RxCmd.pumpStart)).$1.result), 'Tank is full');
-    expect(resultText((await runPumpCommand(FakeReceiver(fresh: false), api, RxCmd.pumpStart)).$1.result), 'No fresh level data');
-    expect(resultText((await runPumpCommand(FakeReceiver(), api, RxCmd.pumpStop)).$1.result), 'Pump is not running');
+    expect(
+      resultText(
+        (await runPumpCommand(
+          FakeReceiver(level: 100),
+          api,
+          RxCmd.pumpStart,
+        )).$1.result,
+      ),
+      'Tank is full',
+    );
+    expect(
+      resultText(
+        (await runPumpCommand(
+          FakeReceiver(fresh: false),
+          api,
+          RxCmd.pumpStart,
+        )).$1.result,
+      ),
+      'No fresh level data',
+    );
+    expect(
+      resultText(
+        (await runPumpCommand(FakeReceiver(), api, RxCmd.pumpStop)).$1.result,
+      ),
+      'Pump is not running',
+    );
     final hold = FakeReceiver()..stopping = true;
-    expect(resultText((await runPumpCommand(hold, api, RxCmd.pumpStart)).$1.result), 'Pump is in stop hold, try later');
+    expect(
+      resultText((await runPumpCommand(hold, api, RxCmd.pumpStart)).$1.result),
+      'Pump is in stop hold, try later',
+    );
   });
 
   test('stale challenge is rejected by the Receiver', () async {
@@ -114,13 +190,29 @@ void main() {
 
   test('no answer within 5 s -> timeout', () async {
     await expectLater(
-        runPumpCommand(FakeReceiver(silent: true), SigningApi(), RxCmd.pumpStart,
-            timeout: const Duration(milliseconds: 50)),
-        throwsA(isA<TimeoutException>()));
+      runPumpCommand(
+        FakeReceiver(silent: true),
+        SigningApi(),
+        RxCmd.pumpStart,
+        timeout: const Duration(milliseconds: 50),
+      ),
+      throwsA(isA<TimeoutException>()),
+    );
   });
 
-  test('without the real server (demo data) Bluetooth control explains why', () async {
-    await expectLater(runPumpCommand(FakeReceiver(), FakeAquaApi(), RxCmd.pumpStart),
-        throwsA(isA<ApiError>().having((e) => e.message, 'message', contains('needs the real server'))));
-  });
+  test(
+    'without the real server (demo data) Bluetooth control explains why',
+    () async {
+      await expectLater(
+        runPumpCommand(FakeReceiver(), FakeAquaApi(), RxCmd.pumpStart),
+        throwsA(
+          isA<ApiError>().having(
+            (e) => e.message,
+            'message',
+            contains('needs the real server'),
+          ),
+        ),
+      );
+    },
+  );
 }

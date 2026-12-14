@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/models.dart';
 import '../../data/providers.dart';
+import '../common/theme.dart';
 import '../common/widgets.dart';
 
 class AlertsScreen extends ConsumerWidget {
@@ -11,20 +12,49 @@ class AlertsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final alerts = ref.watch(alertsProvider);
+    final labels = ref.watch(siteLabelsProvider).value ?? const {};
     return Scaffold(
-      appBar: AppBar(title: const Text('Alerts')),
+      appBar: AppBar(
+        title: const AquaTitle('Alerts', subtitle: 'Active alerts first'),
+      ),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(alertsProvider),
         child: alerts.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => ListView(children: [ErrorView(e, onRetry: () => ref.invalidate(alertsProvider))]),
+          error: (e, _) => ListView(
+            children: [
+              ErrorView(e, onRetry: () => ref.invalidate(alertsProvider)),
+            ],
+          ),
           data: (list) => list.isEmpty
-              ? ListView(children: const [
-                  Padding(padding: EdgeInsets.all(32), child: Center(child: Text('No alerts.'))),
-                ])
-              : ListView.builder(
-                  itemCount: list.length,
-                  itemBuilder: (_, i) => _AlertTile(list[i]),
+              ? ListView(
+                  children: const [
+                    Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: Text('No alerts.')),
+                    ),
+                  ],
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  children: [
+                    SectionHeader(
+                      'Alerts',
+                      trailing:
+                          '${list.where((a) => a.active && !a.acked).length} open',
+                    ),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          for (final (i, a) in list.indexed) ...[
+                            if (i > 0) const Divider(),
+                            _AlertTile(a, site: labels[a.siteId]),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
         ),
       ),
@@ -33,17 +63,20 @@ class AlertsScreen extends ConsumerWidget {
 }
 
 class _AlertTile extends ConsumerWidget {
-  const _AlertTile(this.a);
+  const _AlertTile(this.a, {this.site});
   final AquaAlert a;
 
+  /// Tank or site name (and customer, for staff), when known.
+  final String? site;
+
   static String title(String type) => switch (type) {
-        'DEVICE_OFFLINE' => 'Device offline',
-        'LOW_WATER' => 'Low water',
-        'LOW_BATTERY' => 'Low battery',
-        'SENSOR_FAULT' => 'Sensor fault',
-        'COMM_LOSS' => 'No data from transmitter',
-        _ => type.replaceAll('_', ' '),
-      };
+    'DEVICE_OFFLINE' => 'Device offline',
+    'LOW_WATER' => 'Low water',
+    'LOW_BATTERY' => 'Low battery',
+    'SENSOR_FAULT' => 'Sensor fault',
+    'COMM_LOSS' => 'No data from transmitter',
+    _ => type.replaceAll('_', ' '),
+  };
 
   Future<void> _ack(BuildContext context, WidgetRef ref) async {
     final note = TextEditingController();
@@ -57,8 +90,14 @@ class _AlertTile extends ConsumerWidget {
           maxLines: 2,
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Acknowledge')),
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Acknowledge'),
+          ),
         ],
       ),
     );
@@ -68,31 +107,64 @@ class _AlertTile extends ConsumerWidget {
       ref.invalidate(alertsProvider);
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(errorText(e))));
       }
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final color = !a.active
-        ? Colors.grey
+    final t = Theme.of(context).textTheme;
+    final tone = !a.active
+        ? Tone.success
         : switch (a.severity) {
-            AlertSeverity.critical => Colors.red,
-            AlertSeverity.warning => Colors.orange,
-            AlertSeverity.info => Colors.blue,
+            AlertSeverity.critical => Tone.error,
+            AlertSeverity.warning => Tone.warning,
+            AlertSeverity.info => Tone.primary,
           };
+    final c = toneColors(tone);
     return ListTile(
-      leading: Icon(a.active ? Icons.warning_amber : Icons.check_circle_outline, color: color),
-      title: Text(title(a.type), style: TextStyle(color: a.active ? null : Colors.grey)),
-      subtitle: Text([
-        if (a.detail != null) a.detail!,
-        'Raised ${ago(a.raisedAt)}',
-        if (a.clearedAt != null) 'cleared ${ago(a.clearedAt!)}',
-        if (a.acked) 'acknowledged${a.note != null ? ': ${a.note}' : ''}',
-      ].join(' · ')),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      leading: IconTile(
+        a.active ? Icons.warning_amber_rounded : Icons.check_circle_outline,
+        color: c.fg,
+        background: c.bg,
+        size: 40,
+      ),
+      title: Text(
+        title(a.type),
+        style: t.titleMedium?.copyWith(
+          color: a.active ? Aqua.onSurface : Aqua.onSurfaceVariant,
+        ),
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (site != null)
+            Text(site!, style: t.bodyMedium?.copyWith(color: Aqua.onSurface)),
+          Text(
+            [
+              if (a.detail != null) a.detail!,
+              'Raised ${ago(a.raisedAt)}',
+              if (a.clearedAt != null) 'cleared ${ago(a.clearedAt!)}',
+              if (a.acked) 'acknowledged${a.note != null ? ': ${a.note}' : ''}',
+            ].join(' · '),
+            style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
+          ),
+        ],
+      ),
       trailing: a.active && !a.acked
-          ? TextButton(onPressed: () => _ack(context, ref), child: const Text('Ack'))
+          ? OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(56, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                foregroundColor: Aqua.primary,
+                side: const BorderSide(color: Aqua.primary),
+              ),
+              onPressed: () => _ack(context, ref),
+              child: const Text('Ack'),
+            )
           : null,
     );
   }

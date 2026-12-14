@@ -14,19 +14,36 @@ class FakeAdapter implements HttpClientAdapter {
   bool refreshFails = false;
 
   @override
-  Future<ResponseBody> fetch(RequestOptions o, Stream<Uint8List>? body, Future<void>? cancel) async {
-    ResponseBody json(int code, Object data) => ResponseBody.fromString(jsonEncode(data), code,
-        headers: {Headers.contentTypeHeader: [Headers.jsonContentType]});
+  Future<ResponseBody> fetch(
+    RequestOptions o,
+    Stream<Uint8List>? body,
+    Future<void>? cancel,
+  ) async {
+    ResponseBody json(int code, Object data) => ResponseBody.fromString(
+      jsonEncode(data),
+      code,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
 
     if (o.path == AppConfig.refreshPath) {
       refreshCalls++;
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      if (refreshFails) return json(401, {'success': false, 'message': 'Token is invalid or expired'});
+      if (refreshFails)
+        return json(401, {
+          'success': false,
+          'message': 'Token is invalid or expired',
+        });
       return json(200, {'access': 'A2', 'refresh': 'R2'});
     }
     seenKeys.add(o.headers['Idempotency-Key'] as String?);
     if (o.headers['Authorization'] != 'Bearer A2') {
-      return json(401, {'success': false, 'message': 'Token is invalid or expired', 'code': 'token_not_valid'});
+      return json(401, {
+        'success': false,
+        'message': 'Token is invalid or expired',
+        'code': 'token_not_valid',
+      });
     }
     return json(200, {'ok': true});
   }
@@ -46,7 +63,12 @@ void main() {
     await tokens.save(access: 'A1', refresh: 'R1');
     server = FakeAdapter();
     expired = 0;
-    dio = buildDio(tokens: tokens, onSessionExpired: () => expired++, baseUrl: 'https://x', adapter: server);
+    dio = buildDio(
+      tokens: tokens,
+      onSessionExpired: () => expired++,
+      baseUrl: 'https://x',
+      adapter: server,
+    );
   });
 
   test('401 refreshes once for parallel calls and stores the rotated refresh token', () async {
@@ -58,7 +80,10 @@ void main() {
   });
 
   test('retry keeps the same Idempotency-Key', () async {
-    await dio.post('/cmd', options: Options(headers: {'Idempotency-Key': 'K-1'}));
+    await dio.post(
+      '/cmd',
+      options: Options(headers: {'Idempotency-Key': 'K-1'}),
+    );
     expect(server.seenKeys, ['K-1', 'K-1']);
   });
 
