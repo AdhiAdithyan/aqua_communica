@@ -24,6 +24,7 @@ class ReceiverConfigScreen extends ConsumerStatefulWidget {
 
 class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
   late final RxLink _link = RxLink(widget.device);
+  StreamSubscription<void>? _lost;
   String? _rxUid, _error, _result;
   bool _connecting = true, _busy = false;
   bool? _ok;
@@ -40,6 +41,7 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
 
   @override
   void dispose() {
+    _lost?.cancel();
     _link.disconnect();
     super.dispose();
   }
@@ -49,6 +51,8 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
       _connecting = true;
       _error = null;
     });
+    await _lost?.cancel();
+    _lost = null;
     try {
       await _link.connect();
       final st = await _link.readStatus();
@@ -74,6 +78,9 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
         if (current != null) _c = current;
         _fromReceiver = current != null;
       });
+      _lost = _link.lost.listen((_) {
+        if (mounted && _error == null) setState(() => _error = bleLostText);
+      });
     } catch (e) {
       if (!mounted) {
         // Left while connecting: dispose ran before the link was up, so
@@ -81,7 +88,7 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
         await _link.disconnect();
         return;
       }
-      setState(() => _error = 'Could not connect: $e');
+      setState(() => _error = bleConnectError(e));
     } finally {
       if (mounted) setState(() => _connecting = false);
     }
@@ -137,11 +144,7 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
       if (!mounted) return;
       setState(() {
         _ok = false;
-        _result = e is TimeoutException
-            ? 'No answer from the receiver'
-            : e is RxConfigMismatch
-            ? e.toString()
-            : errorText(e);
+        _result = e is RxConfigMismatch ? e.toString() : bleErrorText(e);
       });
     } finally {
       if (mounted) setState(() => _busy = false);

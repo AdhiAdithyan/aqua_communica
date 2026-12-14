@@ -13,6 +13,13 @@ class FakeAdapter implements HttpClientAdapter {
   final seenKeys = <String?>[];
   bool refreshFails = false;
 
+  /// The refresh request gets no answer (weak signal).
+  bool refreshOffline = false;
+
+  /// The next [dropNext] requests to other paths get no answer.
+  int dropNext = 0;
+  final seenPaths = <String>[];
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions o,
@@ -29,6 +36,12 @@ class FakeAdapter implements HttpClientAdapter {
 
     if (o.path == AppConfig.refreshPath) {
       refreshCalls++;
+      if (refreshOffline) {
+        throw DioException(
+          requestOptions: o,
+          type: DioExceptionType.connectionError,
+        );
+      }
       await Future<void>.delayed(const Duration(milliseconds: 20));
       if (refreshFails)
         return json(401, {
@@ -36,6 +49,14 @@ class FakeAdapter implements HttpClientAdapter {
           'message': 'Token is invalid or expired',
         });
       return json(200, {'access': 'A2', 'refresh': 'R2'});
+    }
+    seenPaths.add(o.path);
+    if (dropNext > 0) {
+      dropNext--;
+      throw DioException(
+        requestOptions: o,
+        type: DioExceptionType.connectionTimeout,
+      );
     }
     seenKeys.add(o.headers['Idempotency-Key'] as String?);
     if (o.headers['Authorization'] != 'Bearer A2') {
@@ -68,6 +89,7 @@ void main() {
       onSessionExpired: () => expired++,
       baseUrl: 'https://x',
       adapter: server,
+      retryDelays: const [Duration.zero, Duration.zero],
     );
   });
 
@@ -92,5 +114,56 @@ void main() {
     await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
     expect(expired, 1);
     expect(await tokens.refresh, isNull);
+  });
+
+  group('weak connection', () {
+    setUp(() => tokens.save(access: 'A2', refresh: 'R2'));
+
+    test('a GET with no answer is sent again', () async {
+      server.dropNext = 2;
+      final r = await dio.get('/a');
+      expect(r.statusCode, 200);
+      expect(server.seenPaths, ['/a', '/a', '/a']);
+    });
+
+    test('gives up after two retries', () async {
+      server.dropNext = 3;
+      await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+      expect(server.seenPaths, hasLength(3));
+    });
+
+    test('a POST is sent again only with an Idempotency-Key', () async {
+      server.dropNext = 1;
+      await expectLater(dio.post('/plain'), throwsA(isA<DioException>()));
+      expect(server.seenPaths, ['/plain']);
+
+      server.dropNext = 1;
+      await dio.post(
+        '/cmd',
+        options: Options(headers: {'Idempotency-Key': 'K-2'}),
+      );
+      expect(server.seenKeys, ['K-2']);
+      expect(server.seenPaths.where((p) => p == '/cmd'), hasLength(2));
+    });
+  });
+
+  test('a refresh with no answer keeps the session', () async {
+    server.refreshOffline = true;
+    await expectLater(
+      dio.get('/a'),
+      throwsA(
+        isA<DioException>().having(
+          (e) => e.type,
+          'type',
+          DioExceptionType.connectionError,
+        ),
+      ),
+    );
+    expect(expired, 0);
+    expect(await tokens.refresh, 'R1');
+
+    // Signal is back: the next call refreshes and succeeds.
+    server.refreshOffline = false;
+    expect((await dio.get('/a')).statusCode, 200);
   });
 }

@@ -67,7 +67,7 @@ class _SiteCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final level = ref.watch(levelProvider(site.siteId));
     final t = Theme.of(context).textTheme;
-    final view = level.whenOrNull(data: LevelView.new);
+    final view = level.whenOrNull(skipError: true, data: LevelView.new);
     return AquaCard(
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => TankDetailScreen(site: site)),
@@ -102,6 +102,7 @@ class _SiteCard extends ConsumerWidget {
                   ),
                 const SizedBox(height: 6),
                 level.when(
+                  skipError: true,
                   loading: () => const Text('Loading…'),
                   error: (e, _) => Text(
                     errorText(e),
@@ -112,6 +113,11 @@ class _SiteCard extends ConsumerWidget {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (level.hasError)
+                          Text(
+                            'No connection · last update shown',
+                            style: t.bodySmall?.copyWith(color: Aqua.error),
+                          ),
                         Text(
                           v.levelText,
                           style:

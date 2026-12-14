@@ -1,12 +1,41 @@
+import 'dart:async';
+
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ble/rx_frames.dart';
 import '../../core/api_error.dart';
 import '../../data/level_rules.dart';
 import 'theme.dart';
 
 String errorText(Object e) =>
     e is ApiError ? e.message : 'Something went wrong: $e';
+
+/// Message for a failed Bluetooth step with a Receiver.
+String bleErrorText(Object e) => switch (e) {
+  TimeoutException() =>
+    'No answer from the receiver. Move closer and try again.',
+  // The server signs every command: Bluetooth control needs the internet.
+  ApiError(status: null) =>
+    'No internet. Bluetooth control still needs the internet for each '
+        'command, because the server signs it. Move to better signal and '
+        'try again.',
+  FrameException(:final message) => message,
+  FlutterBluePlusException() =>
+    'The Bluetooth link failed. Move closer to the receiver and try again.',
+  _ => errorText(e),
+};
+
+/// Shown when the link to a Receiver could not be set up.
+String bleConnectError(Object e) => e is FrameException
+    ? e.message
+    : 'Could not connect to the receiver. Move closer, check that it has '
+          'power, and try again.';
+
+/// Shown when the link to a Receiver drops while a screen uses it.
+const bleLostText =
+    'The Bluetooth link to the receiver was lost. Move closer and reconnect.';
 
 class ErrorView extends StatelessWidget {
   const ErrorView(this.error, {super.key, this.onRetry});
@@ -211,6 +240,19 @@ class AquaCard extends StatelessWidget {
 }
 
 /// Tinted info box (the sign-in "device keys" note).
+/// Shown above data kept from the last successful refresh.
+class OfflineNote extends StatelessWidget {
+  const OfflineNote({super.key});
+
+  @override
+  Widget build(BuildContext context) => const NoteBox(
+    'No connection. Showing the last update; it refreshes when the '
+    'connection is back.',
+    icon: Icons.cloud_off,
+    tone: Tone.warning,
+  );
+}
+
 class NoteBox extends StatelessWidget {
   const NoteBox(
     this.text, {

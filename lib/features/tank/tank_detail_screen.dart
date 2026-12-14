@@ -24,7 +24,9 @@ class TankDetailScreen extends ConsumerWidget {
       appBar: AppBar(title: AquaTitle(site.name, subtitle: site.location)),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(levelProvider(site.siteId)),
+        // A failed refresh keeps the last reading on screen.
         child: level.when(
+          skipError: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => ListView(
             children: [
@@ -43,6 +45,10 @@ class TankDetailScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (level.hasError) ...[
+                    const OfflineNote(),
+                    const SizedBox(height: 12),
+                  ],
                   _LiveStrip(v, site),
                   const SizedBox(height: 12),
                   _LevelCard(v, tx?.uid),

@@ -22,6 +22,7 @@ class RxControlScreen extends ConsumerStatefulWidget {
 
 class _RxControlScreenState extends ConsumerState<RxControlScreen> {
   late final RxLink _link = RxLink(widget.device);
+  StreamSubscription<void>? _lost;
   RxStatus? _st;
   StreamSubscription<RxStatus>? _sub;
   bool _connecting = true, _busy = false;
@@ -36,6 +37,7 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
 
   @override
   void dispose() {
+    _lost?.cancel();
     _sub?.cancel();
     _link.disconnect();
     super.dispose();
@@ -46,6 +48,8 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
       _connecting = true;
       _error = null;
     });
+    await _lost?.cancel();
+    _lost = null;
     try {
       await _link.connect();
       final st = await _link.readStatus();
@@ -60,6 +64,9 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
         if (mounted) setState(() => _st = s);
       }, onError: (_) {});
       setState(() => _st = st);
+      _lost = _link.lost.listen((_) {
+        if (mounted && _error == null) setState(() => _error = bleLostText);
+      });
     } catch (e) {
       if (!mounted) {
         // Left while connecting: dispose ran before the link was up, so
@@ -67,7 +74,7 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
         await _link.disconnect();
         return;
       }
-      setState(() => _error = 'Could not connect: $e');
+      setState(() => _error = bleConnectError(e));
     } finally {
       if (mounted) setState(() => _connecting = false);
     }
@@ -90,9 +97,7 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
       if (!mounted) return;
       setState(() {
         _ok = false;
-        _result = e is TimeoutException
-            ? 'No answer from the receiver'
-            : errorText(e);
+        _result = bleErrorText(e);
       });
     } finally {
       if (mounted) setState(() => _busy = false);

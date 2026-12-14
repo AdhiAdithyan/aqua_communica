@@ -244,6 +244,7 @@ class FakeAquaApi implements AquaApi {
   }) async {
     throw ApiError(
       'Bluetooth pump control needs the real server (demo data is on).',
+      status: 501,
     );
   }
 }

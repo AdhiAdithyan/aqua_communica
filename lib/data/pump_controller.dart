@@ -5,7 +5,6 @@ import 'package:uuid/uuid.dart';
 
 import '../core/api_error.dart';
 import '../core/result_texts.dart';
-import 'aqua_api.dart';
 import 'models.dart';
 import 'providers.dart';
 
@@ -39,12 +38,25 @@ class PumpController extends Notifier<PumpUiState> {
       message: cmd == 'PUMP_START' ? 'Starting…' : 'Stopping…',
     );
     try {
-      final id = await _sendWithRetry(api, cmd, key);
+      // The HTTP client retries a dropped request with the same key.
+      final id = await api.sendCommand(rxUid, cmd, idempotencyKey: key);
       final deadline = DateTime.now().add(maxWait);
       while (DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(pollEvery);
         if (!ref.mounted) return;
-        final st = await api.command(id);
+        final CommandStatus st;
+        try {
+          st = await api.command(id);
+        } on ApiError catch (e) {
+          // The command was accepted; a weak connection must not report it
+          // as failed. Keep asking until the deadline.
+          if (e.status != null) rethrow;
+          state = const PumpUiState(
+            busy: true,
+            message: 'Waiting for the connection…',
+          );
+          continue;
+        }
         if (st.state == CommandState.sent) continue;
         final res = st.state == CommandState.expired ? 11 : (st.res ?? 11);
         state = PumpUiState(
@@ -54,21 +66,15 @@ class PumpController extends Notifier<PumpUiState> {
         );
         return;
       }
-      state = PumpUiState(ok: false, message: resultText(11));
+      state = const PumpUiState(
+        ok: false,
+        message:
+            'No answer in time. Check the pump status before trying again.',
+      );
     } on ApiError catch (e) {
       if (ref.mounted) state = PumpUiState(ok: false, message: e.message);
     } finally {
       if (ref.mounted) ref.invalidate(levelProvider);
-    }
-  }
-
-  /// One retry on a network failure, with the SAME idempotency key.
-  Future<String> _sendWithRetry(AquaApi api, String cmd, String key) async {
-    try {
-      return await api.sendCommand(rxUid, cmd, idempotencyKey: key);
-    } on ApiError catch (e) {
-      if (e.status != null) rethrow;
-      return api.sendCommand(rxUid, cmd, idempotencyKey: key);
     }
   }
 }

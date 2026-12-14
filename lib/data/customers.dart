@@ -191,6 +191,10 @@ abstract class StaffApi {
   Future<List<Customer>> customers();
   Future<Customer> customer(String id);
 
+  /// GET /customers/me: a customer's own account (for a family member, the
+  /// account they belong to).
+  Future<Customer> myAccount();
+
   Future<CustomerSite> addSite(
     String customerId, {
     required String name,
@@ -249,6 +253,12 @@ class HttpStaffApi implements StaffApi {
   @override
   Future<Customer> customer(String id) => _call(
     () => _dio.get('$_p/customers/$id'),
+    (d) => Customer.fromJson(d as Map),
+  );
+
+  @override
+  Future<Customer> myAccount() => _call(
+    () => _dio.get('$_p/customers/me'),
     (d) => Customer.fromJson(d as Map),
   );
 
@@ -492,6 +502,10 @@ class FakeStaffApi implements StaffApi {
     await _wait();
     return _find(id).view;
   }
+
+  /// Demo: every customer account (customer@, family@) is Anil Kumar's.
+  @override
+  Future<Customer> myAccount() => customer('C1');
 
   @override
   Future<CustomerSite> addSite(

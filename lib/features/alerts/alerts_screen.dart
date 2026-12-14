@@ -19,7 +19,9 @@ class AlertsScreen extends ConsumerWidget {
       ),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(alertsProvider),
+        // A failed refresh keeps the last list on screen.
         child: alerts.when(
+          skipError: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => ListView(
             children: [
@@ -28,8 +30,13 @@ class AlertsScreen extends ConsumerWidget {
           ),
           data: (list) => list.isEmpty
               ? ListView(
-                  children: const [
-                    Padding(
+                  children: [
+                    if (alerts.hasError)
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: OfflineNote(),
+                      ),
+                    const Padding(
                       padding: EdgeInsets.all(32),
                       child: Center(child: Text('No alerts.')),
                     ),
@@ -38,6 +45,7 @@ class AlertsScreen extends ConsumerWidget {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
+                    if (alerts.hasError) const OfflineNote(),
                     SectionHeader(
                       'Alerts',
                       trailing:

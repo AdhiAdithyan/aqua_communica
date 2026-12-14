@@ -24,7 +24,11 @@ New AQUA COMMUNICA mobile app. Keep `../aqua_kit` cloned next to this folder: `a
 superadmin (cannot log in to the app), executive, dealer, production, parent_user (customer), child_user.
 - production: Register device tab (`apk-1/register-device/`).
 - dealer, executive: My customers tab (allocated customers: sites, devices, pump and alarm settings, family users, Receiver pump mode over Bluetooth), Alerts, Nearby, Account. The API is pending on the server: contract in `docs/STAFF_CUSTOMERS_API.md`, served by `FakeStaffApi` until it exists.
-- customers: Tanks, Alerts, Nearby, Account.
+- customers: Tanks, Home, Alerts, Nearby, Account. Home is their own account (`GET /customers/me`): sites, devices, settings, family.
+- Permissions (`UserRole` in `lib/data/models.dart`):
+  - production registers devices (`canRegisterDevices`).
+  - Staff (dealer, executive) for their allocated customers, and parent_user for their own account (`canEditSites`, `canManageFamily`): add and rename sites, assign and remove devices, pump and alarm settings, Receiver pump mode over Bluetooth, add and remove family members.
+  - child_user views the Home tab only: no device or settings changes, no device add or remove, no family changes. Pump start/stop stays allowed.
 
 ## Run
 ```

@@ -20,34 +20,50 @@ abstract class RxTransport {
 
 /// Pump command round trip (spec 16.4), keyless:
 /// read STATUS -> server signs with the challenge -> write frame unchanged ->
-/// wait RESULT (5 s) -> read STATUS again (the challenge changes).
+/// wait RESULT -> read STATUS again (the challenge changes).
+///
+/// On a slow connection the challenge can change while the server signs
+/// (BAD_CHALLENGE, 4 or 5): the command is signed again once with the new
+/// challenge. The Idempotency-Key stays the same for one press.
 Future<(RxResult, RxStatus)> runPumpCommand(
   RxTransport t,
   AquaApi api,
   int cmd, {
-  Duration timeout = const Duration(seconds: 5),
+  Duration timeout = const Duration(seconds: 8),
 }) async {
-  final before = RxStatus.parse(await t.readStatusBytes());
-  final frame = await api.bleCommandFrame(
-    before.rxUid,
-    cmd: cmd,
-    challenge: before.challenge,
-    idempotencyKey: const Uuid().v4(),
-  );
-  checkCommandFrame(frame, before.rxUid);
+  final key = const Uuid().v4();
+  for (var attempt = 0; ; attempt++) {
+    final before = RxStatus.parse(await t.readStatusBytes());
+    final frame = await api.bleCommandFrame(
+      before.rxUid,
+      cmd: cmd,
+      challenge: before.challenge,
+      // A retry has a new challenge, so it is a new request.
+      idempotencyKey: attempt == 0 ? key : const Uuid().v4(),
+    );
+    checkCommandFrame(frame, before.rxUid);
 
-  final resultF = t.resultBytes
-      .where((v) => v.length == 12)
-      .map(RxResult.parse)
-      .first
-      .timeout(
-        timeout,
-        onTimeout: () => throw TimeoutException('No answer from the receiver'),
-      );
-  await writeAwaiting(t, frame, resultF);
-  final result = await resultF;
-  final after = RxStatus.parse(await t.readStatusBytes());
-  return (result, after);
+    // Only this command's answer: another result can arrive meanwhile.
+    final resultF = t.resultBytes
+        .where(
+          (v) =>
+              v.length == 12 &&
+              String.fromCharCodes(v.sublist(0, 4)) == 'AQRA' &&
+              v[5] == cmd,
+        )
+        .map(RxResult.parse)
+        .first
+        .timeout(
+          timeout,
+          onTimeout: () =>
+              throw TimeoutException('No answer from the receiver'),
+        );
+    await writeAwaiting(t, frame, resultF);
+    final result = await resultF;
+    if ((result.result == 4 || result.result == 5) && attempt == 0) continue;
+    final after = RxStatus.parse(await t.readStatusBytes());
+    return (result, after);
+  }
 }
 
 /// Writes [frame] while [answer] (already listening, so a fast notify is not
@@ -80,10 +96,32 @@ class RxLink implements RxTransport {
 
   BluetoothCharacteristic? _st, _cmd, _res, _prof;
 
+  /// Connects and finds the AQUA service. A weak or busy link often fails
+  /// the first time (Android GATT 133), so it tries once more.
   Future<void> connect() async {
-    await device.connect(license: AppConfig.bleLicense, mtu: null);
+    try {
+      await _connectOnce();
+    } on FrameException {
+      rethrow; // not an AQUA receiver: trying again will not help
+    } catch (_) {
+      await disconnect();
+      await Future<void>.delayed(const Duration(seconds: 1));
+      await _connectOnce();
+    }
+  }
+
+  Future<void> _connectOnce() async {
+    await device.connect(
+      license: AppConfig.bleLicense,
+      mtu: null,
+      timeout: const Duration(seconds: 20),
+    );
     if (defaultTargetPlatform == TargetPlatform.android) {
-      await device.requestMtu(247);
+      // Larger packets are faster but optional: frames also go as long
+      // writes and reads at the default size.
+      try {
+        await device.requestMtu(247);
+      } catch (_) {}
     }
     final services = await device.discoverServices();
     final s = services.firstWhere(
@@ -112,9 +150,15 @@ class RxLink implements RxTransport {
   @override
   Future<List<int>> readStatusBytes() => _st!.read();
 
+  /// 32-byte frames: a long write when the MTU stayed at the default 23.
   @override
   Future<void> writeCommand(List<int> frame) =>
-      _cmd!.write(frame, withoutResponse: false);
+      _cmd!.write(frame, withoutResponse: false, allowLongWrite: true);
+
+  /// Fires when the link drops after [connect] (out of range, power).
+  Stream<void> get lost => device.connectionState
+      .where((s) => s == BluetoothConnectionState.disconnected)
+      .map((_) {});
 
   @override
   Stream<List<int>> get resultBytes => _res!.onValueReceived;

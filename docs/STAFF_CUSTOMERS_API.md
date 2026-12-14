@@ -1,13 +1,14 @@
 # Staff customers API (for the server team)
 
-The AQUA Staff app has a **My customers** tab for dealers and company executives. It lists the customers allocated to the signed-in staff member and lets them set up each customer site on site. None of these endpoints exist on the server yet. Until they do, the app uses `FakeStaffApi` (`lib/data/customers.dart`), which returns exactly these shapes (`USE_FAKE_DATA=true`, the default).
+The AQUA Staff app has a **My customers** tab for dealers and company executives. It lists the customers allocated to the signed-in staff member and lets them set up each customer site on site. The AQUA COMMUNICA app uses the same endpoints for its **Home** tab, where customers see and manage their own account (see Customer access). None of these endpoints exist on the server yet. Until they do, the app uses `FakeStaffApi` (`lib/data/customers.dart`), which returns exactly these shapes (`USE_FAKE_DATA=true`, the default).
 
 - **Base path:** `DATA_API_PATH` (default `/api/v1`), the same as the tank data API.
 - **Auth:** `Authorization: Bearer <access>`, the same as the rest of the API.
 - **Roles:**
-  - `dealer` and `executive` only.
+  - `dealer` and `executive`, for the customers allocated to them.
+  - `parent_user` and `child_user`, for their own account only (see Customer access).
   - Every other role gets 403.
-  - A customer or site that is not allocated to the caller returns 403 (or 404, so its existence is not revealed).
+  - A customer or site that is not allocated to the caller, or not the caller's own, returns 403 (or 404, so its existence is not revealed).
 - **Errors:** `{"detail": "..."}`, or field errors in DRF style: `{"email": ["..."]}`. The app shows the message as it is.
 
 ## Allocation
@@ -56,6 +57,7 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 |---|---|---|---|
 | `GET /customers` | | `{"items": [Customer]}` or `[Customer]` | Only the caller's allocated customers |
 | `GET /customers/{id}` | | `Customer` | |
+| `GET /customers/me` | | `Customer` | Customers only: the caller's own account. For a `child_user`, the account they belong to |
 | `POST /customers/{id}/sites` | `{"name", "location"?}` | `CustomerSite` (201) | Name is required |
 | `PATCH /sites/{siteId}` | `{"name", "location"}` | `CustomerSite` | `location: null` clears it |
 | `POST /sites/{siteId}/devices` | `{"serial_number", "device_type"}` | `SiteDevice` (201) | See the device rules below |
@@ -71,6 +73,21 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 - A site holds one TX, one GW and one RX. A second one returns 409 with `code: class_taken`: "This site already has a RX. Remove it first." Repeaters (FR) and pump controllers are not limited.
 - `device_type` values are the same as in register-device: `transmitter`, `receiver`, `gateway`, `repeater_l1`, `repeater_l2`, `pump_controller`.
 
+## Customer access
+
+| | `parent_user` (account holder) | `child_user` (family member) |
+|---|---|---|
+| `GET /customers/me`, `GET /customers/{own id}` | yes | yes |
+| `GET /customers` | 403 | 403 |
+| Add and rename sites | yes | 403 |
+| Assign and remove devices | yes | 403 |
+| `PUT /sites/{siteId}/settings` | yes | 403 |
+| Add and remove family members | yes | 403 |
+| Receiver pump mode (CONFIG) | yes | 403 |
+| Pump START and STOP | yes | yes |
+
+Device registration (`apk-1/register-device/`) stays with `production`. The app hides what a role may not do, but the server must enforce this table itself.
+
 ## Receiver pump mode over Bluetooth
 
 There is no new endpoint for this. The app signs the change through the existing `POST /devices/{rx}/ble-command` with:
@@ -80,7 +97,9 @@ There is no new endpoint for this. The app signs the change through the existing
 
 This follows `AQUA_PHONE_DEVICE_INTERFACE_v0.9.md` section 2.2. The server must:
 - put `arg1` into frame byte [6] and `arg2` into byte [7];
-- allow CONFIG for `dealer` and `executive` only;
-- keep `parent_user` and `child_user` to START and STOP (Phase 2a brief, section 9).
+- allow CONFIG for `dealer` and `executive`, and for `parent_user` on their own Receivers;
+- keep `child_user` to START and STOP.
+
+This changes the Phase 2a brief (section 9), which kept `parent_user` to START and STOP as well.
 
 The app checks the AQRA read-back ([10] mode, [11] pulse) against what it sent.
