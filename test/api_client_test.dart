@@ -167,6 +167,9 @@ void main() {
     );
     expect(expired, 0);
     expect(await tokens.refresh, 'R1');
+    // One refresh per failed request: a resend could use a refresh token
+    // the server already rotated.
+    expect(server.refreshCalls, 1);
 
     // Signal is back: the next call refreshes and succeeds.
     server.refreshOffline = false;

@@ -61,7 +61,12 @@ class RetryInterceptor extends Interceptor {
   ) async {
     final req = err.requestOptions;
     final n = (req.extra[_attempt] as int?) ?? 0;
-    if (!isTransient(err) || !_safe(req) || n >= delays.length) {
+    if (!isTransient(err) ||
+        !_safe(req) ||
+        n >= delays.length ||
+        // The token refresh got no answer: a resend would refresh again,
+        // possibly with a refresh token the server has already rotated.
+        req.extra[AuthInterceptor.refreshOffline] == true) {
       return handler.next(err);
     }
     await Future<void>.delayed(delays[n]);
@@ -85,6 +90,10 @@ class AuthInterceptor extends Interceptor {
   Future<_Refresh>? _refreshing;
 
   static const _skipAuth = 'skipAuth';
+
+  /// Set on a request that failed because its token refresh got no answer;
+  /// [RetryInterceptor] does not resend it.
+  static const refreshOffline = 'refreshOffline';
   static const _retried = 'retried';
 
   /// Mark a request that must go without a token (login, OTP, refresh).
@@ -120,6 +129,7 @@ class AuthInterceptor extends Interceptor {
       // No answer, or a server fault, from the refresh endpoint: keep the
       // session and report a connection problem; the next request
       // refreshes again.
+      req.extra[refreshOffline] = true;
       return handler.next(
         DioException(
           requestOptions: req,

@@ -23,6 +23,7 @@ The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`).
 - `GET` and `HEAD` requests, and any request with an `Idempotency-Key` header, are sent again after 1 s and then 3 s when there is no answer, a timeout, or `502`/`503`/`504`.
 - Other `POST`, `PUT`, `PATCH` and `DELETE` requests are not repeated, because the server might have done them already.
 - A cancelled request or a bad TLS certificate is not retried.
+- A request whose token refresh got no answer is not resent: the refresh may have reached the server and rotated the token, so the next user action refreshes once more instead.
 
 ### Idempotency
 - `POST /devices/{rx}/commands` and `POST /devices/{rx}/ble-command` carry `Idempotency-Key: <uuid>`. One key per button press; the retry reuses it, so the server runs the command once.
