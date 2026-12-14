@@ -46,7 +46,7 @@ flutter run --flavor customer --dart-define=API_ORIGIN=https://<server> --dart-d
 - `lib/core/`: config, dio client (single-flight refresh), secure token store, errors, result texts
 
 ## Weak signal (network and Bluetooth)
-- HTTP: GET/HEAD and requests with an Idempotency-Key are retried on no answer, timeout or 502/503/504 (1 s, then 3 s; `RetryInterceptor`). A token refresh that gets no answer keeps the session; only a refusal from the server signs out.
+- HTTP: GET/HEAD and requests with an Idempotency-Key are retried on no answer, timeout or 502/503/504 (1 s, then 3 s; `RetryInterceptor`). A token refresh that gets no answer, a timeout, a 5xx, 429 or 408 keeps the session; any other failure (a refusal, 404, bad certificate) signs out.
 - Riverpod provider retries are off (`retry: noRetry` in `main.dart`); errors show at once with Try again.
 - Tank level and alerts poll 30 s after each answer (no overlapping requests). A failed poll keeps the last data with a "No connection" note.
 - Internet pump commands: a dropped status poll does not fail an accepted command; the app keeps asking until the 70 s deadline.

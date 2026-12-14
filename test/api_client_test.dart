@@ -189,4 +189,11 @@ void main() {
     expect(expired, 1);
     expect(await tokens.refresh, isNull);
   });
+
+  test('a throttled refresh (429) keeps the session', () async {
+    server.refreshStatus = 429;
+    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    expect(expired, 0);
+    expect(await tokens.refresh, 'R1');
+  });
 }
