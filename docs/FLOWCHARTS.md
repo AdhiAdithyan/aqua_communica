@@ -47,7 +47,7 @@ flowchart TD
 ```mermaid
 flowchart LR
   U{Role} -- parent_user / child_user --> C[Tanks · Home · Alerts · Nearby · Account]
-  U -- dealer / executive --> D[My customers · Alerts · Nearby · Account]
+  U -- dealer / executive --> D[Customers · Alerts · Nearby · Account]
   U -- production --> P[Register · Nearby · Account]
 ```
 
@@ -74,11 +74,13 @@ flowchart TD
   A[Request] --> B[Send with Bearer token]
   B --> C{Answer}
   C -- 2xx --> OK[Done]
-  C -- 401 --> R[Refresh token<br/>one at a time]
+  C -- 401 --> X{Refresh token's<br/>own expiry passed?}
+  X -- yes --> OUT
+  X -- no --> R[Refresh token<br/>one at a time]
   R --> RR{Refresh answer}
   RR -- new tokens --> B
-  RR -- other 4xx / other failure --> OUT[Clear tokens<br/>back to sign-in]
-  RR -- no answer / timeout / 5xx / 429 / 408 --> KEEP[Keep session<br/>report no connection]
+  RR -- server refused: JSON 401, or 400 / 403<br/>naming token_not_valid or refresh --> OUT[Clear tokens<br/>back to sign-in]
+  RR -- anything else: no answer, timeout, portal,<br/>404, 407, 408, 429, 5xx, no token --> KEEP[Keep session<br/>report no connection]
   C -- no answer / timeout / 502 503 504 --> S{GET, HEAD or<br/>Idempotency-Key?}
   S -- no --> ERR[Show error]
   S -- yes --> N{Retries left?<br/>after 1 s, then 3 s}
@@ -114,14 +116,19 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A[Nearby: pick Receiver] --> C[Connect<br/>2 tries × 20 s]
+  N[Nearby: Scan, tap Receiver] --> P{Role}
+  P -- staff or<br/>account holder --> CH{Pump control or<br/>Receiver settings?}
+  CH -- Receiver settings --> CFG[Receiver pump mode screen<br/>CONFIG 0x03, same signing path]
+  CH -- Pump control --> C
+  P -- family member --> C[Connect<br/>2 tries × 20 s]
+  P -- production --> NO[Receiver listed,<br/>cannot be opened]
   C -- fail --> CE[Could not connect<br/>Reconnect]
   C -- ok --> S[Read status AQRS<br/>challenge bytes 24–31]
   S --> B[Press Start / Stop<br/>new Idempotency-Key]
   B --> Q[POST /devices/rx/ble-command<br/>challenge → signed 32-byte frame]
   Q -- no internet --> NI[Bluetooth control needs<br/>the internet for each command]
   Q -- ok --> W[Write AQRC, long write]
-  W --> R{AQRA for this<br/>command within 8 s?}
+  W --> R{AQRA for this command,<br/>or a refusal naming no<br/>command, within 8 s?}
   R -- no --> TO[No answer from the receiver.<br/>Move closer]
   R -- result 4 or 5,<br/>first try --> S2[Read status again<br/>new key] --> Q
   R -- other result --> SH[Show result text<br/>read status again]
@@ -134,16 +141,16 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A[My customers → customer<br/>or Home tab] --> B[Add site: name, location]
+  A[Customers tab → customer<br/>or Home tab] --> B[Add site: name, place → Add]
   B --> C[Open site]
   C --> D[Assign device:<br/>type + serial]
-  D -- 404 not registered / 409 on another site --> DE[Show message] --> D
-  D -- ok --> E{TX, GW and RX<br/>assigned?}
+  D -- 404 not registered / 409 on another site<br/>or class already on site --> DE[Show message] --> D
+  D -- ok --> E{TX and RX assigned?<br/>GW, repeaters, pump<br/>controller optional}
   E -- no --> D
-  E -- yes --> F[Devices complete]
-  F --> G[Pump & alarm settings → Save]
-  F --> H[Find receiver nearby →<br/>Receiver pump mode over Bluetooth]
-  F --> I[Open live tank]
+  E -- yes --> F[Site card: Devices complete]
+  C --> G[Pump & alarm settings → Save settings]
+  D -- RX assigned --> H[Find receiver nearby → Scan →<br/>Receiver pump mode over Bluetooth]
+  F --> I[Open live tank<br/>enabled only now]
 ```
 
 ## 9. Family member access

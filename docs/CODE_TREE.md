@@ -14,7 +14,7 @@ data/      (Riverpod providers, repositories, API clients, fakes, rules)
 core/      (config, HTTP client, errors, token store)      ble/ (Receiver Bluetooth frames and link)
 ```
 
-- Screens never call HTTP or Bluetooth directly. They watch providers in `lib/data/providers.dart`, or call a repository or API through a provider.
+- Screens never call HTTP directly. They watch providers in `lib/data/providers.dart`, or call a repository or API through a provider. Bluetooth screens drive a Receiver through `RxLink` (`lib/ble/`); the Nearby screen scans with `FlutterBluePlus` itself.
 - Each server API has an interface, an HTTP implementation and a fake: `AuthRepository`, `AquaApi`, `StaffApi`. `USE_FAKE_AUTH` and `USE_FAKE_DATA` choose the fake.
 - Screen rules (what level to show, when START is allowed) are plain Dart in `lib/data/level_rules.dart`, so they are tested without widgets.
 
@@ -81,7 +81,7 @@ aqua_communica/
 ├── docs/                             These documents
 ├── android/                          Flavors customer and staff (app/build.gradle.kts)
 ├── ios/                              Schemes customer and staff; Debug-/Release-/Profile- configurations
-├── assets/                           Fonts and images
+├── assets/                           Fonts
 ├── pubspec.yaml                      Dependencies
 └── CLAUDE.md                         Working notes for developers and AI assistants
 ```

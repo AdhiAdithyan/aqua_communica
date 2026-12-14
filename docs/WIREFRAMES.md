@@ -1,8 +1,16 @@
 # Wireframes
 
-Low-fidelity layouts of the app as built. They show structure and content, not exact styling: colours, type and spacing come from `lib/features/common/theme.dart` (AQUA design system). Labels in `[brackets]` are buttons; `( )` are choices; `▭` is a text field; `━━●━━` is a slider.
+Low-fidelity layouts of the app as built on `main`. They show structure, order and wording, not exact styling: colours, type and spacing come from `lib/features/common/theme.dart` (AQUA design system).
 
-Phone width is about 36 characters here.
+Legend:
+- `[Text]` is a button.
+- `( )` is a choice chip or segment.
+- `▭` is a text field.
+- `━━●━━` is a slider.
+- `⟨Pill⟩` is a status pill.
+- `[on]` / `[off]` is a switch.
+
+Quoted text is what the screen shows. Phone width is about 36 characters here.
 
 ## Contents
 1. [Sign-in, customer app](#1-sign-in-customer-app)
@@ -15,11 +23,11 @@ Phone width is about 36 characters here.
 8. [Home tab, account holder](#8-home-tab-account-holder)
 9. [Home tab, family member](#9-home-tab-family-member)
 10. [Site page](#10-site-page)
-11. [My customers (staff)](#11-my-customers-staff)
+11. [Customers tab (staff)](#11-customers-tab-staff)
 12. [Register device (production)](#12-register-device-production)
 13. [Nearby](#13-nearby)
 14. [Receiver control over Bluetooth](#14-receiver-control-over-bluetooth)
-15. [Receiver pump mode](#15-receiver-pump-mode)
+15. [Receiver settings (pump mode)](#15-receiver-settings-pump-mode)
 16. [Account](#16-account)
 17. [Common states](#17-common-states)
 
@@ -43,17 +51,22 @@ Phone width is about 36 characters here.
 │ │ [     Continue & send OTP     ]│ │
 │ └────────────────────────────────┘ │
 │ 🔒 Device keys stay inside factory-│
-│    provisioned hardware…           │
+│    provisioned hardware. Your      │
+│    account only stores who may see │
+│    and control your tanks.         │
 │ Demo mode: customer@ or family@…,  │
-│ any password, OTP 1234.  (demo only)│
+│ any password, OTP 1234.            │
 └────────────────────────────────────┘
 ```
+- The demo line shows only with `USE_FAKE_AUTH=true`.
+- A staff account gets: "This account is for AQUA staff. Please use the AQUA Staff app."
+- If the server reports a session on another phone, a dialog asks whether to sign that phone out.
 
 ## 2. Sign-in, staff app
 
 ```
 ┌────────────────────────────────────┐
-│ (◉) [STAFF]                 SIGN IN│
+│ (◉) ⟨STAFF⟩                 SIGN IN│
 │ Sign in to AQUA Staff              │
 │ Enter your work email and password.│
 │ ┌────────────────────────────────┐ │
@@ -66,81 +79,108 @@ Phone width is about 36 characters here.
 │ │ │   COMMUNICA app.             │ │
 │ │ [            Sign in          ]│ │
 │ └────────────────────────────────┘ │
+│ 🔒 Device keys stay inside factory-│
+│    provisioned hardware…           │
 │ Demo mode: production@, dealer@ or │
 │ executive@…, any password.         │
 └────────────────────────────────────┘
 ```
+While the server still emails a code to staff, Sign in continues to the OTP screen.
 
 ## 3. OTP
 
 ```
 ┌────────────────────────────────────┐
-│ ←              STEP 2 OF 2 · VERIFY │
+│ ← Verify login                     │
+│                STEP 2 OF 2 · VERIFY │
 │ Enter your code                    │
 │ We sent a 4-digit code to          │
 │ anil.k@example.in                  │
-│      ┌──┐ ┌──┐ ┌──┐ ┌──┐           │
-│      │ 1│ │ 2│ │ 3│ │ 4│           │
-│      └──┘ └──┘ └──┘ └──┘           │
+│ Single-use code                    │
+│ ┌────────────────────────────────┐ │
+│ │             ••••               │ │
+│ └────────────────────────────────┘ │
 │ Code valid for 04:59               │
 │ [            Verify             ]  │
 │ [ Send a new code ]                │
 └────────────────────────────────────┘
 ```
-Four digits verify on their own.
+- One 4-digit field. The fourth digit verifies on its own.
+- When the 5 minutes run out: "The code has expired. Send a new one."
+- After a resend: "A new code was sent to your email."
 
 ## 4. Tanks tab
 
 ```
 ┌────────────────────────────────────┐
 │ My tanks                           │
-│ Your tanks                         │
+│ Anil Kumar                         │
+│ Your tanks                  2 tanks│
 │ ┌────────────────────────────────┐ │
-│ │ 💧 Home – overhead tank        │ │
-│ │    Thrissur                    │ │
-│ │    50 %  ·  50% to <75%        │ │
-│ │    [Pump ON]   30 s ago        │ │
+│ │ ┌──┐ Home – overhead tank    › │ │
+│ │ │▓▓│ 📍 Thrissur               │ │
+│ │ └──┘ 50 %                      │ │
+│ │      50% to <75% ⟨Pump ON⟩     │ │
+│ │      ⟨Inflow⟩                  │ │
 │ └────────────────────────────────┘ │
 │ ┌────────────────────────────────┐ │
-│ │ 💧 Garden tank                 │ │
-│ │    No data                     │ │
+│ │ ┌──┐ Garden tank             › │ │
+│ │ │  │ No connection · last      │ │
+│ │ └──┘ update shown              │ │
+│ │      No data      ⟨Stale⟩      │ │
 │ └────────────────────────────────┘ │
-│ ⚠ No connection · last update shown│
 ├────────────────────────────────────┤
 │ Tanks  Home  Alerts  Nearby  Account│
 └────────────────────────────────────┘
 ```
-Empty: "No tanks yet. Ask your installer to add your devices."
+- Each card has a gauge, name, place, then the level ("50 %", "No data" or "Sensor fault – check probes"), the band, and pills: Pump ON, Inflow, Stale.
+- "No connection · last update shown" appears inside a card whose last refresh failed.
+- Empty: "No tanks yet. Ask your installer to add your devices."
 
 ## 5. Live tank
 
 ```
 ┌────────────────────────────────────┐
 │ ← Home – overhead tank             │
-│ ┌ Live · 30 s ago ── RX-50000001 ┐ │
-│ ┌────────────────────────────────┐ │
-│ │ Reported water level           │ │
+│ ⚠ No connection. Showing the last  │
+│   update; it refreshes when the    │
+│   connection is back. (poll failed)│
+│ ┌ ⟨Live · 30 s ago⟩   GW-30000001 ┐│
+│ ┌ Reported water level ──────────┐ │
 │ │  ┌──────┐   50 %               │ │
 │ │  │      │   50% to <75%        │ │
 │ │  │▓▓▓▓▓▓│   No inflow          │ │
-│ │  │▓▓▓▓▓▓│   Battery 3.05 V     │ │
+│ │  │▓▓▓▓▓▓│   (Low water)        │ │
 │ │  └──────┘                      │ │
+│ │ TX-10000001 · Updated 30 s ago │ │
 │ └────────────────────────────────┘ │
-│ ⚠ No connection. Showing the last  │
-│   update… (only when a poll failed)│
-│ ┌ Pump controller ───────────────┐ │
-│ │ RX-50000001         RUNNING 9:44│ │
-│ │ State RUNNING · Time left 9:44 │ │
-│ │ Waiting for the connection…    │ │
+│ ┌ Pump controller ── RX-50000001 ┐ │
+│ │ State     Time left  Last cmd  │ │
+│ │ RUNNING   9:44       OK        │ │
 │ │ [ Start pump ]  [ Stop pump ]  │ │
+│ │ Start not available: Tank is   │ │
+│ │ full                           │ │
+│ │ Waiting for the connection…    │ │
 │ └────────────────────────────────┘ │
-│ ┌ Devices ───────────────────────┐ │
-│ │ TX · GW · RX  online / last seen│ │
+│ ┌ Device health ─────────────────┐ │
+│ │ Transmitter battery   3.05 V   │ │
+│ │ Connection  Online · GW …      │ │
+│ │ Receiver state  RUNNING  9:44  │ │
 │ └────────────────────────────────┘ │
-│ [        Level history         ]   │
+│ [ 📈 Level history ]               │
 └────────────────────────────────────┘
 ```
-Start is disabled at 100 %, on stale data and in stop hold.
+- **Live strip:** "Live · 30 s ago" when the data is fresh, else "Stale · …". It also shows the Gateway, or the Receiver when there is no Gateway.
+- **Level card:** "Water flowing in" or "No inflow". "Low water" shows when the low alarm is on.
+- **Pump card:** shown only when the site has a Receiver.
+  - Last command is "Sending", "OK" or "Failed".
+  - "Start not available: <reason>" gives the reason Start is off: Sensor fault – check probes, No fresh level data, Tank is full, Pump is in stop hold, try later.
+  - The result line sits below the buttons.
+- **Device health:**
+  - Battery: "Low – plan a replacement" or "Critical – replace the battery".
+  - Connection: Online or Offline, "Last seen …", for the GW, or the RX when there is no Gateway.
+  - Receiver state: NORMAL, RUNNING or STOPPING (stop hold).
+- **Level history:** shown only when the site has a Transmitter.
 
 ## 6. Level history
 
@@ -156,6 +196,8 @@ Start is disabled at 100 %, on stale data and in stop hold.
 │     14:22  20:20  02:19  08:18     │
 └────────────────────────────────────┘
 ```
+- 24 hours shows times on the axis; 7 days shows weekdays.
+- Empty: "No readings in this period."
 
 ## 7. Alerts
 
@@ -163,19 +205,24 @@ Start is disabled at 100 %, on stale data and in stop hold.
 ┌────────────────────────────────────┐
 │ Alerts                             │
 │ Active alerts first                │
-│ Alerts                      2 open │
+│ Alerts                      1 open │
 │ ┌────────────────────────────────┐ │
 │ │ ⚠ Low battery           [Ack]  │ │
 │ │ Home – overhead tank           │ │
-│ │ TX battery 3.05 V · 3 h ago    │ │
+│ │ TX battery 3.05 V · Raised 3 h │ │
+│ │ ago                            │ │
 │ └────────────────────────────────┘ │
 │ ┌────────────────────────────────┐ │
-│ │ ✓ Low water (cleared)          │ │
-│ │ Raised 13 Dec · cleared 20 h   │ │
+│ │ ✓ Low water                    │ │
+│ │ Raised 1 d ago · cleared 20 h  │ │
+│ │ ago · acknowledged: Pump fixed │ │
 │ └────────────────────────────────┘ │
 └────────────────────────────────────┘
 ```
-Ack opens a dialog with an optional note. Staff see the customer name on each alert.
+- **Titles:** Device offline, Low water, Low battery, Sensor fault, No data from transmitter. A cleared alert has the same title with a check icon.
+- **Site line:** for staff, the site line also names the customer.
+- **Ack dialog:** "Acknowledge alert", field "Note (optional)", buttons [Cancel] [Acknowledge].
+- **Empty:** "No alerts."
 
 ## 8. Home tab, account holder
 
@@ -189,21 +236,27 @@ Ack opens a dialog with an optional note. Staff see the customer name on each al
 │ │ +91 98470 11111 · Thrissur     │ │
 │ └────────────────────────────────┘ │
 │ Sites                       2 sites│
-│ ┌ Home – overhead tank ──────────┐ │
+│ ┌ Home – overhead tank ────────› ┐ │
 │ │ Thrissur · TX · GW · RX        │ │
-│ │ Devices complete             › │ │
+│ │ ⟨Devices complete⟩             │ │
 │ └────────────────────────────────┘ │
-│ ┌ Garden tank ───────────────────┐ │
-│ │ Needs TX, RX                 › │ │
+│ ┌ Garden tank ─────────────────› ┐ │
+│ │ ⟨Needs TX, RX⟩                 │ │
 │ └────────────────────────────────┘ │
 │ [ + Add site ]                     │
 │ App users                   2 users│
-│  Anil Kumar · Account holder       │
-│  Devi Kumar · Family member    [🗑]│
+│  Anil Kumar                        │
+│  Account holder · anil.k@…         │
+│  Devi Kumar                   [👤−]│
+│  Family member · devi.k@…          │
 │ [ + Add family member ]            │
 └────────────────────────────────────┘
 ```
-Staff open the same page from My customers, titled with the customer's name.
+- `[👤−]` is the remove-person button (tooltip "Remove Devi Kumar"). The account holder has none.
+- A site is complete once it has a TX and an RX; the Gateway is optional.
+- **Add site dialog:** "Tank or site name", "Place (optional)", [Cancel] [Add].
+- **Add family member dialog:** "First name", "Last name (optional)", "Email address", [Cancel] [Add].
+- **Staff:** they open the same page from the Customers tab. It is titled with the customer's name, subtitle "Customer".
 
 ## 9. Home tab, family member
 
@@ -219,8 +272,8 @@ Staff open the same page from My customers, titled with the customer's name.
 │ Sites                       1 site │
 │ ┌ Home – overhead tank ────────› ┐ │
 │ App users                   2 users│
-│  Anil Kumar · Account holder       │
-│  Devi Kumar · Family member        │
+│  Anil Kumar · Account holder …     │
+│  Devi Kumar · Family member …      │
 │        (no Add or remove buttons)  │
 └────────────────────────────────────┘
 ```
@@ -236,13 +289,19 @@ Account holder and staff:
 │ │ Garden tank · Thrissur         │ │
 │ └────────────────────────────────┘ │
 │ ┌ ▦ Devices ─────────────────────┐ │
-│ │ Add Receiver to finish this site│ │
-│ │ ((•)) TX-60000001          [🗑]│ │
+│ │ Add Receiver to finish this    │ │
+│ │ site.                          │ │
+│ │ ((•)) TX-60000001         [⛓̸] │ │
 │ │       Transmitter · SN-TX-88   │ │
 │ │ [ + Assign device ]            │ │
 │ └────────────────────────────────┘ │
 │ ┌ ☰ Pump & alarm settings ───────┐ │
+│ │ ⚠ The saved settings are out of│ │
+│ │   range: … Change them here and│ │
+│ │   save. (only when out of range)│ │
 │ │ Pump run limit          30 min │ │
+│ │ The server stops the pump after│ │
+│ │ this long.                     │ │
 │ │ ━━━━●━━━━━━━━━━━━━━━━          │ │
 │ │ Low-water alert                │ │
 │ │ ( Off )(✓ 25 % )( 50 % )       │ │
@@ -251,26 +310,36 @@ Account holder and staff:
 │ │ [ Save settings ] / Saved      │ │
 │ └────────────────────────────────┘ │
 │ ┌ Receiver pump mode ────────────┐ │
-│ │ Stand next to RX-… Find it in  │ │
-│ │ Nearby…                        │ │
-│ │ [ Find receiver nearby ]       │ │
+│ │ Assign a Receiver to this site │ │
+│ │ first.                         │ │
+│ │ [ Find receiver nearby ] (off) │ │
 │ └────────────────────────────────┘ │
-│ [ 💧 Open live tank ]              │
+│ [ 💧 Open live tank ] (off until   │
+│                     TX and RX)     │
 └────────────────────────────────────┘
 ```
-Family member: a note "Only the account holder can change devices and settings." at the top; no Edit, Assign or remove buttons; sliders and choices greyed; no Save; no Receiver card.
+- `[⛓̸]` is the unlink button (tooltip "Remove TX-60000001").
+- **Ranges:** run limit 5–120 min, offline alert 10–120 min.
+- **Once a Receiver is assigned:** the Receiver card says "Stand next to RX-… Find it in Nearby…", and **Find receiver nearby** opens Nearby, where the user taps Scan.
+- **Edit dialog:** "Tank or site name", "Place (optional)", [Cancel] [Save].
+- **Assign device dialog:**
+  ```
+  ┌ Assign device ─────────────────┐
+  │ Device type  [Transmitter (TX)▾]│
+  │ Serial number ▭                │
+  │ As registered by production    │
+  │          [Cancel]  [Assign]    │
+  └────────────────────────────────┘
+  ```
+  Errors: "No registered device has this serial number.", "This device is already assigned to another site.", "This site already has a TX. Remove it first."
 
-Assign device dialog:
-```
-┌ Assign device ─────────────────┐
-│ Device type  [Transmitter (TX)▾]│
-│ Serial number ▭                │
-│ As registered by production    │
-│          [Cancel]  [Assign]    │
-└────────────────────────────────┘
-```
+**Family member:**
+- A note at the top: "Only the account holder can change devices and settings."
+- The Devices card says "This site still needs Receiver." while incomplete.
+- No Edit, Assign or remove buttons.
+- Sliders and choices are greyed; no Save; no Receiver card.
 
-## 11. My customers (staff)
+## 11. Customers tab (staff)
 
 ```
 ┌────────────────────────────────────┐
@@ -279,23 +348,28 @@ Assign device dialog:
 │ 🔍 ▭ Search name, email, phone or  │
 │      place                         │
 │ Allocated to you        4 customers│
-│ ┌ Anil Kumar ────────────────────┐ │
-│ │ anil.k@example.in · Thrissur   │ │
-│ │ 1 site · 3 devices           › │ │
+│ ┌ Anil Kumar ──────────────────› ┐ │
+│ │ anil.k@example.in · Thrissur,  │ │
+│ │ Kerala                         │ │
+│ │ ⟨1 site⟩ ⟨3 devices⟩ ⟨Ready⟩   │ │
 │ └────────────────────────────────┘ │
-│ ┌ Joseph Varghese ───────────────┐ │
-│ │ … · [Set-up pending]         › │ │
+│ ┌ Joseph Varghese ─────────────› ┐ │
+│ │ ⟨1 site⟩ ⟨0 devices⟩           │ │
+│ │ ⟨Set-up pending⟩               │ │
 │ └────────────────────────────────┘ │
 ├────────────────────────────────────┤
 │ Customers  Alerts  Nearby  Account │
 └────────────────────────────────────┘
 ```
+- "Ready" means no site is waiting for devices; "Set-up pending" means one is.
+- No match: "No customer matches."
+- None allocated: "No customers are allocated to you yet. Ask your administrator to allocate them."
 
 ## 12. Register device (production)
 
 ```
 ┌────────────────────────────────────┐
-│ (◉) Register device          [⇪]  │ ⇪ = Import CSV / Excel
+│ (◉) Register device          [⇪]  │
 │     production@demo.in             │
 │ Add AQUA products                  │
 │ Enter the serial number and secret │
@@ -310,16 +384,22 @@ Assign device dialog:
 │ │ Device UUID (optional) ▭       │ │
 │ │ Leave empty to let the server  │ │
 │ │ create one.                    │ │
+│ │ ┌ ! server message (non-field)┐│ │
 │ │ [         🛡 Register         ]│ │
 │ └────────────────────────────────┘ │
 │ Registered this session          1 │
-│ ┌ SN-RX-500 · id 42  [Registered]┐ │
+│ ┌ SN-RX-500 · id 42 ⟨Registered⟩ ┐ │
 ├────────────────────────────────────┤
 │   Register     Nearby     Account  │
 └────────────────────────────────────┘
 ```
-
-Import screen ("Import devices"): Sheet format note → [Choose .csv or .xlsx file] → rows with an error per bad row → [Register N devices] → per row "Registered · id …" or the server's message.
+- `[⇪]` (tooltip "Import CSV / Excel") opens the **Import devices** screen:
+  1. "Sheet format" note.
+  2. [Choose .csv or .xlsx file].
+  3. One row per sheet line, each with its error if any.
+  4. [Register N devices].
+  5. Per row: "Registered · id …" or the server's message.
+- Field errors show under the field; other server messages show in the red box above Register.
 
 ## 13. Nearby
 
@@ -331,61 +411,77 @@ Import screen ("Import devices"): Sheet format note → [Choose .csv or .xlsx fi
 │ ┌ ! Allow Nearby devices for this ┐│
 │ │   app… (scan error, when any)   ││
 │ ━━━━━━━━━ (progress while scanning)│
+│ Found · 2 devices                  │
 │ ┌ TX 10000001                     ┐│
-│ │ Level 50 % · 3.05 V · -62 dBm   ││
-│ ┌ RX-50000001                   › ┐│
+│ │ Level 50 % · Inflow no ·        ││
+│ │ Battery 3.05 V          -62 dBm ││
+│ ┌ AQRX-50000001                 › ┐│
 │ │ Receiver · -70 dBm              ││
-│ Stand near the tank or receiver    │
-│ and tap Scan.                      │
-│                        [ ⦿ Scan ] │
+│                     [ ⦿ Scan ]     │
 └────────────────────────────────────┘
 ```
-Tapping a Receiver opens Pump control. Staff and the account holder first get a choice: "Pump control" (start or stop the pump) or "Receiver settings" (start-hold, stop-until-start, starter pulse).
+- **Empty list:** "Stand near the tank or receiver and tap Scan." While scanning: "Looking for AQUA devices…".
+- **Scan button:** becomes [Stop] while scanning. A scan runs 20 s.
+- **Tapping a Receiver:** production cannot open it (no arrow). For family members it opens Pump control. Staff and the account holder first choose "Pump control" (Start or stop the pump) or "Receiver settings" (Start-hold, stop-until-start, starter pulse).
 
 ## 14. Receiver control over Bluetooth
 
 ```
 ┌────────────────────────────────────┐
-│ ← RX-50000001                      │
+│ ← AQRX-50000001                    │
 │ ┌────────────────────────────────┐ │
 │ │ Receiver      50000001         │ │
-│ │ Transmitter   10000001         │ │
+│ │ State         NORMAL           │ │
 │ │ Level         50 %             │ │
-│ │ Inflow        No               │ │
-│ │ Data age      12 s             │ │
+│ │ Inflow        No   (when fresh)│ │
 │ │ Pump          RUNNING 9:44     │ │
+│ │ Transmitter   10000001         │ │
+│ │ Data age      12 s             │ │
 │ └────────────────────────────────┘ │
-│ ℹ Bluetooth control needs an       │
-│   internet connection: the server  │
-│   signs each command.              │
-│ [  START  ]        [  STOP  ]      │
-│ Result: OK                         │
+│ [ ▶ START ]        [ ■ STOP ]      │
+│ ━━━━━━━ (while sending)            │
+│ ✓ OK                               │
+│ Bluetooth control needs an internet│
+│ connection: the server signs each  │
+│ command.                           │
 └────────────────────────────────────┘
 ```
-Lost link or failed connect: full-screen message with [Reconnect].
+- START is off on old data, at 100 % and in stop hold.
+- Connecting shows a spinner. A failed connect or a lost link shows a full-screen message with [Reconnect].
 
-## 15. Receiver pump mode
+## 15. Receiver settings (pump mode)
 
 ```
 ┌────────────────────────────────────┐
 │ ← Receiver settings                │
 │   RX-50000001                      │
-│ ℹ Internet is needed: the server   │
-│   signs every change.              │
-│ Pump mode                          │
-│ [✓] Keep the start contact closed  │
-│     while the pump runs            │
-│ [ ] Keep the stop contact closed   │
-│     until the next start           │
-│ Starter pulse                 3 s  │
-│ ━━━●━━━━━━━━━━ (1–10 s)            │
-│ The receiver reads the values back │
-│ after saving.                      │
-│ [       Send to receiver       ]   │
-│ Saved on the receiver: pulse 3 s.  │
+│ ┌────────────────────────────────┐ │
+│ │ Pump mode                      │ │
+│ │ Match the customer's starter   │ │
+│ │ panel. The receiver reads the  │ │
+│ │ values back after saving.      │ │
+│ │ ⚠ Could not read the receiver's│ │
+│ │   current settings… (only when │ │
+│ │   the read failed)             │ │
+│ │ Start-hold               [on]  │ │
+│ │ Keep the start contact closed  │ │
+│ │ while the pump runs            │ │
+│ │ Stop-until-start         [off] │ │
+│ │ Keep the stop contact closed   │ │
+│ │ until the next start           │ │
+│ │ Starter pulse             3 s  │ │
+│ │ ━━●━━━━━━━━━ (1–10 s)          │ │
+│ │ [ ✱ Send to receiver ]         │ │
+│ │ ✓ Saved on the receiver: …     │ │
+│ └────────────────────────────────┘ │
+│ ℹ Stay next to the receiver until  │
+│   the result shows. Internet is    │
+│   needed: the server signs every   │
+│   change.                          │
 └────────────────────────────────────┘
 ```
-Send asks for confirmation first ("Send to receiver?").
+- The switches and the pulse start from the Receiver's current settings.
+- Send asks first: "Send to receiver?" [Cancel] [Send].
 
 ## 16. Account
 
@@ -396,17 +492,22 @@ Send asks for confirmation first ("Send to receiver?").
 │ ┌ Anil Kumar · anil.k@example.in ┐ │
 │ ┌ Role    Customer               ┐ │
 │ │ Server  https://aqua.example.in│ │
-│ ┌ Demo data (demo builds only)   ┐ │
+│ ┌ Demo data ─────────────────────┐ │
 │ │ Tanks, alerts, history and pump│ │
-│ │ use demo data until the server…│ │
+│ │ use demo data until the server │ │
+│ │ endpoints are ready.           │ │
 │ [ ⎋ Log out ]                      │
 └────────────────────────────────────┘
         ┌ Log out? ─────────────────┐
         │ You will need your password│
-        │ to sign in again.          │
+        │ and a new email code to    │
+        │ sign in again.             │
         │        [Cancel] [Log out]  │
         └────────────────────────────┘
 ```
+- **Role labels:** Customer, Customer (family member), Dealer, Company executive, Production.
+- **Demo data card:** shows whenever `USE_FAKE_DATA` is on, which is the default.
+- **Staff log-out text:** "You will need your password to sign in again."
 
 ## 17. Common states
 
@@ -414,7 +515,7 @@ Send asks for confirmation first ("Send to receiver?").
 |---|---|
 | Loading | Centred spinner |
 | First load failed | Cloud icon, message, [Try again] |
-| Refresh failed, data shown | Last data + "No connection. Showing the last update; it refreshes when the connection is back." |
+| Refresh failed, data shown | Last data + "No connection. Showing the last update; it refreshes when the connection is back." (Tanks cards: "No connection · last update shown") |
 | Read-only (family) | Lock note at top, greyed controls |
-| Bluetooth link lost | Message + [Reconnect] |
+| Bluetooth link lost / connect failed | Message + [Reconnect] |
 | Empty list | One-line hint (for example "No customer matches.") |

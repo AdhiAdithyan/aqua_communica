@@ -174,53 +174,60 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
     final t = Theme.of(context).textTheme;
     final sub = t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant);
     if (d.isReceiver) {
+      // Production sees Receivers but may not control pumps.
+      final control =
+          ref.read(currentUserProvider)?.role.canControlPumps ?? false;
       return ListTile(
         leading: const IconTile(Icons.memory),
         title: Text(d.name, style: t.titleMedium),
         subtitle: Text('Receiver · ${d.result.rssi} dBm', style: sub),
-        trailing: const Icon(Icons.chevron_right, color: Aqua.outline),
-        onTap: () async {
-          FlutterBluePlus.stopScan();
-          final device = d.result.device;
-          // Staff and the account holder may also set the Receiver's pump
-          // mode; family members only control the pump.
-          final staff =
-              ref.read(currentUserProvider)?.role.canEditSites ?? false;
-          final settings = staff
-              ? await showModalBottomSheet<bool>(
-                  context: context,
-                  builder: (ctx) => SafeArea(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ListTile(
-                          leading: const Icon(Icons.power_settings_new),
-                          title: const Text('Pump control'),
-                          subtitle: const Text('Start or stop the pump'),
-                          onTap: () => Navigator.pop(ctx, false),
-                        ),
-                        ListTile(
-                          leading: const Icon(Icons.tune),
-                          title: const Text('Receiver settings'),
-                          subtitle: const Text(
-                            'Start-hold, stop-until-start, starter pulse',
+        trailing: control
+            ? const Icon(Icons.chevron_right, color: Aqua.outline)
+            : null,
+        onTap: !control
+            ? null
+            : () async {
+                FlutterBluePlus.stopScan();
+                final device = d.result.device;
+                // Staff and the account holder may also set the Receiver's pump
+                // mode; family members only control the pump.
+                final staff =
+                    ref.read(currentUserProvider)?.role.canEditSites ?? false;
+                final settings = staff
+                    ? await showModalBottomSheet<bool>(
+                        context: context,
+                        builder: (ctx) => SafeArea(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ListTile(
+                                leading: const Icon(Icons.power_settings_new),
+                                title: const Text('Pump control'),
+                                subtitle: const Text('Start or stop the pump'),
+                                onTap: () => Navigator.pop(ctx, false),
+                              ),
+                              ListTile(
+                                leading: const Icon(Icons.tune),
+                                title: const Text('Receiver settings'),
+                                subtitle: const Text(
+                                  'Start-hold, stop-until-start, starter pulse',
+                                ),
+                                onTap: () => Navigator.pop(ctx, true),
+                              ),
+                            ],
                           ),
-                          onTap: () => Navigator.pop(ctx, true),
                         ),
-                      ],
-                    ),
+                      )
+                    : false;
+                if (settings == null || !mounted) return;
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => settings
+                        ? ReceiverConfigScreen(device: device)
+                        : RxControlScreen(device: device),
                   ),
-                )
-              : false;
-          if (settings == null || !mounted) return;
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => settings
-                  ? ReceiverConfigScreen(device: device)
-                  : RxControlScreen(device: device),
-            ),
-          );
-        },
+                );
+              },
       );
     }
     final r = d.record;

@@ -39,6 +39,10 @@ enum UserRole {
   /// Customer accounts: the holder (parent_user) and family (child_user).
   bool get isCustomer => this == parentUser || this == childUser;
 
+  /// Start and stop pumps (internet or Bluetooth): staff and customers.
+  /// Production only registers devices.
+  bool get canControlPumps => canManageCustomers || isCustomer;
+
   /// Add and rename sites, assign and remove devices, change the pump and
   /// alarm settings and the Receiver pump mode: staff for their customers,
   /// the account holder for their own account. Not family members.

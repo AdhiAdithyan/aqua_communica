@@ -21,13 +21,13 @@
 |---|---|---|
 | `API_ORIGIN` | `https://aqua.example.in` (placeholder) | Server origin |
 | `DATA_API_PATH` | `/api/v1` | Base path of the spec v1.1 data API and customers API |
-| `USE_FAKE_DATA` | `true` | Tanks, alerts, pump and customers from the built-in demo |
+| `USE_FAKE_DATA` | `true` | Tanks, alerts, internet pump commands and customers from the built-in demo. Bluetooth frame signing is refused (501), so Bluetooth control needs `false` |
 | `USE_FAKE_AUTH` | `false` | Demo sign-in (any password, OTP 1234), kept in secure storage |
 
 ## Run
 
 ```
-flutter run --flavor customer --dart-define=API_ORIGIN=https://<server>     # real login, demo tank data
+flutter run --flavor customer --dart-define=API_ORIGIN=https://<server>     # real login, demo tank data, no Bluetooth control
 flutter run --flavor customer --dart-define=USE_FAKE_AUTH=true                # offline demo
 flutter run --flavor staff    --dart-define=USE_FAKE_AUTH=true                # staff demo
 flutter run --flavor customer --dart-define=API_ORIGIN=https://<server> --dart-define=USE_FAKE_DATA=false   # all real

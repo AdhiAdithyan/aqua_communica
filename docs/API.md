@@ -6,7 +6,7 @@ Every server call the app makes, with request and response shapes as the app rea
 |---|---|---|
 | Sign-in and devices | `/AQUACOMMUNICA/apk-1` | Live on the server |
 | Token refresh | `/AQUACOMMUNICA/web/core/token/refresh/` | Live |
-| Tanks, alerts, pump commands | `DATA_API_PATH` (default `/api/v1`) | Spec v1.1 section 12. Pending on the server; `FakeAquaApi` serves the same shapes |
+| Tanks, alerts, pump commands | `DATA_API_PATH` (default `/api/v1`) | Spec v1.1 section 12. Pending on the server; `FakeAquaApi` serves the same shapes, except `ble-command`, which it refuses (501): Bluetooth control needs the real server |
 | Customers, sites, family | `DATA_API_PATH` | Pending; full contract in [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md); `FakeStaffApi` serves it |
 
 The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`).
@@ -17,7 +17,11 @@ The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`).
 - After sign-in every request sends `Authorization: Bearer <access>`.
 - On `401` the app refreshes the token once (one refresh at a time for all parallel requests) and repeats the request.
 - Refresh: `POST /AQUACOMMUNICA/web/core/token/refresh/` with `{"refresh": "<token>"}` → `{"access": "...", "refresh": "..."}`. The server rotates refresh tokens, so the app always stores the new one.
-- A refresh that gets no answer, a timeout, a server fault (5xx), `429` (throttled) or `408` keeps the session and reports a connection problem. Any other failure (a refusal such as `401`, a `404`, a bad certificate) signs the user out, because waiting will not fix it.
+- The refresh answer is handled by one rule:
+  - **A token:** saved; the session goes on.
+  - **The server refusing the token:** signed out at once and the tokens cleared. That is a `401` with a JSON body, or a `400` or `403` whose JSON names `token_not_valid` or the `refresh` field anywhere (SimpleJWT, or inside the server's `{success, message, …}` envelope).
+  - **The refresh token's own expiry (`exp`) has passed:** signed out without asking the server, which would refuse it.
+  - **Anything else:** the session is kept and the next request tries again. That covers no answer, a timeout, a bad certificate, an HTML page or redirect (a captive portal on hotel Wi-Fi), `404`, `407`, `408`, `429`, 5xx, a gateway's JSON block page, and JSON without a token. The refresh token's expiry bounds how long the app can stay on "No connection".
 
 ### Retries on a weak connection
 - `GET` and `HEAD` requests, and any request with an `Idempotency-Key` header, are sent again after 1 s and then 3 s when there is no answer, a timeout, or `502`/`503`/`504`.
@@ -26,7 +30,7 @@ The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`).
 - A request whose token refresh got no answer is not resent: the refresh may have reached the server and rotated the token, so the next user action refreshes once more instead.
 
 ### Idempotency
-- `POST /devices/{rx}/commands` and `POST /devices/{rx}/ble-command` carry `Idempotency-Key: <uuid>`. One key per button press; the retry reuses it, so the server runs the command once.
+- `POST /devices/{rx}/commands` and `POST /devices/{rx}/ble-command` carry `Idempotency-Key: <uuid>`. One key per button press; an HTTP retry reuses it, so the server runs the command once. For `ble-command`, the single re-sign after a moved challenge (result 4 or 5) is a new request with a new key.
 
 ### Errors
 The app reads these error bodies and shows the message as it is:
@@ -168,7 +172,7 @@ The phone holds no key. For every Bluetooth command it asks the server to sign a
 ```
 `cmd`: `1` pump start, `2` pump stop, `3` CONFIG (arg1 = mode bits, arg2 = starter pulse 1–10 s).
 
-Who may ask: staff for allocated customers' Receivers; parent_user for their own Receivers (all commands); child_user START and STOP only. See [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md#customer-access).
+Who may ask: staff for allocated customers' Receivers; parent_user for their own Receivers (all commands); child_user START and STOP only; production none. The app does not let production open a Receiver from Nearby, but the server must still refuse whatever a role may not do. See [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md#customer-access).
 
 ## Customers, sites and family
 

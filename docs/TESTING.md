@@ -5,7 +5,7 @@
 Run everything:
 
 ```
-flutter test        # 127 tests, about 20 s
+flutter test        # 139 tests, about 20 s
 flutter analyze     # must show no errors or warnings (14 curly_braces infos are known)
 ```
 
@@ -15,7 +15,7 @@ flutter analyze     # must show no errors or warnings (14 curly_braces infos are
 | `api_error_test.dart` | Error envelopes (APK, spec, DRF), offline classification |
 | `http_contract_test.dart` | Exact paths, headers and bodies of the APK auth API and the spec data API |
 | `login_flow_test.dart` | Sign-in per flavor, OTP, production landing, stored staff session dropped, superadmin |
-| `e2e_app_test.dart` | Whole-app widget flows: login, OTP timer and resend, 409 session, tanks, history, alerts, pump, staff screens |
+| `e2e_app_test.dart` | Whole-app widget flows: login, OTP timer and resend, 409 session, tanks, history, alerts, pump, staff sign-in, production registration (dealer screens are in `customers_test.dart`) |
 | `customer_permissions_test.dart` | Role permission table; Home tab for the account holder and the family member; refresh failure keeps the account |
 | `customers_test.dart` | FakeStaffApi rules, Receiver CONFIG 0x03 flow, dealer UI |
 | `offline_test.dart` | Tank keeps its last reading with a note when a poll fails |
@@ -45,7 +45,7 @@ flutter run --flavor staff    --dart-define=USE_FAKE_AUTH=true
 | `executive@demo.in` | executive | AQUA Staff | any password |
 | `production@demo.in` | production | AQUA Staff | any password |
 
-Demo rules: a site takes one TX, one GW and one RX; serials starting `USED` are on another site (409), `NONE` are not registered (404). Demo data makes no network calls, so weak-network behaviour is tested only by the automated tests.
+Demo rules: a site takes at most one TX, one GW and one RX (repeaters and pump controllers are not limited) and is complete with a TX and an RX; serials starting `USED` are on another site (409), `NONE` are not registered (404). Demo data makes no network calls, so weak-network behaviour is tested only by the automated tests. Demo data also refuses Bluetooth frame signing (501), so Bluetooth pump control and Receiver pump mode need `USE_FAKE_DATA=false` and the real server.
 
 ## Manual test checklist
 
