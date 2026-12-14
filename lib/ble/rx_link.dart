@@ -44,10 +44,26 @@ Future<(RxResult, RxStatus)> runPumpCommand(
         timeout,
         onTimeout: () => throw TimeoutException('No answer from the receiver'),
       );
-  await t.writeCommand(frame);
+  await writeAwaiting(t, frame, resultF);
   final result = await resultF;
   final after = RxStatus.parse(await t.readStatusBytes());
   return (result, after);
+}
+
+/// Writes [frame] while [answer] (already listening, so a fast notify is not
+/// missed) waits for the result. If the write fails nobody will await
+/// [answer]: its later timeout is silenced so it is not an uncaught error.
+Future<void> writeAwaiting(
+  RxTransport t,
+  List<int> frame,
+  Future<Object?> answer,
+) async {
+  try {
+    await t.writeCommand(frame);
+  } catch (_) {
+    answer.ignore();
+    rethrow;
+  }
 }
 
 /// Receiver phone service over Bluetooth (spec v1.1 section 16).
@@ -86,7 +102,12 @@ class RxLink implements RxTransport {
     await _res!.setNotifyValue(true);
   }
 
-  Future<void> disconnect() => device.disconnect();
+  /// Best effort: closing a link that never came up must not throw.
+  Future<void> disconnect() async {
+    try {
+      await device.disconnect();
+    } catch (_) {}
+  }
 
   @override
   Future<List<int>> readStatusBytes() => _st!.read();

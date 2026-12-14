@@ -112,7 +112,7 @@ Future<(RxResult, RxConfig?)> runRxConfig(
           onTimeout: () =>
               throw TimeoutException('No answer from the receiver'),
         );
-    await t.writeCommand(frame);
+    await writeAwaiting(t, frame, rawF);
     final raw = await rawF;
     final res = RxResult.parse(raw);
     if ((res.result == 4 || res.result == 5) && attempt == 0) continue;

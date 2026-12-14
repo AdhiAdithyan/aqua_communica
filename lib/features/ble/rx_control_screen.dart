@@ -61,7 +61,12 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
       }, onError: (_) {});
       setState(() => _st = st);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) {
+        // Left while connecting: dispose ran before the link was up, so
+        // make sure it is closed (a no-op when it never connected).
+        await _link.disconnect();
+        return;
+      }
       setState(() => _error = 'Could not connect: $e');
     } finally {
       if (mounted) setState(() => _connecting = false);

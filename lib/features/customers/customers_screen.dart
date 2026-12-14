@@ -18,6 +18,16 @@ class CustomersScreen extends ConsumerStatefulWidget {
 class _CustomersScreenState extends ConsumerState<CustomersScreen> {
   String _q = '';
 
+  /// Kept in State: the field is rebuilt after an error and retry, or when
+  /// it scrolls out of the list, and must still show the active filter.
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
@@ -40,6 +50,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
               children: [
                 TextField(
                   key: const Key('customerSearch'),
+                  controller: _search,
                   decoration: const InputDecoration(
                     hintText: 'Search name, email, phone or place',
                     prefixIcon: Icon(Icons.search),

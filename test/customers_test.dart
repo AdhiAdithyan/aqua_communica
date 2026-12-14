@@ -20,8 +20,14 @@ List<int> le32(int v) => [for (var i = 0; i < 4; i++) v >> (8 * i) & 0xFF];
 
 /// Receiver that answers CONFIG and reads the mode back in AQRA [10], [11].
 class ConfigReceiver implements RxTransport {
-  ConfigReceiver({this.firstResult = 0, this.storePulse, this.stray = false});
+  ConfigReceiver({
+    this.firstResult = 0,
+    this.storePulse,
+    this.stray = false,
+    this.failWrite = false,
+  });
   final bool stray; // a pump result (cmd 0x02) arrives before the answer
+  bool failWrite = false; // the GATT write fails (link dropped)
   int firstResult; // e.g. 5 BAD_CHALLENGE on the first try
   final int? storePulse; // simulate a device saving another value
   int _nonce = 1, mode = 0, pulse = 0;
@@ -49,6 +55,7 @@ class ConfigReceiver implements RxTransport {
 
   @override
   Future<void> writeCommand(List<int> f) async {
+    if (failWrite) throw StateError('GATT write failed');
     writes.add(f);
     var res = firstResult;
     firstResult = 0;
@@ -212,6 +219,21 @@ void main() {
       expect(back, c);
     });
 
+    test('a failed write raises its error, no stray timeout later', () async {
+      final rx = ConfigReceiver(failWrite: true);
+      await expectLater(
+        runRxConfig(
+          rx,
+          SigningApi(),
+          const RxConfig(pulseS: 2),
+          timeout: const Duration(milliseconds: 20),
+        ),
+        throwsA(isA<StateError>()),
+      );
+      // An unawaited timeout would fail the test as an uncaught error here.
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+    });
+
     test('sends mode bits and pulse, checks the read-back', () async {
       final rx = ConfigReceiver();
       final api = SigningApi();
@@ -341,6 +363,41 @@ void main() {
       await done(t);
     });
 
+    testWidgets('search text stays in the box after an error and retry', (
+      t,
+    ) async {
+      final staff = _FlakyStaffApi();
+      await boot(t, 'dealer@x.in', staff: staff);
+      await t.enterText(find.byKey(const Key('customerSearch')), 'kottayam');
+      await t.pump();
+      final c = ProviderScope.containerOf(
+        t.element(find.byKey(const Key('customerSearch'))),
+      );
+      staff.fail = true;
+      c.invalidate(customersProvider);
+      // Riverpod retries a failing provider with backoff before the error
+      // view shows.
+      for (
+        var i = 0;
+        i < 120 && find.text('Try again').evaluate().isEmpty;
+        i++
+      ) {
+        await t.pump(const Duration(seconds: 1));
+      }
+      expect(find.byKey(const Key('customerSearch')), findsNothing);
+      staff.fail = false;
+      await tap(t, find.text('Try again'));
+      expect(find.text('Anil Kumar'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('customerSearch')),
+          matching: find.text('kottayam'),
+        ),
+        findsOneWidget,
+      );
+      await done(t);
+    });
+
     testWidgets('dealer sets up a new customer site', (t) async {
       await boot(t, 'dealer@x.in');
       expect(find.text('My customers'), findsOneWidget);
@@ -421,4 +478,14 @@ void main() {
       await done(t);
     });
   });
+}
+
+/// Fails the customer list while [fail] is set (offline refresh).
+class _FlakyStaffApi extends FakeStaffApi {
+  bool fail = false;
+  @override
+  Future<List<Customer>> customers() async {
+    if (fail) throw ApiError('No connection', status: 0);
+    return super.customers();
+  }
 }

@@ -75,8 +75,12 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
         _fromReceiver = current != null;
       });
     } catch (e) {
-      // Leaving the screen disconnects the link, which ends here too.
-      if (!mounted) return;
+      if (!mounted) {
+        // Left while connecting: dispose ran before the link was up, so
+        // make sure it is closed (a no-op when it never connected).
+        await _link.disconnect();
+        return;
+      }
       setState(() => _error = 'Could not connect: $e');
     } finally {
       if (mounted) setState(() => _connecting = false);
