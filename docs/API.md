@@ -1,0 +1,190 @@
+# Server API used by the app
+
+Every server call the app makes, with request and response shapes as the app reads them. The code is in `lib/data/auth_repository.dart`, `lib/data/aqua_api.dart` and `lib/data/customers.dart`.
+
+| Group | Base path | Status |
+|---|---|---|
+| Sign-in and devices | `/AQUACOMMUNICA/apk-1` | Live on the server |
+| Token refresh | `/AQUACOMMUNICA/web/core/token/refresh/` | Live |
+| Tanks, alerts, pump commands | `DATA_API_PATH` (default `/api/v1`) | Spec v1.1 section 12. Pending on the server; `FakeAquaApi` serves the same shapes |
+| Customers, sites, family | `DATA_API_PATH` | Pending; full contract in [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md); `FakeStaffApi` serves it |
+
+The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`).
+
+## Common rules
+
+### Authentication
+- After sign-in every request sends `Authorization: Bearer <access>`.
+- On `401` the app refreshes the token once (one refresh at a time for all parallel requests) and repeats the request.
+- Refresh: `POST /AQUACOMMUNICA/web/core/token/refresh/` with `{"refresh": "<token>"}` → `{"access": "...", "refresh": "..."}`. The server rotates refresh tokens, so the app always stores the new one.
+- A refresh that gets no answer, a timeout, a server fault (5xx), `429` (throttled) or `408` keeps the session and reports a connection problem. Any other failure (a refusal such as `401`, a `404`, a bad certificate) signs the user out, because waiting will not fix it.
+
+### Retries on a weak connection
+- `GET` and `HEAD` requests, and any request with an `Idempotency-Key` header, are sent again after 1 s and then 3 s when there is no answer, a timeout, or `502`/`503`/`504`.
+- Other `POST`, `PUT`, `PATCH` and `DELETE` requests are not repeated, because the server might have done them already.
+- A cancelled request or a bad TLS certificate is not retried.
+- A request whose token refresh got no answer is not resent: the refresh may have reached the server and rotated the token, so the next user action refreshes once more instead.
+
+### Idempotency
+- `POST /devices/{rx}/commands` and `POST /devices/{rx}/ble-command` carry `Idempotency-Key: <uuid>`. One key per button press; the retry reuses it, so the server runs the command once.
+
+### Errors
+The app reads these error bodies and shows the message as it is:
+
+```jsonc
+{"success": false, "message": "…", "errors": {"field": ["…"]}, "code": "…"}   // APK API
+{"error": {"code": "…", "message": "…"}}                                       // spec v1.1
+{"detail": "…"}                                                                 // DRF
+{"email": ["A user with this email already exists."]}                          // DRF field errors
+```
+
+### Lists
+List endpoints may return a bare array or `{"items": [...]}`.
+
+## Sign-in and devices (APK API)
+
+### `POST /AQUACOMMUNICA/apk-1/login/`
+No token.
+
+```jsonc
+// request
+{"email": "anil.k@example.in", "password": "…", "uid": "<install id>", "force": false}
+
+// response, signed in (staff, when the server skips OTP)
+{"success": true, "data": {"user": AppUser, "tokens": {"access": "…", "refresh": "…"}}}
+
+// response, OTP sent (customers; today every role)
+{"success": true, "message": "OTP sent", "data": {"role": "parent_user"}}   // role optional, also data.user.role
+```
+
+- `force: true` signs out the session on another phone; the app asks first when the server answers `409` or `code: "session_active"`.
+- If the OTP-pending response names a role the flavor does not allow, the app turns the account away before the OTP step.
+
+### `POST /AQUACOMMUNICA/apk-1/login/verify-otp/`
+```jsonc
+{"email": "…", "otp": "1234"}       // → {"data": {"user": AppUser, "tokens": {...}}}
+```
+
+### `POST /AQUACOMMUNICA/apk-1/logout/`
+`{"refresh": "<token>"}`. Best effort: tokens are deleted on the phone whatever the answer.
+
+### `POST /AQUACOMMUNICA/apk-1/register-device/` (production)
+```jsonc
+// request; "secert_code" is spelled this way by the server
+{"serial_number": "AQ-TX-2026-0001", "secert_code": "AB12CD34EF", "device_type": "transmitter", "uuid": "…"}  // uuid optional
+
+// response
+{"success": true, "data": {"id": 42, "serial_number": "AQ-TX-2026-0001", "device_type": "transmitter"}}
+```
+`device_type`: `transmitter`, `repeater_l1`, `repeater_l2`, `gateway`, `receiver`, `pump_controller`.
+
+### AppUser
+```jsonc
+{"id": 7, "email": "anil.k@example.in", "first_name": "Anil", "last_name": "Kumar", "role": "parent_user"}
+```
+`role`: `superadmin` (cannot use the app), `executive`, `dealer`, `production`, `parent_user`, `child_user`.
+
+## Tanks and alerts (spec v1.1 section 12)
+
+| Method and path | Used by | Response |
+|---|---|---|
+| `GET /sites` | Tanks tab | `[Site]` |
+| `GET /sites/{siteId}/level` | Tanks card, live tank (every 30 s) | `TankLevel` |
+| `GET /devices/{uid}` | Live tank, device strip | `DeviceInfo` |
+| `GET /devices/{txUid}/levels?from=&to=&bucket=` | History | `[LevelPoint]` |
+| `GET /alerts` | Alerts tab (every 30 s) | `[Alert]` |
+| `POST /alerts/{id}/ack` | Alerts, Ack | `{"note": "…"}` optional |
+
+Customers see only their own account's sites and alerts; staff see their allocated customers'.
+
+```jsonc
+// Site
+{"siteId": "S1", "name": "Home – overhead tank", "location": "Thrissur",
+ "devices": [{"uid": "10000001", "cls": "TX", "type": "transmitter", "name": "SN-TX-1001"}]}
+
+// TankLevel
+{"tx": "10000001", "lvl": 50, "flow": false, "patFault": false, "lowAlarm": false,
+ "batt": 80, "battMv": 3050, "at": "2026-12-14T08:00:00Z", "ageS": 30,
+ "state": "OK",                                   // COMM_LOSS and WAIT_FRESH mean no data; SENSOR_FAULT
+ "pump": {"phase": "IDLE", "leftS": 0}}           // IDLE, RUNNING, STOPPING
+
+// DeviceInfo
+{"uid": "50000001", "cls": "RX", "fw": "1.2.0", "online": true, "lastSeen": "2026-12-14T08:00:00Z"}
+
+// LevelPoint; from and to are UTC ISO 8601; bucket is "5m" (24 h) or "1h" (7 days)
+{"t": "2026-12-14T08:00:00Z", "lvl": 50, "flow": false}
+
+// Alert
+{"id": "A1", "type": "LOW_WATER", "severity": "warning",   // info, warning, critical
+ "siteId": "S1", "uid": "10000001", "detail": "Level 25 %", "state": "ACTIVE",
+ "raisedAt": "…", "clearedAt": null, "ackAt": null, "ackBy": null, "note": null}
+```
+
+Level freshness: the app shows a level only when `ageS` ≤ 600 and `state` is not a no-data state (spec section 15, `lib/data/level_rules.dart`).
+
+## Pump commands over the internet
+
+### `POST /devices/{rxUid}/commands`
+Header `Idempotency-Key: <uuid>`.
+```jsonc
+{"cmd": "PUMP_START", "args": {}}      // or PUMP_STOP  → 202 {"cmdId": "c-123"}
+```
+
+### `GET /commands/{cmdId}`
+Polled every 2 s until the result or a 70 s deadline.
+```jsonc
+{"cmdId": "c-123", "state": "SENT", "res": null, "leftS": null}   // SENT, DONE, EXPIRED
+{"cmdId": "c-123", "state": "DONE", "res": 0, "code": "OK", "leftS": 600}   // code: optional result name
+```
+- No answer, or `502`/`503`/`504`, while polling does not fail the command: the app keeps asking until the deadline.
+- `EXPIRED` shows result 11.
+
+### Result codes
+Shared with the Bluetooth AQRA frame (`lib/core/result_texts.dart`):
+
+| Code | Text |
+|---|---|
+| 0 | OK |
+| 1 | No fresh level data |
+| 2 | Tank is full |
+| 3 | Pump is in stop hold, try later |
+| 4, 5 | Security check failed, try again |
+| 6 | Pump is not running |
+| 7 | Command was not understood |
+| 8 | Wrong receiver |
+| 9 | Invalid settings |
+| 10 | Could not save |
+| 11 | Command expired |
+
+## Bluetooth frame signing
+
+### `POST /devices/{rxUid}/ble-command`
+The phone holds no key. For every Bluetooth command it asks the server to sign a frame for the Receiver's current challenge. Header `Idempotency-Key: <uuid>`.
+```jsonc
+// request; challenge is the 8 bytes from AQRS [24–31], hex
+{"cmd": 1, "arg1": 0, "arg2": 0, "challenge": "0011223344556677"}
+// response: the 32-byte AQRC frame, 64 hex characters
+{"frame": "4151524301…"}
+```
+`cmd`: `1` pump start, `2` pump stop, `3` CONFIG (arg1 = mode bits, arg2 = starter pulse 1–10 s).
+
+Who may ask: staff for allocated customers' Receivers; parent_user for their own Receivers (all commands); child_user START and STOP only. See [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md#customer-access).
+
+## Customers, sites and family
+
+Summary; shapes and rules are in [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md).
+
+| Method and path | App action | Allowed |
+|---|---|---|
+| `GET /customers` | Staff customer list | dealer, executive |
+| `GET /customers/{id}` | Customer page | staff (allocated), the account's own users |
+| `GET /customers/me` | Home tab | parent_user, child_user |
+| `POST /customers/{id}/sites` | Add site | staff, parent_user |
+| `PATCH /sites/{siteId}` | Rename site | staff, parent_user |
+| `POST /sites/{siteId}/devices` | Assign device by serial | staff, parent_user |
+| `DELETE /sites/{siteId}/devices/{uid}` | Remove device | staff, parent_user |
+| `PUT /sites/{siteId}/settings` | Pump and alarm settings | staff, parent_user |
+| `POST /customers/{id}/users` | Add family member | staff, parent_user |
+| `DELETE /customers/{id}/users/{userId}` | Remove family member | staff, parent_user |
+
+child_user must get `403` on every write. The app hides the controls, but the server must enforce the rule.

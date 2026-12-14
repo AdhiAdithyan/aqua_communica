@@ -33,8 +33,19 @@ enum UserRole {
   /// Only the production role may register devices (APK register-device).
   bool get canRegisterDevices => this == production;
 
-  /// Dealers and executives set up the customers allocated to them.
+  /// Dealers and executives see and set up the customers allocated to them.
   bool get canManageCustomers => this == dealer || this == executive;
+
+  /// Customer accounts: the holder (parent_user) and family (child_user).
+  bool get isCustomer => this == parentUser || this == childUser;
+
+  /// Add and rename sites, assign and remove devices, change the pump and
+  /// alarm settings and the Receiver pump mode: staff for their customers,
+  /// the account holder for their own account. Not family members.
+  bool get canEditSites => canManageCustomers || this == parentUser;
+
+  /// Add and remove family members (child_user): staff and the holder.
+  bool get canManageFamily => canManageCustomers || this == parentUser;
 }
 
 class AppUser {

@@ -1,6 +1,10 @@
+import 'dart:async';
+
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ble/rx_frames.dart';
 import '../../core/api_error.dart';
 import '../../data/level_rules.dart';
 import 'theme.dart';
@@ -8,10 +12,60 @@ import 'theme.dart';
 String errorText(Object e) =>
     e is ApiError ? e.message : 'Something went wrong: $e';
 
+/// Message for a failed Bluetooth step with a Receiver.
+String bleErrorText(Object e) => switch (e) {
+  TimeoutException() =>
+    'No answer from the receiver. Move closer and try again.',
+  // The server signs every command: Bluetooth control needs the internet.
+  ApiError(offline: true) =>
+    'No internet. Bluetooth control still needs the internet for each '
+        'command, because the server signs it. Move to better signal and '
+        'try again.',
+  FrameException(:final message) => message,
+  FlutterBluePlusException() =>
+    'The Bluetooth link failed. Move closer to the receiver and try again.',
+  _ => errorText(e),
+};
+
+/// Shown when a Bluetooth scan cannot start.
+String scanErrorText(Object e) {
+  final s = '$e';
+  if (s.contains('Turn Bluetooth on')) return s;
+  if (s.contains('ermission')) {
+    return 'Allow Nearby devices for this app to find tanks and receivers. '
+        'If you chose Don\'t allow, turn it on in the phone\'s Settings '
+        'under Apps.';
+  }
+  if (s.toLowerCase().contains('location')) {
+    return 'Turn on Location: this phone needs it to scan for Bluetooth '
+        'devices.';
+  }
+  return 'Could not scan for devices. Check that Bluetooth is on and try '
+      'again.';
+}
+
+/// Shown when the link to a Receiver could not be set up.
+String bleConnectError(Object e) => e is FrameException
+    ? e.message
+    : 'Could not connect to the receiver. Move closer, check that it has '
+          'power, and try again.';
+
+/// Shown when the link to a Receiver drops while a screen uses it.
+const bleLostText =
+    'The Bluetooth link to the receiver was lost. Move closer and reconnect.';
+
 class ErrorView extends StatelessWidget {
-  const ErrorView(this.error, {super.key, this.onRetry});
+  const ErrorView(
+    this.error, {
+    super.key,
+    this.onRetry,
+    this.retryLabel = 'Try again',
+  });
+
+  /// A String is a message written for the user and is shown as it is.
   final Object error;
   final VoidCallback? onRetry;
+  final String retryLabel;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -27,10 +81,13 @@ class ErrorView extends StatelessWidget {
             size: 56,
           ),
           const SizedBox(height: 16),
-          Text(errorText(error), textAlign: TextAlign.center),
+          Text(
+            error is String ? error as String : errorText(error),
+            textAlign: TextAlign.center,
+          ),
           if (onRetry != null) ...[
             const SizedBox(height: 16),
-            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+            OutlinedButton(onPressed: onRetry, child: Text(retryLabel)),
           ],
         ],
       ),
@@ -211,6 +268,19 @@ class AquaCard extends StatelessWidget {
 }
 
 /// Tinted info box (the sign-in "device keys" note).
+/// Shown above data kept from the last successful refresh.
+class OfflineNote extends StatelessWidget {
+  const OfflineNote({super.key});
+
+  @override
+  Widget build(BuildContext context) => const NoteBox(
+    'No connection. Showing the last update; it refreshes when the '
+    'connection is back.',
+    icon: Icons.cloud_off,
+    tone: Tone.warning,
+  );
+}
+
 class NoteBox extends StatelessWidget {
   const NoteBox(
     this.text, {

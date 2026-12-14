@@ -75,4 +75,25 @@ void main() {
       throwsA(isA<FrameException>()),
     );
   });
+
+  test('a result answers its command, or a refusal with no command', () {
+    List<int> aqra(int cmd, int res) => [
+      ...'AQRA'.codeUnits,
+      1,
+      cmd,
+      res,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ];
+    expect(isResultFor(aqra(RxCmd.pumpStart, 0), RxCmd.pumpStart), isTrue);
+    // Another command's result (an auto-stop) is not this one's answer.
+    expect(isResultFor(aqra(RxCmd.pumpStop, 0), RxCmd.pumpStart), isFalse);
+    // A frame the Receiver could not read may name no command.
+    expect(isResultFor(aqra(0, 3), RxCmd.pumpStart), isTrue);
+    expect(isResultFor(aqra(0, 0), RxCmd.pumpStart), isFalse);
+    expect(isResultFor([...aqra(1, 0), 0], RxCmd.pumpStart), isFalse);
+  });
 }

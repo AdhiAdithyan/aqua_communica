@@ -24,7 +24,11 @@ New AQUA COMMUNICA mobile app. Keep `../aqua_kit` cloned next to this folder: `a
 superadmin (cannot log in to the app), executive, dealer, production, parent_user (customer), child_user.
 - production: Register device tab (`apk-1/register-device/`).
 - dealer, executive: My customers tab (allocated customers: sites, devices, pump and alarm settings, family users, Receiver pump mode over Bluetooth), Alerts, Nearby, Account. The API is pending on the server: contract in `docs/STAFF_CUSTOMERS_API.md`, served by `FakeStaffApi` until it exists.
-- customers: Tanks, Alerts, Nearby, Account.
+- customers: Tanks, Home, Alerts, Nearby, Account. Home is their own account (`GET /customers/me`): sites, devices, settings, family.
+- Permissions (`UserRole` in `lib/data/models.dart`):
+  - production registers devices (`canRegisterDevices`).
+  - Staff (dealer, executive) for their allocated customers, and parent_user for their own account (`canEditSites`, `canManageFamily`): add and rename sites, assign and remove devices, pump and alarm settings, Receiver pump mode over Bluetooth, add and remove family members.
+  - child_user views the Home tab only: no device or settings changes, no device add or remove, no family changes. Pump start/stop stays allowed.
 
 ## Run
 ```
@@ -35,8 +39,18 @@ flutter run --flavor staff --dart-define=USE_FAKE_AUTH=true                 # st
 flutter run --flavor customer --dart-define=API_ORIGIN=https://<server> --dart-define=USE_FAKE_DATA=false
 ```
 
+## Documents
+`docs/README.md` indexes the SRS, wireframes, flowcharts, code tree, API, testing, build and per-role user guides. Update them when behaviour changes.
+
 ## Layout
 - `lib/core/`: config, dio client (single-flight refresh), secure token store, errors, result texts
+
+## Weak signal (network and Bluetooth)
+- HTTP: GET/HEAD and requests with an Idempotency-Key are retried on no answer, timeout or 502/503/504 (1 s, then 3 s; `RetryInterceptor`). A token refresh that gets no answer, a timeout, a 5xx, 429 or 408 keeps the session; any other failure (a refusal, 404, bad certificate) signs out.
+- Riverpod provider retries are off (`retry: noRetry` in `main.dart`); errors show at once with Try again.
+- Tank level and alerts poll 30 s after each answer (no overlapping requests). A failed poll keeps the last data with a "No connection" note.
+- Internet pump commands: a dropped status poll does not fail an accepted command; the app keeps asking until the 70 s deadline.
+- Bluetooth: connect is tried twice (20 s each), the MTU request is optional (frames go as long writes), a lost link shows Reconnect, and a command whose challenge moved on while the server signed it is signed again once. Bluetooth control still needs the internet for each command, because the server signs it.
 - `lib/data/`: models, auth repository, AquaApi (HTTP + fake), StaffApi customers (HTTP + fake), device import, providers, pump controller, level rules
 - `lib/ble/`: AQRS/AQRA frames, Receiver link, Receiver CONFIG 0x03, TX advert classifier
 - `lib/features/`: screens

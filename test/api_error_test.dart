@@ -1,3 +1,5 @@
+import 'dart:io' show SocketException;
+
 import 'package:aqua_communica/core/api_error.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,5 +52,29 @@ void main() {
       'errors': {'email': <String>[]},
     });
     expect(e.message, 'Request failed (400).');
+  });
+
+  test('only an unreachable server counts as offline', () {
+    final o = RequestOptions(path: '/x');
+    ApiError of(DioExceptionType t, [Object? error]) => ApiError.fromDio(
+      DioException(requestOptions: o, type: t, error: error),
+    );
+    for (final t in [
+      DioExceptionType.connectionTimeout,
+      DioExceptionType.receiveTimeout,
+      DioExceptionType.connectionError,
+    ]) {
+      expect(of(t).offline, isTrue, reason: '$t');
+    }
+    expect(
+      of(DioExceptionType.unknown, const SocketException('reset')).offline,
+      isTrue,
+    );
+    // Not a weak connection: shown as the error it is.
+    expect(of(DioExceptionType.unknown, 'bad JSON').offline, isFalse);
+    expect(of(DioExceptionType.cancel).offline, isFalse);
+    expect(of(DioExceptionType.badCertificate).offline, isFalse);
+    expect(parse(503, 'Service Unavailable').offline, isFalse);
+    expect(parse(400, {'detail': 'Bad'}).offline, isFalse);
   });
 }

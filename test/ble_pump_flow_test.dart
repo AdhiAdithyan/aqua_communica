@@ -21,6 +21,9 @@ class FakeReceiver implements RxTransport {
   FakeReceiver({this.level = 50, this.fresh = true, this.silent = false});
   int level;
   bool fresh, running = false, stopping = false;
+
+  /// Sends a STOP result before each answer (an earlier command's result).
+  bool strayFirst = false;
   final bool silent;
   int _nonce = 1;
   final _results = StreamController<List<int>>.broadcast();
@@ -78,6 +81,21 @@ class FakeReceiver implements RxTransport {
       }
     }
     _nonce++; // challenge changes after every command
+    if (strayFirst) {
+      scheduleMicrotask(
+        () => _results.add([
+          ...'AQRA'.codeUnits,
+          1,
+          RxCmd.pumpStop,
+          6,
+          0,
+          0,
+          0,
+          0,
+          0,
+        ]),
+      );
+    }
     scheduleMicrotask(
       () => _results.add([
         ...'AQRA'.codeUnits,
@@ -102,6 +120,10 @@ class SigningApi extends FakeAquaApi {
   final calls = <List<int>>[];
   bool stale = false;
 
+  /// Signs the next N commands with an old challenge (slow network: the
+  /// Receiver's challenge moved on while the server was signing).
+  int staleTimes = 0;
+
   @override
   Future<List<int>> bleCommandFrame(
     String rxUid, {
@@ -114,7 +136,9 @@ class SigningApi extends FakeAquaApi {
     expect(rxUid, '50000001');
     expect(idempotencyKey, isNotEmpty);
     calls.add(challenge);
-    final ch = stale ? List.filled(8, 0) : challenge;
+    final old = stale || staleTimes > 0;
+    if (staleTimes > 0) staleTimes--;
+    final ch = old ? List.filled(8, 0) : challenge;
     return [
       ...'AQRC'.codeUnits,
       1,
@@ -186,6 +210,25 @@ void main() {
     final api = SigningApi()..stale = true;
     final (r, _) = await runPumpCommand(FakeReceiver(), api, RxCmd.pumpStart);
     expect(resultText(r.result), 'Security check failed, try again');
+  });
+
+  test(
+    'a challenge that moved on while signing is signed again once',
+    () async {
+      final api = SigningApi()..staleTimes = 1;
+      final rx = FakeReceiver();
+      final (r, st) = await runPumpCommand(rx, api, RxCmd.pumpStart);
+      expect(r.result, 0);
+      expect(api.calls, hasLength(2));
+      expect(st.pumpRunning, isTrue);
+    },
+  );
+
+  test('a result for another command is not taken as the answer', () async {
+    // A STOP result (cmd 2, "not running") arrives before the START answer.
+    final rx = FakeReceiver()..strayFirst = true;
+    final (r, _) = await runPumpCommand(rx, SigningApi(), RxCmd.pumpStart);
+    expect(r.result, 0);
   });
 
   test('no answer within 5 s -> timeout', () async {

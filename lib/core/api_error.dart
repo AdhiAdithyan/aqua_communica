@@ -1,13 +1,39 @@
+import 'dart:io' show SocketException;
+
 import 'package:dio/dio.dart';
 
 /// One error type for the UI. [message] is what the server said, ready to show.
 class ApiError implements Exception {
-  ApiError(this.message, {this.code, this.status, this.fieldErrors = const {}});
+  ApiError(
+    this.message, {
+    this.code,
+    this.status,
+    this.fieldErrors = const {},
+    this.offline = false,
+  });
 
   final String message;
   final String? code;
   final int? status;
+
+  /// The server could not be reached: no connection, or no answer in time.
+  /// Errors the app raises itself (such as a bad frame) have no status
+  /// either, so this, not a missing status, says "no internet".
+  final bool offline;
   final Map<String, List<String>> fieldErrors;
+
+  /// Whether [e] means the server could not be reached: no connection, no
+  /// answer in time, or a socket error dio did not classify. A cancelled
+  /// request or a bad certificate is not a weak connection.
+  static bool unreachable(DioException e) => switch (e.type) {
+    DioExceptionType.connectionTimeout ||
+    DioExceptionType.sendTimeout ||
+    DioExceptionType.receiveTimeout ||
+    DioExceptionType.connectionError => true,
+    DioExceptionType.unknown =>
+      e.response == null && e.error is SocketException,
+    _ => false,
+  };
 
   bool get isSessionActive => code == 'session_active' || status == 409;
 
@@ -70,13 +96,15 @@ class ApiError implements Exception {
       case DioExceptionType.sendTimeout:
         return ApiError(
           'The server did not answer in time. Check your connection.',
+          offline: true,
         );
       case DioExceptionType.connectionError:
-        return ApiError('No connection to the server.');
+        return ApiError('No connection to the server.', offline: true);
       default:
         return ApiError(
           'Request failed (${res?.statusCode ?? 'no response'}).',
           status: res?.statusCode,
+          offline: unreachable(e),
         );
     }
   }

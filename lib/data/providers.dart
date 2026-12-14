@@ -42,7 +42,11 @@ final _fakeStaffProvider = Provider<FakeStaffApi>((ref) => FakeStaffApi());
 
 final aquaApiProvider = Provider<AquaApi>(
   (ref) => AppConfig.useFakeData
-      ? FakeAquaApi(staff: ref.watch(_fakeStaffProvider))
+      ? FakeAquaApi(
+          staff: ref.watch(_fakeStaffProvider),
+          customerView: () =>
+              ref.read(currentUserProvider)?.role.isCustomer ?? false,
+        )
       : HttpAquaApi(ref.watch(dioProvider)),
 );
 
@@ -178,20 +182,30 @@ final currentUserProvider = Provider<AppUser?>((ref) {
 // ---- Data ------------------------------------------------------------------
 
 /// Re-fetches every 30 s while a listener (a visible screen) exists.
+/// Provider retry policy: none (see main.dart).
+Duration? noRetry(int retryCount, Object error) => null;
+
+/// Fetches now, then [AppConfig.pollInterval] after each answer. A slow
+/// connection never stacks requests. A failed fetch is an error event:
+/// screens keep the last value and say it may be out of date.
 Stream<T> _poll<T>(Ref ref, Future<T> Function() fetch) {
   final c = StreamController<T>();
+  var alive = true;
+  Timer? next;
   Future<void> run() async {
     try {
-      c.add(await fetch());
+      final v = await fetch();
+      if (alive) c.add(v);
     } catch (e, s) {
-      c.addError(e, s);
+      if (alive) c.addError(e, s);
     }
+    if (alive) next = Timer(AppConfig.pollInterval, run);
   }
 
   run();
-  final t = Timer.periodic(AppConfig.pollInterval, (_) => run());
   ref.onDispose(() {
-    t.cancel();
+    alive = false;
+    next?.cancel();
     c.close();
   });
   return c.stream;
@@ -203,6 +217,8 @@ final sitesProvider = FutureProvider.autoDispose<List<Site>>(
 
 final levelProvider = StreamProvider.autoDispose.family<TankLevel, String>(
   (ref, siteId) => _poll(ref, () => ref.watch(aquaApiProvider).level(siteId)),
+  // The poll itself tries again; a provider retry would restart it.
+  retry: noRetry,
 );
 
 final deviceProvider = FutureProvider.autoDispose.family<DeviceInfo, String>(
@@ -219,6 +235,7 @@ final alertsProvider = StreamProvider.autoDispose<List<AquaAlert>>(
     });
     return list;
   }),
+  retry: noRetry,
 );
 
 /// siteId to the label shown on an alert row: the tank or site name, and for
@@ -259,4 +276,9 @@ final customersProvider = FutureProvider.autoDispose<List<Customer>>(
 
 final customerProvider = FutureProvider.autoDispose.family<Customer, String>(
   (ref, id) => ref.watch(staffApiProvider).customer(id),
+);
+
+/// A customer's own account, for the Home tab.
+final myAccountProvider = FutureProvider.autoDispose<Customer>(
+  (ref) => ref.watch(staffApiProvider).myAccount(),
 );

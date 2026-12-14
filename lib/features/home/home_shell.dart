@@ -7,6 +7,7 @@ import '../alerts/alerts_screen.dart';
 import '../ble/nearby_screen.dart';
 import '../common/theme.dart';
 import '../customers/customers_screen.dart';
+import '../customers/my_home_screen.dart';
 import '../devices/register_device_screen.dart';
 import '../sites/sites_screen.dart';
 
@@ -25,6 +26,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final user = ref.watch(currentUserProvider);
     final production = user?.role.canRegisterDevices ?? false;
     final staff = user?.role.canManageCustomers ?? false;
+    final customer = user?.role.isCustomer ?? false;
 
     final pages = <(Widget, NavigationDestination)>[
       if (staff)
@@ -52,6 +54,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             icon: Icon(Icons.water_drop_outlined),
             selectedIcon: Icon(Icons.water_drop),
             label: 'Tanks',
+          ),
+        ),
+      if (customer)
+        (
+          const MyHomeScreen(),
+          const NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Home',
           ),
         ),
       if (!production)

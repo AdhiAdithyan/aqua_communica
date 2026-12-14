@@ -83,7 +83,7 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
         androidUsesFineLocation: false,
       );
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) setState(() => _error = scanErrorText(e));
     }
   }
 
@@ -182,9 +182,10 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
         onTap: () async {
           FlutterBluePlus.stopScan();
           final device = d.result.device;
-          // Dealers and executives may also set the Receiver's pump mode.
+          // Staff and the account holder may also set the Receiver's pump
+          // mode; family members only control the pump.
           final staff =
-              ref.read(currentUserProvider)?.role.canManageCustomers ?? false;
+              ref.read(currentUserProvider)?.role.canEditSites ?? false;
           final settings = staff
               ? await showModalBottomSheet<bool>(
                   context: context,
