@@ -36,16 +36,20 @@ final authRepositoryProvider = Provider<AuthRepository>(
 );
 
 /// One line switches from the fake to the real data API.
+/// One demo staff data set, shared by both fake APIs: a site set up in the
+/// customers tab then has a live tank and takes pump commands.
+final _fakeStaffProvider = Provider<FakeStaffApi>((ref) => FakeStaffApi());
+
 final aquaApiProvider = Provider<AquaApi>(
   (ref) => AppConfig.useFakeData
-      ? FakeAquaApi()
+      ? FakeAquaApi(staff: ref.watch(_fakeStaffProvider))
       : HttpAquaApi(ref.watch(dioProvider)),
 );
 
 /// Staff customer set-up (pending on the server, like the data API).
 final staffApiProvider = Provider<StaffApi>(
   (ref) => AppConfig.useFakeData
-      ? FakeStaffApi()
+      ? ref.watch(_fakeStaffProvider)
       : HttpStaffApi(ref.watch(dioProvider)),
 );
 

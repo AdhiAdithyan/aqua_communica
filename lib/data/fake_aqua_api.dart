@@ -2,12 +2,16 @@ import 'dart:math';
 
 import '../core/api_error.dart';
 import 'aqua_api.dart';
+import 'customers.dart';
 import 'models.dart';
 
 /// Offline server returning spec v1.1 section 12 shapes. Pump rules follow
 /// spec 16.4 so the result texts can be seen without hardware.
 class FakeAquaApi implements AquaApi {
-  FakeAquaApi({DateTime Function()? clock}) : _now = clock ?? DateTime.now {
+  /// [staff]: the demo's staff data, so sites set up there have a tank and
+  /// take pump commands here too.
+  FakeAquaApi({DateTime Function()? clock, this.staff})
+    : _now = clock ?? DateTime.now {
     _tanks = {
       'S1': _FakeTank(lvl: 50, ageS: 40, state: 'NORMAL', battMv: 3050),
       'S2': _FakeTank(
@@ -55,6 +59,7 @@ class FakeAquaApi implements AquaApi {
   }
 
   final DateTime Function() _now;
+  final FakeStaffApi? staff;
   late final Map<String, _FakeTank> _tanks;
   late final List<Map<String, dynamic>> _alerts;
   final _cmds = <String, _FakeCmd>{};
@@ -97,12 +102,32 @@ class FakeAquaApi implements AquaApi {
     },
   ];
 
-  String _siteOfRx(String rx) =>
-      _sites.firstWhere(
-            (s) => (s['devices'] as List).any((d) => (d as Map)['uid'] == rx),
-            orElse: () => throw ApiError('Device not found', status: 404),
-          )['siteId']
-          as String;
+  String _siteOfRx(String rx) {
+    for (final s in _sites) {
+      if ((s['devices'] as List).any((d) => (d as Map)['uid'] == rx)) {
+        return s['siteId'] as String;
+      }
+    }
+    final id = staff?.siteOfDevice(rx);
+    if (id == null) throw ApiError('Device not found', status: 404);
+    return id;
+  }
+
+  /// Tank of [siteId]. A site staff set up in the demo gets a fresh tank on
+  /// first use; any other unknown site is a 404.
+  _FakeTank _tank(String siteId) {
+    final t = _tanks[siteId];
+    if (t != null) return t;
+    if (staff?.hasSite(siteId) != true) {
+      throw ApiError('Site not found', status: 404);
+    }
+    return _tanks[siteId] = _FakeTank(
+      lvl: 50,
+      ageS: 30,
+      state: 'NORMAL',
+      battMv: 3300,
+    );
+  }
 
   @override
   Future<List<Site>> sites() async {
@@ -113,12 +138,7 @@ class FakeAquaApi implements AquaApi {
   @override
   Future<TankLevel> level(String siteId) async {
     await _lag();
-    // A site staff set up in the demo (FakeStaffApi) has no tank here yet:
-    // give it a fresh one so "Open live tank" works.
-    final t = _tanks.putIfAbsent(
-      siteId,
-      () => _FakeTank(lvl: 50, ageS: 30, state: 'NORMAL', battMv: 3300),
-    );
+    final t = _tank(siteId);
     t.tick(_now());
     return TankLevel.fromJson(t.toJson(_now()));
   }
@@ -191,7 +211,7 @@ class FakeAquaApi implements AquaApi {
     await _lag();
     final existing = _byKey[idempotencyKey];
     if (existing != null) return existing;
-    final t = _tanks[_siteOfRx(rxUid)]!;
+    final t = _tank(_siteOfRx(rxUid));
     final id = 'C${++_seq}';
     _byKey[idempotencyKey] = id;
     _cmds[id] = _FakeCmd(_now(), t.apply(cmd, _now()));

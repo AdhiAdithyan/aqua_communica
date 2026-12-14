@@ -545,6 +545,15 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
         children: [
           const _CardTitle(Icons.tune, 'Pump & alarm settings'),
           const SizedBox(height: 12),
+          if (_s.validate() case final bad? when bad != _error) ...[
+            NoteBox(
+              'The saved settings are out of range: $bad '
+              'Change them here and save.',
+              icon: Icons.warning_amber_rounded,
+              tone: Tone.warning,
+            ),
+            const SizedBox(height: 12),
+          ],
           FieldLabel(
             'Pump run limit',
             trailing: Text(
@@ -556,7 +565,9 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
           Text('The server stops the pump after this long.', style: sub),
           Slider(
             key: const Key('runLimit'),
-            value: _s.pumpMaxRunMin.toDouble(),
+            // A stored value outside 5–120 (legacy row) must not break the
+            // card: the slider shows the nearest end, the note says why.
+            value: _s.pumpMaxRunMin.clamp(5, 120).toDouble(),
             min: 5,
             max: 120,
             divisions: 23,
@@ -584,7 +595,7 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
           ),
           Slider(
             key: const Key('offlineAfter'),
-            value: _s.offlineAlertMin.toDouble(),
+            value: _s.offlineAlertMin.clamp(10, 120).toDouble(),
             min: 10,
             max: 120,
             divisions: 22,

@@ -63,6 +63,20 @@ void main() {
       ]);
     });
 
+    test('a number cell in serial or secret is flagged', () {
+      // From an .xlsx: Excel saved a typed 0123 as the number 123.
+      final r = parseDeviceRows([
+        ['serial_number', 'secret_code', 'device_type'],
+        ['SN-1', const NumberCell('123'), 'tx'],
+        [const NumberCell('4001'), '1', 'tx'],
+        ['SN-3', '0123', 'tx'],
+      ]);
+      expect(r.rows[0].error, contains('leading zero'));
+      expect(r.rows[1].error, contains('leading zero'));
+      expect(r.rows[2].valid, isTrue);
+      expect(r.rows[2].secretCode, '0123');
+    });
+
     test('missing columns and wrong file type', () {
       final r = parseDeviceRows([
         ['serial', 'secret_code'],
@@ -75,7 +89,7 @@ void main() {
       );
     });
 
-    test('XLSX first sheet; numeric codes lose ".0"', () {
+    test('XLSX first sheet; text cells import, number cells are flagged', () {
       final book = Excel.createExcel();
       final sheet = book.tables.values.first;
       sheet.appendRow([
@@ -85,6 +99,11 @@ void main() {
       ]);
       sheet.appendRow([
         TextCellValue('SN-X1'),
+        TextCellValue('0123'),
+        TextCellValue('Gateway'),
+      ]);
+      sheet.appendRow([
+        TextCellValue('SN-X2'),
         DoubleCellValue(1234),
         TextCellValue('Gateway'),
       ]);
@@ -93,9 +112,12 @@ void main() {
         Uint8List.fromList(book.encode()!),
       );
       expect(r.error, isNull);
-      expect(r.rows.single.secretCode, '1234');
-      expect(r.rows.single.deviceType, 'gateway');
-      expect(r.rows.single.valid, isTrue);
+      expect(r.rows[0].secretCode, '0123');
+      expect(r.rows[0].deviceType, 'gateway');
+      expect(r.rows[0].valid, isTrue);
+      // A number cell: Excel may already have dropped a leading zero.
+      expect(r.rows[1].secretCode, '1234');
+      expect(r.rows[1].error, contains('leading zero'));
     });
   });
 

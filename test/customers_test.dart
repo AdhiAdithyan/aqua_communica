@@ -20,7 +20,8 @@ List<int> le32(int v) => [for (var i = 0; i < 4; i++) v >> (8 * i) & 0xFF];
 
 /// Receiver that answers CONFIG and reads the mode back in AQRA [10], [11].
 class ConfigReceiver implements RxTransport {
-  ConfigReceiver({this.firstResult = 0, this.storePulse});
+  ConfigReceiver({this.firstResult = 0, this.storePulse, this.stray = false});
+  final bool stray; // a pump result (cmd 0x02) arrives before the answer
   int firstResult; // e.g. 5 BAD_CHALLENGE on the first try
   final int? storePulse; // simulate a device saving another value
   int _nonce = 1, mode = 0, pulse = 0;
@@ -59,9 +60,10 @@ class ConfigReceiver implements RxTransport {
       pulse = storePulse ?? f[7];
     }
     _nonce++;
-    scheduleMicrotask(
-      () => _res.add([...'AQRA'.codeUnits, 1, f[5], res, 0, 0, 0, mode, pulse]),
-    );
+    scheduleMicrotask(() {
+      if (stray) _res.add([...'AQRA'.codeUnits, 1, 0x02, 3, 0, 0, 0, 0, 0]);
+      _res.add([...'AQRA'.codeUnits, 1, f[5], res, 0, 0, 0, mode, pulse]);
+    });
   }
 
   @override
@@ -200,6 +202,14 @@ void main() {
       expect(RxConfig.fromProfile(profile(version: 2)), isNull);
       expect(RxConfig.fromProfile(profile(pulse: 0)), isNull);
       expect(RxConfig.fromProfile(List<int>.filled(24, 0)), isNull);
+    });
+
+    test('waits for its own answer, not another command\'s result', () async {
+      final rx = ConfigReceiver(stray: true);
+      const c = RxConfig(startHold: true, pulseS: 3);
+      final (res, back) = await runRxConfig(rx, SigningApi(), c);
+      expect(res.result, 0);
+      expect(back, c);
     });
 
     test('sends mode bits and pulse, checks the read-back', () async {

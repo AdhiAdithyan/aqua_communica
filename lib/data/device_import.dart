@@ -97,14 +97,28 @@ ImportResult parseDeviceFile(String fileName, Uint8List bytes) {
   }
 }
 
-String _cellText(CellValue? v) => switch (v) {
+/// Text of a cell. A number cell becomes a [NumberCell]: Excel stores a
+/// typed-in 0123 as the number 123, so the leading zero is already lost and
+/// the row is flagged instead of registered with a wrong code.
+Object _cellText(CellValue? v) => switch (v) {
   null => '',
   TextCellValue(:final value) => value.text ?? value.toString(),
-  // Excel stores a typed-in code like 0123 as a number: drop ".0".
-  DoubleCellValue(:final value) when value == value.roundToDouble() =>
-    value.toInt().toString(),
+  IntCellValue(:final value) => NumberCell('$value'),
+  DoubleCellValue(:final value) => NumberCell(
+    value == value.roundToDouble()
+        ? value.toInt().toString()
+        : value.toString(),
+  ),
   _ => v.toString(),
 };
+
+/// A spreadsheet cell that held a number, not text.
+class NumberCell {
+  const NumberCell(this.text);
+  final String text;
+  @override
+  String toString() => text;
+}
 
 /// Validates rows: header row first, then one device per row. Blank rows are skipped.
 ImportResult parseDeviceRows(List<List<dynamic>> table) {
@@ -124,6 +138,11 @@ ImportResult parseDeviceRows(List<List<dynamic>> table) {
           'Missing column${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}. '
           'The first row must name: ${importColumns.join(', ')} (uuid is optional).',
     );
+  }
+
+  bool isNumber(List<dynamic> r, String c) {
+    final i = col[c]!;
+    return i >= 0 && i < r.length && r[i] is NumberCell;
   }
 
   String cell(List<dynamic> r, String c) {
@@ -149,6 +168,10 @@ ImportResult parseDeviceRows(List<List<dynamic>> table) {
         ? 'Secret code is missing.'
         : secret.length > 10
         ? 'Secret code is longer than 10 characters.'
+        : isNumber(r, 'secret_code') || isNumber(r, 'serial_number')
+        ? 'Serial number or secret code is stored as a number, so a leading '
+              'zero may be lost. Format both columns as Text and type the '
+              'values again.'
         : type == null
         ? 'Unknown device type "$typeRaw".'
         : uuid.isNotEmpty && !_uuidRe.hasMatch(uuid)

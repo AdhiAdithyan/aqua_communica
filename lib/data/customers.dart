@@ -459,6 +459,20 @@ class FakeStaffApi implements StaffApi {
     orElse: () => throw ApiError('Customer not found.', status: 404),
   );
 
+  /// Site holding device [uid], or null (for the demo FakeAquaApi).
+  String? siteOfDevice(String uid) {
+    for (final c in _data) {
+      for (final s in c.sites) {
+        if (s.devices.any((d) => d.uid == uid)) return s.siteId;
+      }
+    }
+    return null;
+  }
+
+  /// Whether [siteId] exists (for the demo FakeAquaApi).
+  bool hasSite(String siteId) =>
+      _data.any((c) => c.sites.any((s) => s.siteId == siteId));
+
   (_FakeCustomer, int) _site(String siteId) {
     for (final c in _data) {
       final i = c.sites.indexWhere((s) => s.siteId == siteId);

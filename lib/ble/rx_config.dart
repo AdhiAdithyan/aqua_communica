@@ -97,8 +97,15 @@ Future<(RxResult, RxConfig?)> runRxConfig(
       idempotencyKey: attempt == 0 ? key : const Uuid().v4(),
     );
     checkCommandFrame(frame, st.rxUid);
+    // Only the CONFIG answer: a pump result (auto-stop, an earlier STOP)
+    // can arrive on the same characteristic meanwhile.
     final rawF = t.resultBytes
-        .where((v) => v.length == 12)
+        .where(
+          (v) =>
+              v.length == 12 &&
+              String.fromCharCodes(v.sublist(0, 4)) == 'AQRA' &&
+              v[5] == rxCmdConfig,
+        )
         .first
         .timeout(
           timeout,
