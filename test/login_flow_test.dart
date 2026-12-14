@@ -113,4 +113,26 @@ void main() {
     expect(find.text('Invalid or expired OTP.'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
+
+  for (final flavor in AppFlavor.values) {
+    testWidgets('${flavor.name} app: superadmin is not sent to the other app', (
+      t,
+    ) async {
+      await t.pumpWidget(app(flavor));
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const Key('email')), 'superadmin@x.in');
+      await t.enterText(find.byKey(const Key('password')), 'pw');
+      await t.tap(find.byKey(const Key('login')));
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          'This account cannot sign in to the AQUA apps. '
+          'Please contact AQUA support.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Please use the'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
 }

@@ -81,10 +81,16 @@ class SiteConfigScreen extends ConsumerWidget {
   }
 }
 
-void _changed(WidgetRef ref, String customerId) {
-  ref.invalidate(customerProvider(customerId));
-  ref.invalidate(customersProvider);
+/// Refreshes the customer after a change. Takes the container, read before
+/// the await, so it still works when the screen closed meanwhile (a widget's
+/// `ref` must not be used after unmount).
+void _changed(ProviderContainer c, String customerId) {
+  c.invalidate(customerProvider(customerId));
+  c.invalidate(customersProvider);
 }
+
+ProviderContainer _container(BuildContext context) =>
+    ProviderScope.containerOf(context, listen: false);
 
 String _apiText(ApiError e) => e.fieldErrors.isEmpty
     ? e.message
@@ -132,11 +138,12 @@ class _DetailsCard extends ConsumerWidget {
             trailing: TextButton(
               key: const Key('editSite'),
               onPressed: () async {
+                final c = _container(context);
                 final ok = await showDialog<bool>(
                   context: context,
                   builder: (_) => _EditSiteDialog(site: site),
                 );
-                if (ok == true) _changed(ref, customerId);
+                if (ok == true) _changed(c, customerId);
               },
               child: const Text('Edit'),
             ),
@@ -290,9 +297,10 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
     );
     if (ok != true || !mounted) return;
     setState(() => _removing = d.uid);
+    final c = _container(context);
     try {
       await ref.read(staffApiProvider).removeDevice(widget.site.siteId, d.uid);
-      _changed(ref, widget.customerId);
+      _changed(c, widget.customerId);
     } on ApiError catch (e) {
       if (mounted) _snack(context, _apiText(e));
     } finally {
@@ -342,11 +350,12 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
           OutlinedButton.icon(
             key: const Key('assignDevice'),
             onPressed: () async {
+              final c = _container(context);
               final ok = await showDialog<bool>(
                 context: context,
                 builder: (_) => _AssignDialog(site: s),
               );
-              if (ok == true) _changed(ref, widget.customerId);
+              if (ok == true) _changed(c, widget.customerId);
             },
             icon: const Icon(Icons.add_link),
             label: const Text('Assign device'),
@@ -509,9 +518,10 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
       _busy = true;
       _error = null;
     });
+    final c = _container(context);
     try {
       await ref.read(staffApiProvider).saveSettings(widget.site.siteId, _s);
-      _changed(ref, widget.customerId);
+      _changed(c, widget.customerId);
       if (mounted) _snack(context, 'Settings saved for ${widget.site.name}.');
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = _apiText(e));

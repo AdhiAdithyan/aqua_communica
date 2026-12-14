@@ -18,14 +18,17 @@ class CustomerDetailScreen extends ConsumerWidget {
   });
   final String customerId, name;
 
-  void _changed(WidgetRef ref) {
-    ref.invalidate(customerProvider(customerId));
-    ref.invalidate(customersProvider);
+  /// Refreshes this customer and the list. Uses the app's container, not
+  /// `ref`, because it runs after awaits that may outlive this screen.
+  void _changed(ProviderContainer c) {
+    c.invalidate(customerProvider(customerId));
+    c.invalidate(customersProvider);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(customerProvider(customerId));
+    final container = ProviderScope.containerOf(context, listen: false);
     return Scaffold(
       appBar: AppBar(title: AquaTitle(name, subtitle: 'Customer', mark: false)),
       body: async.when(
@@ -57,7 +60,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                     context: context,
                     builder: (_) => _SiteDialog(customerId: c.id),
                   );
-                  if (added == true) _changed(ref);
+                  if (added == true) _changed(container);
                 },
                 icon: const Icon(Icons.add_location_alt_outlined),
                 label: const Text('Add site'),
@@ -77,7 +80,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                       _UserTile(
                         customerId: c.id,
                         user: u,
-                        onChanged: () => _changed(ref),
+                        onChanged: () => _changed(container),
                       ),
                     ],
                   ],
@@ -91,7 +94,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                     context: context,
                     builder: (_) => _UserDialog(customerId: c.id),
                   );
-                  if (added == true) _changed(ref);
+                  if (added == true) _changed(container);
                 },
                 icon: const Icon(Icons.person_add_alt),
                 label: const Text('Add family member'),

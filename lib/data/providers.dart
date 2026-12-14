@@ -85,7 +85,7 @@ class AuthNotifier extends Notifier<AuthState> {
     } else if (!ref.read(flavorProvider).allows(u.role)) {
       // A session saved by the other app (same install, new flavor).
       await _repo.logout();
-      state = SignedOut(_wrongAppMessage());
+      state = SignedOut(_wrongAppMessage(u.role));
     } else {
       state = SignedIn(u);
     }
@@ -108,7 +108,7 @@ class AuthNotifier extends Notifier<AuthState> {
       // away an account for the other app now, not after the code is typed.
       final role = _repo.pendingRole;
       if (role != null && !ref.read(flavorProvider).allows(role)) {
-        throw ApiError(_wrongAppMessage(), status: 403, code: 'wrong_app');
+        throw ApiError(_wrongAppMessage(role), status: 403, code: 'wrong_app');
       }
       return true;
     }
@@ -120,16 +120,33 @@ class AuthNotifier extends Notifier<AuthState> {
     await _accept(await _repo.verifyOtp(email: email, otp: otp));
   }
 
-  String _wrongAppMessage() => ref.read(flavorProvider) == AppFlavor.customer
-      ? 'This account is for AQUA staff. Please use the AQUA Staff app.'
-      : 'This is a customer account. Please use the AQUA COMMUNICA app.';
+  /// Why [role] cannot use this app. Points to the other app only when that
+  /// app takes the role; otherwise (superadmin, a role the app does not
+  /// know) says the account cannot use either app.
+  String _wrongAppMessage(UserRole role) {
+    final flavor = ref.read(flavorProvider);
+    final other = flavor == AppFlavor.customer
+        ? AppFlavor.staff
+        : AppFlavor.customer;
+    if (!other.allows(role)) {
+      return 'This account cannot sign in to the AQUA apps. '
+          'Please contact AQUA support.';
+    }
+    return flavor == AppFlavor.customer
+        ? 'This account is for AQUA staff. Please use the AQUA Staff app.'
+        : 'This is a customer account. Please use the AQUA COMMUNICA app.';
+  }
 
   /// Signs in [user] if this app's flavor allows the role.
   Future<void> _accept(AppUser user) async {
     final flavor = ref.read(flavorProvider);
     if (!flavor.allows(user.role)) {
       await _repo.logout();
-      throw ApiError(_wrongAppMessage(), status: 403, code: 'wrong_app');
+      throw ApiError(
+        _wrongAppMessage(user.role),
+        status: 403,
+        code: 'wrong_app',
+      );
     }
     state = SignedIn(user);
   }
