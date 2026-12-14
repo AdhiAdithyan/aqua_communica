@@ -213,12 +213,19 @@ void main() {
     expect(await tokens.refresh, 'R1');
   });
 
-  test('a refresh answer without a token ends the session for good', () async {
+  test('a JSON refresh answer without a token keeps the session', () async {
+    // The server never answers 200 without a token: a proxy or firewall did.
     server.refreshEmpty = true;
     await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
-    expect(expired, 1);
-    // Cleared, so the next app start does not sign the user back in.
-    expect(await tokens.refresh, isNull);
+    expect(expired, 0);
+    expect(await tokens.refresh, 'R1');
+  });
+
+  test('a captive portal redirect on refresh keeps the session', () async {
+    server.refreshStatus = 302;
+    await expectLater(dio.get('/a'), throwsA(isA<DioException>()));
+    expect(expired, 0);
+    expect(await tokens.refresh, 'R1');
   });
 
   test('a captive portal page on refresh keeps the session', () async {

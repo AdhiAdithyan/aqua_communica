@@ -5,7 +5,7 @@
 Run everything:
 
 ```
-flutter test        # 129 tests, about 20 s
+flutter test        # 130 tests, about 20 s
 flutter analyze     # must show no errors or warnings (14 curly_braces infos are known)
 ```
 

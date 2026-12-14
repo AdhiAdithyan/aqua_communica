@@ -17,7 +17,7 @@ The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`).
 - After sign-in every request sends `Authorization: Bearer <access>`.
 - On `401` the app refreshes the token once (one refresh at a time for all parallel requests) and repeats the request.
 - Refresh: `POST /AQUACOMMUNICA/web/core/token/refresh/` with `{"refresh": "<token>"}` → `{"access": "...", "refresh": "..."}`. The server rotates refresh tokens, so the app always stores the new one.
-- A refresh that gets no answer, a timeout, a server fault (5xx), `429` (throttled), `408`, or a 200 that is not JSON (a captive portal's page on hotel Wi-Fi) keeps the session and reports a connection problem. A JSON answer without an access token clears the tokens and signs out. Any other failure (a refusal such as `401`, a `404`, a bad certificate) signs the user out, because waiting will not fix it.
+- Only the server refusing the refresh, with a 4xx other than `408` and `429` (for example `401 token_not_valid`), signs the user out and clears the tokens. Anything else keeps the session and reports a connection problem: no answer, a timeout, a redirect (a captive portal on hotel Wi-Fi), a server fault (5xx), `408`, `429`, a bad certificate, or an answer without an access token (the server never sends one, so a proxy or portal did).
 
 ### Retries on a weak connection
 - `GET` and `HEAD` requests, and any request with an `Idempotency-Key` header, are sent again after 1 s and then 3 s when there is no answer, a timeout, or `502`/`503`/`504`.

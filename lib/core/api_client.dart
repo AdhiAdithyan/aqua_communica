@@ -161,33 +161,29 @@ class AuthInterceptor extends Interceptor {
         data: {'refresh': refresh},
         options: noAuth(),
       );
-      // Not JSON (a captive portal's login page on hotel Wi-Fi, a proxy):
-      // the server did not answer, so keep the session.
-      if (res.data is! Map) return _Refresh.offline;
-      final body = res.data as Map;
+      // No usable token (a captive portal's page, a proxy's or firewall's
+      // JSON): the server never answers 200 without one, so this did not
+      // come from it. Keep the session; the next request refreshes again.
+      final body = res.data is Map ? res.data as Map : const {};
       final data = body['data'] is Map ? body['data'] as Map : body;
       final tokens = data['tokens'] is Map ? data['tokens'] as Map : data;
-      final access = tokens['access'] as String?;
-      if (access == null) {
-        // The server answered without a token: end the session for good,
-        // or the stored refresh token would sign the user back in on the
-        // next start.
-        await _tokens.clear();
-        return _Refresh.expired;
-      }
+      final access = tokens['access'];
+      if (access is! String || access.isEmpty) return _Refresh.offline;
       // Rotation: the server blacklists the old refresh token.
       await _tokens.save(access: access, refresh: tokens['refresh'] as String?);
       return _Refresh.ok;
     } on DioException catch (e) {
-      // A weak connection, a server fault (5xx), throttling (429) or a
-      // request timeout (408) passes: keep the session. Any other failure
-      // (a refusal, a 404, a bad certificate) will not get better by
-      // waiting, so the session ends.
+      // Only the server refusing (a 4xx other than 408 and 429) ends the
+      // session. No answer, a timeout, a redirect (a captive portal), a
+      // server fault (5xx) or throttling keeps it.
       final code = e.response?.statusCode;
-      if (RetryInterceptor.isTransient(e) ||
-          (code != null && (code >= 500 || code == 429 || code == 408))) {
-        return _Refresh.offline;
-      }
+      final refused =
+          code != null &&
+          code >= 400 &&
+          code < 500 &&
+          code != 408 &&
+          code != 429;
+      if (!refused) return _Refresh.offline;
       await _tokens.clear();
       return _Refresh.expired;
     }
