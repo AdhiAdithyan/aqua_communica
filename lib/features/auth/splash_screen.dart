@@ -56,12 +56,7 @@ class BrandHero extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    const IconTile(
-                      Icons.water_drop_outlined,
-                      color: Colors.white,
-                      background: Aqua.primary,
-                      size: 48,
-                    ),
+                    const AnimatedBrandMark(),
                     const Spacer(),
                     Container(
                       padding: const EdgeInsets.symmetric(

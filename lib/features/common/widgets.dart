@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'dart:async';
 
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
@@ -142,6 +144,101 @@ class BrandMark extends StatelessWidget {
     background: Aqua.primary,
     size: size,
   );
+}
+
+/// [BrandMark] with water moving in the drop, for the loading screen. The
+/// same drawing as the Android launch animation (launch_logo_animated.xml).
+/// Stands still when the phone asks for less motion.
+class AnimatedBrandMark extends StatefulWidget {
+  const AnimatedBrandMark({super.key, this.size = 48});
+  final double size;
+
+  @override
+  State<AnimatedBrandMark> createState() => _AnimatedBrandMarkState();
+}
+
+class _AnimatedBrandMarkState extends State<AnimatedBrandMark>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+    value: 0.5, // filled, where the Android launch animation ends
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _c.value = 0.5;
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: widget.size,
+    height: widget.size,
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      color: Aqua.primary,
+      borderRadius: BorderRadius.circular(widget.size * 0.3),
+    ),
+    child: CustomPaint(
+      painter: _DropWater(_c),
+      child: Icon(
+        Icons.water_drop_outlined,
+        color: Colors.white,
+        size: widget.size * 0.5,
+      ),
+    ),
+  );
+}
+
+class _DropWater extends CustomPainter {
+  _DropWater(this.t) : super(repaint: t);
+  final Animation<double> t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    // Inside of the drop outline (Icons.water_drop_outlined at half size).
+    final drop = Path()
+      ..moveTo(0.5 * s, 0.667 * s)
+      ..cubicTo(0.4306 * s, 0.667 * s, 0.375 * s, 0.6133 * s, 0.375 * s, 0.5371 * s)
+      ..cubicTo(0.375 * s, 0.4883 * s, 0.416 * s, 0.4238 * s, 0.5 * s, 0.3467 * s)
+      ..cubicTo(0.584 * s, 0.4238 * s, 0.625 * s, 0.4883 * s, 0.625 * s, 0.5371 * s)
+      ..cubicTo(0.625 * s, 0.6133 * s, 0.5694 * s, 0.667 * s, 0.5 * s, 0.667 * s)
+      ..close();
+    // Level: up and down once per cycle, highest in the middle.
+    final rise = (1 - math.cos(2 * math.pi * t.value)) / 2;
+    final surface = s * (0.62 - 0.12 * rise);
+    final water = Path()..moveTo(0, s);
+    for (var i = 0; i <= 32; i++) {
+      final x = i / 32;
+      water.lineTo(
+        x * s,
+        surface + s * 0.012 * math.sin(2 * math.pi * (x * 8 + t.value * 2)),
+      );
+    }
+    water
+      ..lineTo(s, s)
+      ..close();
+    canvas
+      ..save()
+      ..clipPath(drop)
+      ..drawPath(water, Paint()..color = Aqua.waterSurface)
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_DropWater old) => old.t != t;
 }
 
 /// App bar title in the design: brand mark, title, and a small subtitle.

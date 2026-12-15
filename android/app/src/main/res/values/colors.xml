@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Aqua.background and Aqua.primary in lib/features/common/theme.dart,
+         launch_water is Aqua.waterSurface -->
+    <color name="launch_background">#F4F8FA</color>
+    <color name="launch_mark">#006673</color>
+    <color name="launch_water">#7FC3CE</color>
+</resources>

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ splash icon: launch_logo with water rising in the drop.
+     Plays once; its length is windowSplashScreenAnimationDuration. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="288dp"
+            android:height="288dp"
+            android:viewportWidth="288"
+            android:viewportHeight="288">
+            <group
+                android:name="mark"
+                android:pivotX="144"
+                android:pivotY="144">
+                <path
+                    android:fillColor="@color/launch_mark"
+                    android:pathData="M118.4,80H169.6A38.4,38.4 0 0 1 208,118.4V169.6A38.4,38.4 0 0 1 169.6,208H118.4A38.4,38.4 0 0 1 80,169.6V118.4A38.4,38.4 0 0 1 118.4,80Z" />
+                <group>
+                    <clip-path android:pathData="M144 165.38C135.12 165.38 128 158.5 128 148.75C128 142.5 133.25 134.25 144 124.38C154.75 134.25 160 142.5 160 148.75C160 158.5 152.88 165.38 144 165.38Z" />
+                    <group
+                        android:name="water"
+                        android:translateY="24">
+                        <path
+                            android:fillColor="@color/launch_water"
+                            android:pathData="M112,144q4,-3 8,0t8,0q4,-3 8,0t8,0q4,-3 8,0t8,0q4,-3 8,0t8,0q4,-3 8,0t8,0V172H112Z" />
+                    </group>
+                </group>
+                <path
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M144 117.38C129.75 129.5 122.62 140 122.62 148.75C122.62 162.12 132.75 170.62 144 170.62C155.25 170.62 165.38 162.12 165.38 148.75C165.38 140 158.25 129.5 144 117.38ZM144 165.38C135.12 165.38 128 158.5 128 148.75C128 142.5 133.25 134.25 144 124.38C154.75 134.25 160 142.5 160 148.75C160 158.5 152.88 165.38 144 165.38ZM132.88 149.38C133.88 149.38 134.62 150 134.88 151C136 156.88 140.88 158.88 144.5 158.62C145.75 158.62 146.62 159.5 146.62 160.62C146.62 161.75 145.88 162.62 144.75 162.62C139.12 163 132.38 159.75 130.88 151.62C130.75 150.5 131.62 149.38 132.88 149.38Z" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="mark">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="300"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleX"
+                    android:valueFrom="0.85"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="300"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleY"
+                    android:valueFrom="0.85"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="water">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="800"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="translateY"
+                    android:startOffset="200"
+                    android:valueFrom="24"
+                    android:valueTo="0"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="800"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="translateX"
+                    android:startOffset="200"
+                    android:valueFrom="0"
+                    android:valueTo="-32"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>
