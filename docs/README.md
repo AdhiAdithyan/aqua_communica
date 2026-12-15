@@ -28,4 +28,4 @@ Documents for the AQUA COMMUNICA mobile app (Flutter, Android and iOS). They des
 - AQUA API specification v1.1 (`../aqua_kit/specs/`): data API (section 12), screen rules (section 15), Receiver Bluetooth (section 16).
 - AQUA phone–device interface v0.9 (`../aqua_kit/specs/AQUA_PHONE_DEVICE_INTERFACE_v0.9.md`): Bluetooth frames and result codes.
 - Briefs in `../aqua_kit/briefs/`.
-- The live server's APK API (`/AQUACOMMUNICA/apk-1/...`) for sign-in and device registration.
+- The live server's APK API (`/AQUACOMMUNICA/apk/...`) for sign-in and device registration.

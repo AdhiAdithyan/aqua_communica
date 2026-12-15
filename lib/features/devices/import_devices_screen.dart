@@ -13,7 +13,7 @@ enum _Status { sending, done, failed }
 
 /// Production: register many devices from a CSV or Excel sheet.
 /// Rows are checked first, then sent one by one to
-/// POST /AQUACOMMUNICA/apk-1/register-device/.
+/// POST /AQUACOMMUNICA/apk/register-device/.
 class ImportDevicesScreen extends ConsumerStatefulWidget {
   const ImportDevicesScreen({super.key, this.initial, this.fileName});
 

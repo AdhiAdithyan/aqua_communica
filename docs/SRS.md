@@ -62,7 +62,7 @@ The app is a client of the AQUA COMMUNICA server:
 - Bluetooth range to the Receiver for local control.
 
 ### 2.4 Constraints
-- The server is the source of truth: where the server differs from spec v1.1, the app follows the server (sign-in uses `apk-1/login/` with OTP, not spec `POST /auth/login`).
+- The server is the source of truth: where the server differs from spec v1.1, the app follows the server (sign-in uses `apk/login/` with OTP, not spec `POST /auth/login`).
 - The phone stores no device key. Each Bluetooth command needs the internet, because the server signs it.
 - Tokens are kept only in secure storage (Keychain or Android Keystore).
 

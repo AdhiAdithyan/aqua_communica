@@ -11,10 +11,10 @@ import '../core/token_store.dart';
 import 'models.dart';
 
 /// Live APK auth endpoints (AquaCommunica server, 9 Dec 2026):
-/// - POST /AQUACOMMUNICA/apk-1/login/            -> emails a 4-digit OTP
-/// - POST /AQUACOMMUNICA/apk-1/login/verify-otp/ -> user + tokens
-/// - POST /AQUACOMMUNICA/apk-1/logout/           -> blacklists refresh
-/// - POST /AQUACOMMUNICA/apk-1/register-device/  -> production role only
+/// - POST /AQUACOMMUNICA/apk/login/            -> emails a 4-digit OTP
+/// - POST /AQUACOMMUNICA/apk/login/verify-otp/ -> user + tokens
+/// - POST /AQUACOMMUNICA/apk/logout/           -> blacklists refresh
+/// - POST /AQUACOMMUNICA/apk/register-device/  -> production role only
 abstract class AuthRepository {
   /// Email + password sign-in. Returns the user when the server signs in
   /// directly (staff: no OTP), or null when it emailed an OTP (customers, and

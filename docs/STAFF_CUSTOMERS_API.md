@@ -68,7 +68,7 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 | `DELETE /customers/{id}/users/{userId}` | | 204 | 403 for the account holder (`parent_user`) |
 
 **Device assignment rules** (the app shows the server's message):
-- The serial number must belong to a device that production registered through `apk-1/register-device/`. Otherwise return 404: "No registered device has this serial number."
+- The serial number must belong to a device that production registered through `apk/register-device/`. Otherwise return 404: "No registered device has this serial number."
 - The `device_type` must match the registered type. Otherwise return 400.
 - A device already on another site returns 409 with `code: device_assigned`.
 - A site holds one TX, one GW and one RX. A second one returns 409 with `code: class_taken`: "This site already has a RX. Remove it first." Repeaters (FR) and pump controllers are not limited.
@@ -87,7 +87,7 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 | Receiver pump mode (CONFIG) | yes | 403 |
 | Pump START and STOP | yes | yes |
 
-Device registration (`apk-1/register-device/`) stays with `production`. The app hides what a role may not do, but the server must enforce this table itself.
+Device registration (`apk/register-device/`) stays with `production`. The app hides what a role may not do, but the server must enforce this table itself.
 
 ## Receiver pump mode over Bluetooth
 

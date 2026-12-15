@@ -46,7 +46,7 @@ class AppConfig {
   AppConfig._();
 
   /// Server origin, without a path. The APK auth endpoints live under
-  /// `/AQUACOMMUNICA/apk-1/`, the token refresh under `/AQUACOMMUNICA/web/core/`.
+  /// `/AQUACOMMUNICA/apk/`, the token refresh under `/AQUACOMMUNICA/web/core/`.
   static const apiOrigin = String.fromEnvironment(
     'API_ORIGIN',
     defaultValue: 'https://aqua.example.in',
@@ -78,7 +78,7 @@ class AppConfig {
     appFlavor ?? const String.fromEnvironment('APP_FLAVOR'),
   );
 
-  static const apkPrefix = '/AQUACOMMUNICA/apk-1';
+  static const apkPrefix = '/AQUACOMMUNICA/apk';
 
   static const refreshPath = '/AQUACOMMUNICA/web/core/token/refresh/';
 

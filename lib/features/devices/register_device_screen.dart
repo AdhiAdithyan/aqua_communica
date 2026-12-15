@@ -9,7 +9,7 @@ import '../common/theme.dart';
 import '../common/widgets.dart';
 import 'import_devices_screen.dart';
 
-/// Production line: POST /AQUACOMMUNICA/apk-1/register-device/.
+/// Production line: POST /AQUACOMMUNICA/apk/register-device/.
 class RegisterDeviceScreen extends ConsumerStatefulWidget {
   const RegisterDeviceScreen({super.key});
 

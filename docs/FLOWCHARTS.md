@@ -22,7 +22,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  S[Email + password] --> P[POST apk-1/login/]
+  S[Email + password] --> P[POST apk/login/]
   P --> R{Answer}
   R -- 409 / session_active --> Q{Sign out the<br/>other phone?}
   Q -- yes --> P2[POST login/ with force: true] --> R
@@ -169,7 +169,7 @@ flowchart LR
 ```mermaid
 flowchart TD
   A[Register tab] --> B{One or many?}
-  B -- one --> C[Type, serial, secret code,<br/>UUID, device UID] --> D[POST apk-1/register-device/]
+  B -- one --> C[Type, serial, secret code,<br/>UUID, device UID] --> D[POST apk/register-device/]
   D -- ok --> E[Registered this session list<br/>+ snackbar] --> C
   D -- error --> F[Field message] --> C
   B -- many --> G[Import CSV / Excel] --> H[Parse rows<br/>flag number cells, bad rows]

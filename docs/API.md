@@ -4,7 +4,7 @@ Every server call the app makes, with request and response shapes as the app rea
 
 | Group | Base path | Status |
 |---|---|---|
-| Sign-in and devices | `/AQUACOMMUNICA/apk-1` | Live on the server |
+| Sign-in and devices | `/AQUACOMMUNICA/apk` | Live on the server |
 | Token refresh | `/AQUACOMMUNICA/web/core/token/refresh/` | Live |
 | Tanks, alerts, pump commands | `DATA_API_PATH` (default `/api/v1`) | Spec v1.1 section 12. Pending on the server; `FakeAquaApi` serves the same shapes, except `ble-command`, which it refuses (501): Bluetooth control needs the real server |
 | Customers, sites, family | `DATA_API_PATH` | Pending; full contract in [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md); `FakeStaffApi` serves it |
@@ -47,7 +47,7 @@ List endpoints may return a bare array or `{"items": [...]}`.
 
 ## Sign-in and devices (APK API)
 
-### `POST /AQUACOMMUNICA/apk-1/login/`
+### `POST /AQUACOMMUNICA/apk/login/`
 No token.
 
 ```jsonc
@@ -64,15 +64,15 @@ No token.
 - `force: true` signs out the session on another phone; the app asks first when the server answers `409` or `code: "session_active"`.
 - If the OTP-pending response names a role the flavor does not allow, the app turns the account away before the OTP step.
 
-### `POST /AQUACOMMUNICA/apk-1/login/verify-otp/`
+### `POST /AQUACOMMUNICA/apk/login/verify-otp/`
 ```jsonc
 {"email": "…", "otp": "1234"}       // → {"data": {"user": AppUser, "tokens": {...}}}
 ```
 
-### `POST /AQUACOMMUNICA/apk-1/logout/`
+### `POST /AQUACOMMUNICA/apk/logout/`
 `{"refresh": "<token>"}`. Best effort: tokens are deleted on the phone whatever the answer.
 
-### `POST /AQUACOMMUNICA/apk-1/register-device/` (production)
+### `POST /AQUACOMMUNICA/apk/register-device/` (production)
 ```jsonc
 // request; "secert_code" is spelled this way by the server
 {"serial_number": "AQ-TX-2026-0001", "secert_code": "AB12CD34EF", "device_type": "transmitter",
