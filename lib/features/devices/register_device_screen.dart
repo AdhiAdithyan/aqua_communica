@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_error.dart';
 import '../../data/auth_repository.dart';
+import '../../data/device_import.dart';
 import '../../data/providers.dart';
 import '../common/theme.dart';
 import '../common/widgets.dart';
@@ -22,21 +23,19 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
   final _serial = TextEditingController();
   final _secret = TextEditingController();
   final _uuid = TextEditingController();
+  final _uid = TextEditingController();
   String _type = 'transmitter';
   bool _busy = false;
   Map<String, List<String>> _fieldErrors = const {};
   String? _error;
   final _done = <RegisteredDevice>[];
 
-  static final _uuidRe = RegExp(
-    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
-  );
-
   @override
   void dispose() {
     _serial.dispose();
     _secret.dispose();
     _uuid.dispose();
+    _uid.dispose();
     super.dispose();
   }
 
@@ -52,6 +51,7 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
           .read(authRepositoryProvider)
           .registerDevice(
             uuid: _uuid.text.trim(),
+            uid32: _uid.text.trim(),
             serialNumber: _serial.text.trim(),
             secretCode: _secret.text,
             deviceType: _type,
@@ -62,6 +62,7 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
         _serial.clear();
         _secret.clear();
         _uuid.clear();
+        _uid.clear();
       });
       if (mounted) {
         ScaffoldMessenger.of(
@@ -202,7 +203,7 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
                           : null,
                     ),
                     const SizedBox(height: 4),
-                    const FieldLabel('Device UUID (optional)'),
+                    const FieldLabel('Device UUID'),
                     TextFormField(
                       controller: _uuid,
                       maxLength: 36,
@@ -210,15 +211,35 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
                       decoration: InputDecoration(
                         hintText: '8-4-4-4-12 hex digits',
                         counterText: '', // keeps the limit, hides 0/100
-                        helperMaxLines: 2,
-                        helperText: 'Leave empty to let the server create one.',
                         errorText: _fe('uuid'),
                       ),
-                      validator: (v) =>
-                          (v != null &&
-                              v.trim().isNotEmpty &&
-                              !_uuidRe.hasMatch(v.trim()))
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'This field is required.'
+                          : !isDeviceUuid(v.trim())
                           ? 'Provide a valid device UUID.'
+                          : null,
+                    ),
+                    const SizedBox(height: 4),
+                    const FieldLabel('Device UID'),
+                    TextFormField(
+                      key: const Key('deviceUid'),
+                      controller: _uid,
+                      maxLength: 8,
+                      style: Aqua.monoMd,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: InputDecoration(
+                        hintText: '8 hex digits, e.g. 10000003',
+                        counterText: '', // keeps the limit, hides 0/8
+                        helperMaxLines: 2,
+                        helperText:
+                            'The ID the device uses on the air. It cannot be '
+                            'added to a site without it.',
+                        errorText: _fe('uid32'),
+                      ),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'This field is required.'
+                          : !isDeviceUid(v.trim())
+                          ? 'Provide the UID as 8 hex digits.'
                           : null,
                     ),
                     const SizedBox(height: 16),

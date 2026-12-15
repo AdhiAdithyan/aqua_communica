@@ -13,15 +13,16 @@ New AQUA COMMUNICA mobile app. Keep `../aqua_kit` cloned next to this folder: `a
 
 ## Flavors (`AppFlavor`, `lib/core/config.dart`)
 - `customer` (app id `in.co.softland.aquacommunica`, "AQUA COMMUNICA"): parent_user and child_user. Email + password on `apk-1/login/`, then the emailed OTP on `apk-1/login/verify-otp/` (the live server flow).
-- `staff` (app id suffix `.staff`, "AQUA Staff"): executive, dealer, production. Email + password, **no OTP**. Same `apk-1/login/`; signs in when the response has `data.tokens`. The live server still emails an OTP to every role, so until it skips OTP for staff, the app falls back to the OTP screen.
-- Production can also register devices in bulk from a CSV or .xlsx sheet (`lib/data/device_import.dart`): header `serial_number, secret_code, device_type, uuid` (uuid optional).
+- `staff` (app id suffix `.staff`, "AQUA Staff"): executive, dealer, dealer_executive, production. Email + password, **no OTP**. Same `apk-1/login/`; signs in when the response has `data.tokens`. The live server still emails an OTP to every role, so until it skips OTP for staff, the app falls back to the OTP screen.
+- Production can also register devices in bulk from a CSV or .xlsx sheet (`lib/data/device_import.dart`): header `serial_number, secret_code, device_type, uuid, device_uid` (all required). `device_uid` is sent as `uid32` (text, 8 hex digits); without it the server cannot add the device to a site.
 - After sign-in, an account the flavor does not allow is logged out and told to use the other app. If the OTP-pending `apk-1/login/` response names the role (`data.role` or `data.user.role`), the app turns the account away before the OTP step (`AuthRepository.pendingRole`).
 - With `USE_FAKE_AUTH=true` the demo session is kept in secure storage, so it survives an app restart.
 - Android: `--flavor customer|staff` is required.
 - iOS: schemes `customer` and `staff` use build configurations `Debug-`, `Release-` and `Profile-customer|staff`. The staff ones set bundle id `in.co.softland.aquacommunica.staff` and display name "AQUA Staff" (`APP_DISPLAY_NAME`, read by Info.plist). Every Runner configuration sets `FLAVOR` (the plain `Debug`, `Release` and `Profile` to `customer`), so an Xcode build or archive runs as its configuration's flavor even when `ios/Flutter/Generated.xcconfig` was last written for the other one. The plain `Runner` scheme builds the customer app. On iOS the flavor always comes from the build, so `--dart-define=APP_FLAVOR=...` has no effect there. Add a new build setting to the flavor configurations too, or `--flavor` builds miss it.
 
 ## Roles (server `CustomUser.Role`)
-superadmin (cannot log in to the app), executive, dealer, production, parent_user (customer), child_user.
+superadmin (cannot log in to the app), executive, dealer, dealer_executive, production, parent_user (customer), child_user, technician (neither app lets it in: the server gives it no customer data).
+- dealer_executive: same tabs as a dealer, view only (`canViewCustomers` without `canManageCustomers`); may start and stop pumps and acknowledge alerts.
 - production: Register device tab (`apk-1/register-device/`).
 - dealer, executive: My customers tab (allocated customers: sites, devices, pump and alarm settings, family users, Receiver pump mode over Bluetooth), Alerts, Nearby, Account. The API is pending on the server: contract in `docs/STAFF_CUSTOMERS_API.md`, served by `FakeStaffApi` until it exists.
 - customers: Tanks, Home, Alerts, Nearby, Account. Home is their own account (`GET /customers/me`): sites, devices, settings, family.

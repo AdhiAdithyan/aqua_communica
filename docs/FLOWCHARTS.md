@@ -47,7 +47,7 @@ flowchart TD
 ```mermaid
 flowchart LR
   U{Role} -- parent_user / child_user --> C[Tanks · Home · Alerts · Nearby · Account]
-  U -- dealer / executive --> D[Customers · Alerts · Nearby · Account]
+  U -- dealer / executive / dealer_executive --> D[Customers · Alerts · Nearby · Account]
   U -- production --> P[Register · Nearby · Account]
 ```
 
@@ -169,7 +169,7 @@ flowchart LR
 ```mermaid
 flowchart TD
   A[Register tab] --> B{One or many?}
-  B -- one --> C[Type, serial, secret code,<br/>optional UUID] --> D[POST apk-1/register-device/]
+  B -- one --> C[Type, serial, secret code,<br/>UUID, device UID] --> D[POST apk-1/register-device/]
   D -- ok --> E[Registered this session list<br/>+ snackbar] --> C
   D -- error --> F[Field message] --> C
   B -- many --> G[Import CSV / Excel] --> H[Parse rows<br/>flag number cells, bad rows]

@@ -34,8 +34,13 @@ abstract class AuthRepository {
   Future<AppUser> verifyOtp({required String email, required String otp});
   Future<void> logout();
   Future<AppUser?> restore();
+
+  /// [uuid]: the device's UUID; the server requires it. [uid32]: the 8 hex digit
+  /// UID the device uses on the air. Without it the server cannot put the
+  /// device on a site (409 `device_uid_missing`).
   Future<RegisteredDevice> registerDevice({
-    String? uuid,
+    required String uuid,
+    required String uid32,
     required String serialNumber,
     required String secretCode,
     required String deviceType,
@@ -183,13 +188,16 @@ class HttpAuthRepository implements AuthRepository {
 
   @override
   Future<RegisteredDevice> registerDevice({
-    String? uuid,
+    required String uuid,
+    required String uid32,
     required String serialNumber,
     required String secretCode,
     required String deviceType,
   }) async {
     final body = await _post('${AppConfig.apkPrefix}/register-device/', {
-      if (uuid != null && uuid.isNotEmpty) 'uuid': uuid,
+      'uuid': uuid,
+      // Text, not a number: the server refuses a JSON number here.
+      'uid32': uid32.toUpperCase(),
       'serial_number': serialNumber,
       // Field name is spelled this way by the server.
       'secert_code': secretCode,
@@ -308,7 +316,8 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<RegisteredDevice> registerDevice({
-    String? uuid,
+    required String uuid,
+    required String uid32,
     required String serialNumber,
     required String secretCode,
     required String deviceType,

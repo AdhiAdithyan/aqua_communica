@@ -334,6 +334,29 @@ void main() {
       await done(t);
     });
 
+    testWidgets('a dealer executive only views customers', (t) async {
+      await boot(t, 'dealer_executive@x.in');
+      await tap(t, find.text('Anil Kumar'));
+      expect(find.textContaining('Your dealer makes changes'), findsOneWidget);
+      expect(find.byKey(const Key('addSite')), findsNothing);
+      expect(find.byKey(const Key('addUser')), findsNothing);
+      await tap(t, find.text('Home – overhead tank'));
+      expect(find.textContaining('Only your dealer'), findsOneWidget);
+      expect(find.byKey(const Key('saveSettings')), findsNothing);
+      expect(find.byKey(const Key('assignDevice')), findsNothing);
+      expect(find.byKey(const Key('openTank')), findsOneWidget);
+      await done(t);
+    });
+
+    testWidgets('a technician is told the apps do not support the role', (
+      t,
+    ) async {
+      await boot(t, 'technician@x.in');
+      expect(find.textContaining('cannot sign in to the AQUA'), findsOneWidget);
+      expect(find.text('Customers'), findsNothing);
+      await done(t);
+    });
+
     testWidgets('untouched settings follow a re-fetch, edits are kept', (
       t,
     ) async {

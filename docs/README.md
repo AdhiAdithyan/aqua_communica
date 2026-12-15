@@ -20,7 +20,7 @@ Documents for the AQUA COMMUNICA mobile app (Flutter, Android and iOS). They des
 |---|---|---|
 | [Account holder](user-guides/ACCOUNT_HOLDER.md) | parent_user | AQUA COMMUNICA |
 | [Family member](user-guides/FAMILY_MEMBER.md) | child_user | AQUA COMMUNICA |
-| [Dealer and executive](user-guides/DEALER_EXECUTIVE.md) | dealer, executive | AQUA Staff |
+| [Dealer and executive](user-guides/DEALER_EXECUTIVE.md) | dealer, executive, dealer_executive | AQUA Staff |
 | [Production](user-guides/PRODUCTION.md) | production | AQUA Staff |
 
 ## Sources

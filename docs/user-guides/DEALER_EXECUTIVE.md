@@ -2,6 +2,8 @@
 
 For dealers and company executives (roles `dealer`, `executive`). You set up and look after the customers allocated to you: their sites, devices, pump and alarm settings, Receiver pump mode and family members.
 
+**Dealer executives** (role `dealer_executive`) use the same tabs to view their dealer's customers in their district. They can start and stop pumps and acknowledge alerts. Only the dealer changes sites, devices, settings, Receiver pump mode and family members, so those buttons are not shown.
+
 ## 1. Sign in
 1. Open **AQUA Staff** (not AQUA COMMUNICA).
 2. Enter your work email and password and tap **Sign in**. Staff need no code. (Until the server stops sending codes to staff, you may still be asked for the emailed code.)

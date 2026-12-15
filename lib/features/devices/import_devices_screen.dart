@@ -73,6 +73,7 @@ class _ImportDevicesScreenState extends ConsumerState<ImportDevicesScreen> {
         try {
           final d = await repo.registerDevice(
             uuid: r.uuid,
+            uid32: r.deviceUid,
             serialNumber: r.serialNumber,
             secretCode: r.secretCode,
             deviceType: r.deviceType,
@@ -132,7 +133,8 @@ class _ImportDevicesScreenState extends ConsumerState<ImportDevicesScreen> {
                 Text('Sheet format', style: t.titleMedium),
                 const SizedBox(height: 6),
                 Text(
-                  'First row: ${importColumns.join(', ')}. The uuid column is optional. '
+                  'First row: ${importColumns.join(', ')}. device_uid is '
+                  'the 8 hex digit UID the device uses on the air. '
                   'device_type can be transmitter, receiver, gateway, repeater_l1, repeater_l2, '
                   'pump_controller, or TX, RX, GW, FR1, FR2.',
                   style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),

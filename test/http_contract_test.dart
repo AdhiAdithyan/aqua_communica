@@ -346,6 +346,8 @@ void main() {
       await tokens.save(access: 'A1', refresh: 'R1');
       server.on('POST', '$apk/register-device/', (r) {
         expect(r.body, {
+          'uuid': '123e4567-e89b-12d3-a456-426614174000',
+          'uid32': '1000000A', // text, upper case
           'serial_number': 'device-001',
           'secert_code': '1234567890',
           'device_type': 'receiver',
@@ -365,6 +367,8 @@ void main() {
         );
       });
       final d = await auth.registerDevice(
+        uuid: '123e4567-e89b-12d3-a456-426614174000',
+        uid32: '1000000a',
         serialNumber: 'device-001',
         secretCode: '1234567890',
         deviceType: 'receiver',
@@ -392,6 +396,8 @@ void main() {
       );
       try {
         await auth.registerDevice(
+          uuid: '123e4567-e89b-12d3-a456-426614174000',
+          uid32: '10000001',
           serialNumber: 'd',
           secretCode: 's',
           deviceType: 'transmitter',
