@@ -74,7 +74,11 @@ class _SiteCard extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          TankGauge(level: view?.shownLevel, size: 72),
+          TankGauge(
+            level: view?.shownLevel,
+            size: 72,
+            filling: view?.flowShown ?? false,
+          ),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
