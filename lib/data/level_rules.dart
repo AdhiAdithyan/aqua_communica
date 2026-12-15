@@ -44,7 +44,8 @@ class LevelView {
     return BatteryLevel.ok;
   }
 
-  /// START is disabled at 100 %, on stale data, or during stop hold.
+  /// START is disabled at 100 %, on stale data, on a sensor fault, or during
+  /// stop hold.
   bool get canStart =>
       fresh &&
       !sensorFault &&

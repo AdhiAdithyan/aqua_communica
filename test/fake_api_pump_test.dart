@@ -77,4 +77,16 @@ void main() {
       throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)),
     );
   });
+
+  test('a demo customer sees only their own tanks and alerts', () async {
+    final staff = FakeStaffApi(delay: Duration.zero);
+    var customer = true;
+    final api = FakeAquaApi(staff: staff, customerView: () => customer);
+    expect([for (final s in await api.sites()) s.siteId], ['S1']);
+    expect({for (final a in await api.alerts()) a.siteId}, {'S1'});
+
+    // Staff see every customer's alerts.
+    customer = false;
+    expect({for (final a in await api.alerts()) a.siteId}, {'S1', 'S2', 'S3'});
+  });
 }

@@ -1,19 +1,23 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
+import 'api_error.dart';
 import 'config.dart';
 import 'token_store.dart';
 
 /// Called when the session cannot be refreshed: the UI goes back to login.
 typedef SessionExpired = void Function();
 
-/// Builds the dio client: Bearer token, one refresh at a time, one retry.
+/// Builds the dio client: Bearer token, one refresh at a time, and retries
+/// of safe requests on a weak connection ([retryDelays]).
 Dio buildDio({
   required TokenStore tokens,
   required SessionExpired onSessionExpired,
   String baseUrl = AppConfig.apiOrigin,
   HttpClientAdapter? adapter,
+  List<Duration> retryDelays = RetryInterceptor.defaultDelays,
 }) {
   final dio = Dio(
     BaseOptions(
@@ -25,7 +29,55 @@ Dio buildDio({
   );
   if (adapter != null) dio.httpClientAdapter = adapter;
   dio.interceptors.add(AuthInterceptor(dio, tokens, onSessionExpired));
+  dio.interceptors.add(RetryInterceptor(dio, delays: retryDelays));
   return dio;
+}
+
+/// Retries a request that failed on the way (no answer, timeout, or a
+/// 502/503/504 from a proxy) when sending it again is safe: GET and HEAD,
+/// or any request with an Idempotency-Key (the server runs it once).
+class RetryInterceptor extends Interceptor {
+  RetryInterceptor(this._dio, {this.delays = defaultDelays});
+
+  static const defaultDelays = [Duration(seconds: 1), Duration(seconds: 3)];
+  static const _attempt = 'retryAttempt';
+
+  final Dio _dio;
+  final List<Duration> delays;
+
+  static bool isTransient(DioException e) =>
+      ApiError.unreachable(e) ||
+      (e.type == DioExceptionType.badResponse &&
+          const {502, 503, 504}.contains(e.response?.statusCode));
+
+  static bool _safe(RequestOptions o) =>
+      o.method == 'GET' ||
+      o.method == 'HEAD' ||
+      o.headers.keys.any((k) => k.toLowerCase() == 'idempotency-key');
+
+  @override
+  Future<void> onError(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
+    final req = err.requestOptions;
+    final n = (req.extra[_attempt] as int?) ?? 0;
+    if (!isTransient(err) ||
+        !_safe(req) ||
+        n >= delays.length ||
+        // The token refresh got no answer: a resend would refresh again,
+        // possibly with a refresh token the server has already rotated.
+        req.extra[AuthInterceptor.refreshOffline] == true) {
+      return handler.next(err);
+    }
+    await Future<void>.delayed(delays[n]);
+    req.extra[_attempt] = n + 1;
+    try {
+      handler.resolve(await _dio.fetch(req));
+    } on DioException catch (e) {
+      handler.next(e);
+    }
+  }
 }
 
 class AuthInterceptor extends Interceptor {
@@ -36,9 +88,13 @@ class AuthInterceptor extends Interceptor {
   final SessionExpired _onExpired;
 
   /// Single-flight: every 401 waiting at the same time shares this refresh.
-  Future<bool>? _refreshing;
+  Future<_Refresh>? _refreshing;
 
   static const _skipAuth = 'skipAuth';
+
+  /// Set on a request that failed because its token refresh got no answer;
+  /// [RetryInterceptor] does not resend it.
+  static const refreshOffline = 'refreshOffline';
   static const _retried = 'retried';
 
   /// Mark a request that must go without a token (login, OTP, refresh).
@@ -67,17 +123,23 @@ class AuthInterceptor extends Interceptor {
     if (!is401 || req.extra[_skipAuth] == true || req.extra[_retried] == true) {
       return handler.next(err);
     }
-    final bool ok;
-    try {
-      ok = await (_refreshing ??= _refresh().whenComplete(
-        () => _refreshing = null,
-      ));
-    } on DioException catch (e) {
-      // The refresh did not reach a verdict (offline, timeout, 5xx): keep the
-      // session and report that problem, not the 401.
-      return handler.next(e);
+    final r = await (_refreshing ??= _refresh().whenComplete(
+      () => _refreshing = null,
+    ));
+    if (r == _Refresh.offline) {
+      // No answer, or a server fault, from the refresh endpoint: keep the
+      // session and report a connection problem; the next request
+      // refreshes again.
+      req.extra[refreshOffline] = true;
+      return handler.next(
+        DioException(
+          requestOptions: req,
+          type: DioExceptionType.connectionError,
+          error: 'Token refresh got no answer',
+        ),
+      );
     }
-    if (!ok) {
+    if (r == _Refresh.expired) {
       _onExpired();
       return handler.next(err);
     }
@@ -91,11 +153,19 @@ class AuthInterceptor extends Interceptor {
     }
   }
 
-  /// True with new tokens saved, false when the session is over. Throws the
-  /// [DioException] when the server could not decide; the tokens stay.
-  Future<bool> _refresh() async {
+  /// One rule for the refresh answer:
+  /// - a token: saved, the session goes on;
+  /// - the server refusing the token ([isRefusal]): signed out at once;
+  /// - the refresh token's own expiry has passed: signed out without asking,
+  ///   because the server would refuse it;
+  /// - anything else (no answer, a timeout, a bad certificate, a captive
+  ///   portal's page or redirect, 404, 407, 408, 429, 5xx, JSON without a
+  ///   token): the session is kept and the next request tries again. The
+  ///   refresh token's expiry bounds how long this can last.
+  Future<_Refresh> _refresh() async {
     final refresh = await _tokens.refresh;
-    if (refresh == null) return false;
+    if (refresh == null) return _Refresh.expired;
+    if (jwtExpired(refresh)) return _signOut();
     try {
       final res = await _dio.post(
         AppConfig.refreshPath,
@@ -105,17 +175,59 @@ class AuthInterceptor extends Interceptor {
       final body = res.data is Map ? res.data as Map : const {};
       final data = body['data'] is Map ? body['data'] as Map : body;
       final tokens = data['tokens'] is Map ? data['tokens'] as Map : data;
-      final access = tokens['access'] as String?;
-      if (access == null) return false;
+      final access = tokens['access'];
+      if (access is! String || access.isEmpty) return _Refresh.offline;
       // Rotation: the server blacklists the old refresh token.
       await _tokens.save(access: access, refresh: tokens['refresh'] as String?);
-      return true;
+      return _Refresh.ok;
     } on DioException catch (e) {
-      // Only the server turning the token down ends the session (it answers
-      // 401, or 400 for a malformed one).
-      if (!const {400, 401}.contains(e.response?.statusCode)) rethrow;
-      await _tokens.clear();
+      if (isRefusal(e.response)) return _signOut();
+      return _Refresh.offline;
+    }
+  }
+
+  /// The server refusing the refresh token: a 401 with a JSON body, or a
+  /// 400 or 403 whose JSON names `token_not_valid` or the `refresh` field
+  /// anywhere (SimpleJWT, or inside the server's `{success, message, …}`
+  /// envelope). A gateway's JSON 403 block page names neither.
+  static bool isRefusal(Response<dynamic>? r) {
+    final code = r?.statusCode;
+    final body = r?.data;
+    if (body is! Map) return false;
+    if (code == 401) return true;
+    if (code != 400 && code != 403) return false;
+    return _names(body);
+  }
+
+  static bool _names(Object? v) => switch (v) {
+    'token_not_valid' => true,
+    Map() => v.keys.contains('refresh') || v.values.any(_names),
+    List() => v.any(_names),
+    _ => false,
+  };
+
+  /// True when [jwt] carries an `exp` that has passed. A token that is not
+  /// a JWT, or has no `exp`, is not taken as expired.
+  static bool jwtExpired(String jwt, {DateTime? now}) {
+    final parts = jwt.split('.');
+    if (parts.length != 3) return false;
+    try {
+      final claims = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      final exp = claims is Map ? claims['exp'] : null;
+      if (exp is! num) return false;
+      final at = DateTime.fromMillisecondsSinceEpoch((exp * 1000).toInt());
+      return !(now ?? DateTime.now()).isBefore(at);
+    } on FormatException {
       return false;
     }
   }
+
+  Future<_Refresh> _signOut() async {
+    await _tokens.clear();
+    return _Refresh.expired;
+  }
 }
+
+enum _Refresh { ok, expired, offline }

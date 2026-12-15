@@ -15,23 +15,39 @@ class CustomerDetailScreen extends ConsumerWidget {
     super.key,
     required this.customerId,
     required this.name,
+    this.own = false,
   });
   final String customerId, name;
 
-  /// Refreshes this customer and the list. Uses the app's container, not
-  /// `ref`, because it runs after awaits that may outlive this screen.
+  /// The signed-in customer's own account (Home tab), not a staff view.
+  final bool own;
+
+  /// Refreshes this customer, the staff list and the customer's tanks. Uses
+  /// the app's container, not `ref`, because it runs after awaits that may
+  /// outlive this screen.
   void _changed(ProviderContainer c) {
     c.invalidate(customerProvider(customerId));
     c.invalidate(customersProvider);
+    c.invalidate(myAccountProvider);
+    c.invalidate(sitesProvider);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(customerProvider(customerId));
     final container = ProviderScope.containerOf(context, listen: false);
+    final role = ref.watch(currentUserProvider)?.role;
+    final editSites = role?.canEditSites ?? false;
+    final family = role?.canManageFamily ?? false;
     return Scaffold(
-      appBar: AppBar(title: AquaTitle(name, subtitle: 'Customer', mark: false)),
+      appBar: AppBar(
+        title: own
+            ? AquaTitle('My home', subtitle: name, mark: false)
+            : AquaTitle(name, subtitle: 'Customer', mark: false),
+      ),
       body: async.when(
+        // A failed refresh keeps the account shown, with a note.
+        skipError: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ErrorView(
           e,
@@ -42,6 +58,19 @@ class CustomerDetailScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
+              if (async.hasError) ...[
+                const OfflineNote(),
+                const SizedBox(height: 12),
+              ],
+              if (role == UserRole.childUser) ...[
+                const NoteBox(
+                  'You can see this account. Only the account holder can '
+                  'add sites, change devices and settings, or add family '
+                  'members.',
+                  icon: Icons.lock_outline,
+                ),
+                const SizedBox(height: 12),
+              ],
               _ContactCard(c),
               const SizedBox(height: 8),
               SectionHeader(
@@ -53,18 +82,19 @@ class CustomerDetailScreen extends ConsumerWidget {
                 _SiteCard(customer: c, site: s),
                 const SizedBox(height: 12),
               ],
-              OutlinedButton.icon(
-                key: const Key('addSite'),
-                onPressed: () async {
-                  final added = await showDialog<bool>(
-                    context: context,
-                    builder: (_) => _SiteDialog(customerId: c.id),
-                  );
-                  if (added == true) _changed(container);
-                },
-                icon: const Icon(Icons.add_location_alt_outlined),
-                label: const Text('Add site'),
-              ),
+              if (editSites)
+                OutlinedButton.icon(
+                  key: const Key('addSite'),
+                  onPressed: () async {
+                    final added = await showDialog<bool>(
+                      context: context,
+                      builder: (_) => _SiteDialog(customerId: c.id),
+                    );
+                    if (added == true) _changed(container);
+                  },
+                  icon: const Icon(Icons.add_location_alt_outlined),
+                  label: const Text('Add site'),
+                ),
               const SizedBox(height: 8),
               SectionHeader(
                 'App users',
@@ -80,6 +110,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                       _UserTile(
                         customerId: c.id,
                         user: u,
+                        canRemove: family,
                         onChanged: () => _changed(container),
                       ),
                     ],
@@ -87,18 +118,19 @@ class CustomerDetailScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              OutlinedButton.icon(
-                key: const Key('addUser'),
-                onPressed: () async {
-                  final added = await showDialog<bool>(
-                    context: context,
-                    builder: (_) => _UserDialog(customerId: c.id),
-                  );
-                  if (added == true) _changed(container);
-                },
-                icon: const Icon(Icons.person_add_alt),
-                label: const Text('Add family member'),
-              ),
+              if (family)
+                OutlinedButton.icon(
+                  key: const Key('addUser'),
+                  onPressed: () async {
+                    final added = await showDialog<bool>(
+                      context: context,
+                      builder: (_) => _UserDialog(customerId: c.id),
+                    );
+                    if (added == true) _changed(container);
+                  },
+                  icon: const Icon(Icons.person_add_alt),
+                  label: const Text('Add family member'),
+                ),
             ],
           ),
         ),
@@ -194,10 +226,12 @@ class _UserTile extends ConsumerStatefulWidget {
   const _UserTile({
     required this.customerId,
     required this.user,
+    required this.canRemove,
     required this.onChanged,
   });
   final String customerId;
   final CustomerUser user;
+  final bool canRemove;
   final VoidCallback onChanged;
 
   @override
@@ -259,7 +293,7 @@ class _UserTileState extends ConsumerState<_UserTile> {
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
-      trailing: holder
+      trailing: holder || !widget.canRemove
           ? null
           : _busy
           ? const SizedBox(

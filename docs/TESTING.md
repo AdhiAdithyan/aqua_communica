@@ -1,0 +1,78 @@
+# Testing
+
+## Automated tests
+
+Run everything:
+
+```
+flutter test        # 139 tests, about 20 s
+flutter analyze     # must show no errors or warnings (14 curly_braces infos are known)
+```
+
+| File | Covers |
+|---|---|
+| `api_client_test.dart` | Single-flight token refresh, rotation, sign-out on refusal, session kept on no answer or 5xx, retries (GET, keyed POST, limit) |
+| `api_error_test.dart` | Error envelopes (APK, spec, DRF), offline classification |
+| `http_contract_test.dart` | Exact paths, headers and bodies of the APK auth API and the spec data API |
+| `login_flow_test.dart` | Sign-in per flavor, OTP, production landing, stored staff session dropped, superadmin |
+| `e2e_app_test.dart` | Whole-app widget flows: login, OTP timer and resend, 409 session, tanks, history, alerts, pump, staff sign-in, production registration (dealer screens are in `customers_test.dart`) |
+| `customer_permissions_test.dart` | Role permission table; Home tab for the account holder and the family member; refresh failure keeps the account |
+| `customers_test.dart` | FakeStaffApi rules, Receiver CONFIG 0x03 flow, dealer UI |
+| `offline_test.dart` | Tank keeps its last reading with a note when a poll fails |
+| `pump_controller_test.dart` | Internet pump command: dropped poll, busy gateway, refusal, screen closed mid-poll |
+| `fake_api_pump_test.dart` | Demo server pump rules, idempotency, demo scoping |
+| `ble_pump_flow_test.dart` | Bluetooth START/STOP flow, challenge re-read, re-sign once, stray results, timeout |
+| `ble_messages_test.dart` | Bluetooth and scan error texts, ErrorView with Reconnect |
+| `rx_frames_test.dart` | AQRS / AQRA parsing, server frame check, result matching |
+| `tx_scanner_test.dart` | Advert classification (0x2ED0, legacy 0x01D9, AQRX- names) |
+| `level_rules_test.dart`, `level_bands_test.dart` | Spec section 15 screen rules and bands |
+| `device_import_test.dart` | CSV / xlsx import, number-cell guard, import screen |
+
+Tests use the fakes (`FakeAuthRepository`, `FakeAquaApi`, `FakeStaffApi`) and in-memory token storage. Widget tests set `ProviderScope(retry: noRetry)` where retry behaviour matters, as `main.dart` does.
+
+## Demo builds
+
+```
+flutter run --flavor customer --dart-define=USE_FAKE_AUTH=true
+flutter run --flavor staff    --dart-define=USE_FAKE_AUTH=true
+```
+
+| Email | Role | App | Sign-in |
+|---|---|---|---|
+| `customer@demo.in` | parent_user (Anil Kumar, account C1) | AQUA COMMUNICA | any password, OTP 1234 |
+| `family@demo.in` | child_user on account C1 | AQUA COMMUNICA | any password, OTP 1234 |
+| `dealer@demo.in` | dealer | AQUA Staff | any password |
+| `executive@demo.in` | executive | AQUA Staff | any password |
+| `production@demo.in` | production | AQUA Staff | any password |
+
+Demo rules: a site takes at most one TX, one GW and one RX (repeaters and pump controllers are not limited) and is complete with a TX and an RX; serials starting `USED` are on another site (409), `NONE` are not registered (404). Demo data makes no network calls, so weak-network behaviour is tested only by the automated tests. Demo data also refuses Bluetooth frame signing (501), so Bluetooth pump control and Receiver pump mode need `USE_FAKE_DATA=false` and the real server.
+
+## Manual test checklist
+
+Run on a phone or emulator for each flavor before a release.
+
+### Both apps
+- [ ] Each app's own roles sign in; the other app's roles get the "use the other app" message.
+- [ ] Session survives closing and reopening the app.
+- [ ] Log out asks first and returns to sign-in.
+- [ ] Nearby: deny the Bluetooth permission → plain message; allow → scan runs 20 s.
+
+### Customer app
+- [ ] Account holder: Tanks, Home, Alerts, Nearby, Account tabs.
+- [ ] Home: add a site, assign TX, GW, RX, settings save, the site appears under Tanks.
+- [ ] Live tank: level band, data age, Start / Stop shows the result.
+- [ ] History: 24 h and 7 days.
+- [ ] Alerts: only own tanks; Ack with note.
+- [ ] Add and remove a family member; the holder has no remove button.
+- [ ] Family member: Home read-only (note, greyed controls, no Add buttons); Start / Stop works.
+
+### Staff app
+- [ ] Dealer / executive: customer list and search, customer page, site set-up, alerts with customer names.
+- [ ] Production: register one device; import a CSV and an .xlsx sheet.
+
+### Real server and devices (not possible with demo data)
+- [ ] Weak network: turn on airplane mode while a tank is open → last reading stays with "No connection"; turn it off → it updates.
+- [ ] Pump command on a weak network reaches a result or the 70 s message, never a false failure.
+- [ ] Token expiry while offline does not sign the user out.
+- [ ] Bluetooth START / STOP next to a real Receiver; walk out of range → link lost + Reconnect.
+- [ ] Receiver pump mode: send and read-back.

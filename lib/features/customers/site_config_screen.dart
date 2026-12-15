@@ -24,6 +24,8 @@ class SiteConfigScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(customerProvider(customerId));
+    // Staff and the account holder edit; a family member only views.
+    final edit = ref.watch(currentUserProvider)?.role.canEditSites ?? false;
     final site = async.value?.sites
         .where((s) => s.siteId == siteId)
         .firstOrNull;
@@ -36,7 +38,8 @@ class SiteConfigScreen extends ConsumerWidget {
         ),
       ),
       body: switch ((async, site)) {
-        (AsyncError(:final error), _) => ErrorView(
+        // A failed refresh keeps the site shown, with a note.
+        (AsyncError(:final error), null) => ErrorView(
           error,
           onRetry: () => ref.invalidate(customerProvider(customerId)),
         ),
@@ -49,18 +52,30 @@ class SiteConfigScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _DetailsCard(customerId: customerId, site: s),
+              if (async.hasError) ...[
+                const OfflineNote(),
+                const SizedBox(height: 12),
+              ],
+              if (!edit) ...[
+                const NoteBox(
+                  'Only the account holder can change devices and '
+                  'settings.',
+                  icon: Icons.lock_outline,
+                ),
+                const SizedBox(height: 12),
+              ],
+              _DetailsCard(customerId: customerId, site: s, edit: edit),
               const SizedBox(height: 12),
-              _DevicesCard(customerId: customerId, site: s),
+              _DevicesCard(customerId: customerId, site: s, edit: edit),
               const SizedBox(height: 12),
               _SettingsCard(
                 key: ValueKey('settings-${s.siteId}'),
                 customerId: customerId,
                 site: s,
+                edit: edit,
               ),
               const SizedBox(height: 12),
-              _ReceiverCard(site: s),
-              const SizedBox(height: 12),
+              if (edit) ...[_ReceiverCard(site: s), const SizedBox(height: 12)],
               OutlinedButton.icon(
                 key: const Key('openTank'),
                 onPressed: s.missing.isNotEmpty
@@ -87,6 +102,8 @@ class SiteConfigScreen extends ConsumerWidget {
 void _changed(ProviderContainer c, String customerId) {
   c.invalidate(customerProvider(customerId));
   c.invalidate(customersProvider);
+  c.invalidate(myAccountProvider);
+  c.invalidate(sitesProvider);
 }
 
 ProviderContainer _container(BuildContext context) =>
@@ -121,9 +138,14 @@ class _CardTitle extends StatelessWidget {
 // ---- Details ------------------------------------------------------------------
 
 class _DetailsCard extends ConsumerWidget {
-  const _DetailsCard({required this.customerId, required this.site});
+  const _DetailsCard({
+    required this.customerId,
+    required this.site,
+    required this.edit,
+  });
   final String customerId;
   final CustomerSite site;
+  final bool edit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -135,18 +157,20 @@ class _DetailsCard extends ConsumerWidget {
           _CardTitle(
             Icons.place_outlined,
             'Site details',
-            trailing: TextButton(
-              key: const Key('editSite'),
-              onPressed: () async {
-                final c = _container(context);
-                final ok = await showDialog<bool>(
-                  context: context,
-                  builder: (_) => _EditSiteDialog(site: site),
-                );
-                if (ok == true) _changed(c, customerId);
-              },
-              child: const Text('Edit'),
-            ),
+            trailing: !edit
+                ? null
+                : TextButton(
+                    key: const Key('editSite'),
+                    onPressed: () async {
+                      final c = _container(context);
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (_) => _EditSiteDialog(site: site),
+                      );
+                      if (ok == true) _changed(c, customerId);
+                    },
+                    child: const Text('Edit'),
+                  ),
           ),
           const SizedBox(height: 8),
           Text(site.name, style: t.bodyLarge),
@@ -262,9 +286,14 @@ String _clsName(String cls) => switch (cls) {
 };
 
 class _DevicesCard extends ConsumerStatefulWidget {
-  const _DevicesCard({required this.customerId, required this.site});
+  const _DevicesCard({
+    required this.customerId,
+    required this.site,
+    required this.edit,
+  });
   final String customerId;
   final CustomerSite site;
+  final bool edit;
 
   @override
   ConsumerState<_DevicesCard> createState() => _DevicesCardState();
@@ -321,7 +350,10 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
           const SizedBox(height: 8),
           if (missing.isNotEmpty)
             NoteBox(
-              'Add ${missing.map(_clsName).join(', ')} to finish this site.',
+              widget.edit
+                  ? 'Add ${missing.map(_clsName).join(', ')} to finish this '
+                        'site.'
+                  : 'This site still needs ${missing.map(_clsName).join(', ')}.',
               icon: Icons.info_outline,
               tone: Tone.warning,
             ),
@@ -334,7 +366,9 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
                 [_clsName(d.cls), if (d.name != null) d.name!].join(' · '),
                 style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
               ),
-              trailing: _removing == d.uid
+              trailing: !widget.edit
+                  ? null
+                  : _removing == d.uid
                   ? const SizedBox(
                       width: 20,
                       height: 20,
@@ -346,20 +380,22 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
                       onPressed: _removing == null ? () => _remove(d) : null,
                     ),
             ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            key: const Key('assignDevice'),
-            onPressed: () async {
-              final c = _container(context);
-              final ok = await showDialog<bool>(
-                context: context,
-                builder: (_) => _AssignDialog(site: s),
-              );
-              if (ok == true) _changed(c, widget.customerId);
-            },
-            icon: const Icon(Icons.add_link),
-            label: const Text('Assign device'),
-          ),
+          if (widget.edit) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('assignDevice'),
+              onPressed: () async {
+                final c = _container(context);
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => _AssignDialog(site: s),
+                );
+                if (ok == true) _changed(c, widget.customerId);
+              },
+              icon: const Icon(Icons.add_link),
+              label: const Text('Assign device'),
+            ),
+          ],
         ],
       ),
     );
@@ -484,9 +520,11 @@ class _SettingsCard extends ConsumerStatefulWidget {
     super.key,
     required this.customerId,
     required this.site,
+    required this.edit,
   });
   final String customerId;
   final CustomerSite site;
+  final bool edit;
 
   @override
   ConsumerState<_SettingsCard> createState() => _SettingsCardState();
@@ -547,7 +585,8 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
         children: [
           const _CardTitle(Icons.tune, 'Pump & alarm settings'),
           const SizedBox(height: 12),
-          if (_s.validate() case final bad? when bad != _error) ...[
+          if (_s.validate() case final bad?
+              when widget.edit && bad != _error) ...[
             NoteBox(
               'The saved settings are out of range: $bad '
               'Change them here and save.',
@@ -574,8 +613,11 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
             max: 120,
             divisions: 23,
             label: '${_s.pumpMaxRunMin} min',
-            onChanged: (v) =>
-                setState(() => _s = _s.copyWith(pumpMaxRunMin: v.round())),
+            onChanged: !widget.edit
+                ? null
+                : (v) => setState(
+                    () => _s = _s.copyWith(pumpMaxRunMin: v.round()),
+                  ),
           ),
           const FieldLabel('Low-water alert'),
           const SizedBox(height: 6),
@@ -587,8 +629,9 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
               ButtonSegment(value: 50, label: Text('50 %')),
             ],
             selected: {_s.lowAlarmPct},
-            onSelectionChanged: (v) =>
-                setState(() => _s = _s.copyWith(lowAlarmPct: v.first)),
+            onSelectionChanged: !widget.edit
+                ? null
+                : (v) => setState(() => _s = _s.copyWith(lowAlarmPct: v.first)),
           ),
           const SizedBox(height: 16),
           FieldLabel(
@@ -602,24 +645,28 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
             max: 120,
             divisions: 22,
             label: '${_s.offlineAlertMin} min',
-            onChanged: (v) =>
-                setState(() => _s = _s.copyWith(offlineAlertMin: v.round())),
+            onChanged: !widget.edit
+                ? null
+                : (v) => setState(
+                    () => _s = _s.copyWith(offlineAlertMin: v.round()),
+                  ),
           ),
           if (_error != null) ...[
             NoteBox(_error!, icon: Icons.error_outline, tone: Tone.error),
             const SizedBox(height: 12),
           ],
-          FilledButton(
-            key: const Key('saveSettings'),
-            onPressed: _busy || !_dirty ? null : _save,
-            child: _busy
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(_dirty ? 'Save settings' : 'Saved'),
-          ),
+          if (widget.edit)
+            FilledButton(
+              key: const Key('saveSettings'),
+              onPressed: _busy || !_dirty ? null : _save,
+              child: _busy
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(_dirty ? 'Save settings' : 'Saved'),
+            ),
         ],
       ),
     );

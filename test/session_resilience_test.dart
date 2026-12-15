@@ -1,7 +1,6 @@
-// The app must survive closed screens, network blips and broken storage.
+// The app must survive closed screens, odd server replies and broken storage.
 import 'dart:async';
 
-import 'package:aqua_communica/core/api_error.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
 import 'package:aqua_communica/data/fake_aqua_api.dart';
 import 'package:aqua_communica/data/models.dart';
@@ -21,20 +20,13 @@ class SlowLevelApi extends FakeAquaApi {
   Future<TankLevel> level(String siteId) => gate.future;
 }
 
-class BlipApi extends FakeAquaApi {
-  int polls = 0;
+class OddReplyApi extends FakeAquaApi {
   @override
   Future<String> sendCommand(
     String rxUid,
     String cmd, {
     required String idempotencyKey,
-  }) async => 'C1';
-
-  @override
-  Future<CommandStatus> command(String cmdId) async {
-    if (++polls == 1) throw ApiError('No connection to the server.');
-    return CommandStatus(cmdId: cmdId, state: CommandState.done, res: 0);
-  }
+  }) async => throw TypeError();
 }
 
 void main() {
@@ -66,21 +58,14 @@ void main() {
     expect(errors, isEmpty);
   });
 
-  testWidgets('a network blip while polling does not fail the command', (
-    tester,
-  ) async {
-    final api = BlipApi();
+  test('an unexpected reply to a pump command ends the busy state', () async {
     final c = ProviderContainer(
-      overrides: [aquaApiProvider.overrideWithValue(api)],
+      overrides: [aquaApiProvider.overrideWithValue(OddReplyApi())],
     );
     addTearDown(c.dispose);
     final sub = c.listen(pumpProvider('50000001'), (_, _) {});
-    unawaited(c.read(pumpProvider('50000001').notifier).send('PUMP_START'));
-    await tester.pump(const Duration(seconds: 2));
-    expect(sub.read().busy, isTrue);
-    await tester.pump(const Duration(seconds: 2));
-    expect(api.polls, 2);
+    await c.read(pumpProvider('50000001').notifier).send('PUMP_START');
     expect(sub.read().busy, isFalse);
-    expect(sub.read().ok, isTrue);
+    expect(sub.read().ok, isFalse);
   });
 }

@@ -100,12 +100,7 @@ Future<(RxResult, RxConfig?)> runRxConfig(
     // Only the CONFIG answer: a pump result (auto-stop, an earlier STOP)
     // can arrive on the same characteristic meanwhile.
     final rawF = t.resultBytes
-        .where(
-          (v) =>
-              v.length == 12 &&
-              String.fromCharCodes(v.sublist(0, 4)) == 'AQRA' &&
-              v[5] == rxCmdConfig,
-        )
+        .where((v) => isResultFor(v, rxCmdConfig))
         .first
         .timeout(
           timeout,

@@ -5,7 +5,6 @@ import 'package:uuid/uuid.dart';
 
 import '../core/api_error.dart';
 import '../core/result_texts.dart';
-import 'aqua_api.dart';
 import 'models.dart';
 import 'providers.dart';
 
@@ -39,17 +38,32 @@ class PumpController extends Notifier<PumpUiState> {
       message: cmd == 'PUMP_START' ? 'Starting…' : 'Stopping…',
     );
     try {
-      final id = await _sendWithRetry(api, cmd, key);
+      // The HTTP client retries a dropped request with the same key.
+      final id = await api.sendCommand(rxUid, cmd, idempotencyKey: key);
       final deadline = DateTime.now().add(maxWait);
       while (DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(pollEvery);
         if (!ref.mounted) return;
+        // One poll (with its HTTP retries) must not run past the deadline.
+        final left = deadline.difference(DateTime.now());
+        if (left <= Duration.zero) break;
         final CommandStatus st;
         try {
-          st = await api.command(id);
+          st = await api.command(id).timeout(left);
+        } on TimeoutException {
+          break;
         } on ApiError catch (e) {
-          // A network blip says nothing about the command: ask again.
-          if (e.status != null) rethrow;
+          // The screen may have closed while the request was out.
+          if (!ref.mounted) return;
+          // The command was accepted; a weak connection or a busy gateway
+          // must not report it as failed. Keep asking until the deadline.
+          if (!e.offline && !const {502, 503, 504}.contains(e.status)) {
+            rethrow;
+          }
+          state = const PumpUiState(
+            busy: true,
+            message: 'Waiting for the connection…',
+          );
           continue;
         }
         if (!ref.mounted) return;
@@ -62,7 +76,12 @@ class PumpController extends Notifier<PumpUiState> {
         );
         return;
       }
-      if (ref.mounted) state = PumpUiState(ok: false, message: resultText(11));
+      if (!ref.mounted) return;
+      state = const PumpUiState(
+        ok: false,
+        message:
+            'No answer in time. Check the pump status before trying again.',
+      );
     } catch (e) {
       // Any failure, also an unexpected reply, must end the busy state.
       if (ref.mounted) {
@@ -73,16 +92,6 @@ class PumpController extends Notifier<PumpUiState> {
       }
     } finally {
       if (ref.mounted) ref.invalidate(levelProvider);
-    }
-  }
-
-  /// One retry on a network failure, with the SAME idempotency key.
-  Future<String> _sendWithRetry(AquaApi api, String cmd, String key) async {
-    try {
-      return await api.sendCommand(rxUid, cmd, idempotencyKey: key);
-    } on ApiError catch (e) {
-      if (e.status != null) rethrow;
-      return api.sendCommand(rxUid, cmd, idempotencyKey: key);
     }
   }
 }

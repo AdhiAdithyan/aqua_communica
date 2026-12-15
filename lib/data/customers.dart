@@ -191,6 +191,10 @@ abstract class StaffApi {
   Future<List<Customer>> customers();
   Future<Customer> customer(String id);
 
+  /// GET /customers/me: a customer's own account (for a family member, the
+  /// account they belong to).
+  Future<Customer> myAccount();
+
   Future<CustomerSite> addSite(
     String customerId, {
     required String name,
@@ -249,6 +253,12 @@ class HttpStaffApi implements StaffApi {
   @override
   Future<Customer> customer(String id) => _call(
     () => _dio.get('$_p/customers/$id'),
+    (d) => Customer.fromJson(d as Map),
+  );
+
+  @override
+  Future<Customer> myAccount() => _call(
+    () => _dio.get('$_p/customers/me'),
     (d) => Customer.fromJson(d as Map),
   );
 
@@ -493,6 +503,15 @@ class FakeStaffApi implements StaffApi {
     return _find(id).view;
   }
 
+  /// Demo: every customer account (customer@, family@) is Anil Kumar's.
+  static const demoAccountId = 'C1';
+
+  @override
+  Future<Customer> myAccount() => customer(demoAccountId);
+
+  /// The demo account's sites now, for FakeAquaApi's tank list.
+  List<CustomerSite> get demoAccountSites => _find(demoAccountId).sites;
+
   @override
   Future<CustomerSite> addSite(
     String customerId, {
@@ -557,7 +576,8 @@ class FakeStaffApi implements StaffApi {
     final (c, i) = _site(siteId);
     final o = c.sites[i];
     final cls = clsForType(deviceType);
-    if (cls != 'FR' && o.devices.any((d) => d.cls == cls)) {
+    // Repeaters and pump controllers are not limited (STAFF_CUSTOMERS_API.md).
+    if (cls != 'FR' && cls != 'PC' && o.devices.any((d) => d.cls == cls)) {
       throw ApiError(
         'This site already has a $cls. Remove it first.',
         status: 409,

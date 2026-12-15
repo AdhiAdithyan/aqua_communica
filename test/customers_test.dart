@@ -117,7 +117,7 @@ void main() {
       expect(list.first.matches('palakkad'), isFalse);
     });
 
-    test('assign device: one TX/GW/RX per site, repeaters free', () async {
+    test('assign device: one TX/GW/RX per site, repeaters and pump controllers free', () async {
       final d = await api.assignDevice(
         'S4',
         serialNumber: 'sn-tx-9',
@@ -139,6 +139,14 @@ void main() {
         serialNumber: 'F2',
         deviceType: 'repeater_l2',
       );
+      // Pump controllers are not limited either.
+      for (final sn in ['PC-1', 'PC-2']) {
+        await api.assignDevice(
+          'S4',
+          serialNumber: sn,
+          deviceType: 'pump_controller',
+        );
+      }
       await expectLater(
         api.assignDevice('S4', serialNumber: 'USED-1', deviceType: 'gateway'),
         throwsA(isA<ApiError>().having((e) => e.status, 'status', 409)),
@@ -148,7 +156,7 @@ void main() {
         throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)),
       );
       final site = (await api.customer('C4')).sites.single;
-      expect(site.devices.map((d) => d.cls), ['TX', 'FR', 'FR']);
+      expect(site.devices.map((d) => d.cls), ['TX', 'FR', 'FR', 'PC', 'PC']);
       await api.removeDevice('S4', d.uid);
       expect((await api.customer('C4')).sites.single.missing, contains('TX'));
     });

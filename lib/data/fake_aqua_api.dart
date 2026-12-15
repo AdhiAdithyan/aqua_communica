@@ -9,8 +9,10 @@ import 'models.dart';
 /// spec 16.4 so the result texts can be seen without hardware.
 class FakeAquaApi implements AquaApi {
   /// [staff]: the demo's staff data, so sites set up there have a tank and
-  /// take pump commands here too.
-  FakeAquaApi({DateTime Function()? clock, this.staff})
+  /// take pump commands here too. [customerView]: whether a customer is
+  /// signed in, who sees only the demo account's tanks and alerts (staff see
+  /// every customer's).
+  FakeAquaApi({DateTime Function()? clock, this.staff, this.customerView})
     : _now = clock ?? DateTime.now {
     _tanks = {
       'S1': _FakeTank(lvl: 50, ageS: 40, state: 'NORMAL', battMv: 3050),
@@ -60,6 +62,15 @@ class FakeAquaApi implements AquaApi {
 
   final DateTime Function() _now;
   final FakeStaffApi? staff;
+  final bool Function()? customerView;
+
+  /// Site ids a signed-in demo customer may see, or null for everything.
+  Set<String>? get _scope {
+    final s = staff;
+    if (s == null || customerView?.call() != true) return null;
+    return {for (final c in s.demoAccountSites) c.siteId};
+  }
+
   late final Map<String, _FakeTank> _tanks;
   late final List<Map<String, dynamic>> _alerts;
   final _cmds = <String, _FakeCmd>{};
@@ -129,9 +140,13 @@ class FakeAquaApi implements AquaApi {
     );
   }
 
+  /// The caller's tanks. With [staff] (the app's demo) these are the demo
+  /// account's sites, so a site added or changed on the Home tab shows here.
   @override
   Future<List<Site>> sites() async {
     await _lag();
+    final s = staff;
+    if (s != null) return [for (final c in s.demoAccountSites) c.asSite];
     return [for (final s in _sites) Site.fromJson(s)];
   }
 
@@ -190,7 +205,11 @@ class FakeAquaApi implements AquaApi {
   @override
   Future<List<AquaAlert>> alerts() async {
     await _lag();
-    return [for (final a in _alerts) AquaAlert.fromJson(a)];
+    final scope = _scope;
+    return [
+      for (final a in _alerts)
+        if (scope == null || scope.contains(a['siteId'])) AquaAlert.fromJson(a),
+    ];
   }
 
   @override
@@ -244,6 +263,7 @@ class FakeAquaApi implements AquaApi {
   }) async {
     throw ApiError(
       'Bluetooth pump control needs the real server (demo data is on).',
+      status: 501,
     );
   }
 }
