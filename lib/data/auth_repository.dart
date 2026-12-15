@@ -150,11 +150,24 @@ class HttpAuthRepository implements AuthRepository {
   @override
   Future<void> logout() async {
     final refresh = await _tokens.refresh;
+    Future<void> end(String token) =>
+        _post('${AppConfig.apkPrefix}/logout/', {'refresh': token});
     try {
-      if (refresh != null)
-        await _post('${AppConfig.apkPrefix}/logout/', {'refresh': refresh});
-    } on ApiError {
-      // Session already gone on the server: still clear locally.
+      if (refresh != null) {
+        try {
+          await end(refresh);
+        } on ApiError {
+          // An expired access token was refreshed on the way, which replaced
+          // the refresh token in the body: end the session with the new one,
+          // or the server keeps it open and the next login gets a 409.
+          final rotated = await _tokens.refresh;
+          if (rotated == null || rotated == refresh) rethrow;
+          await end(rotated);
+        }
+      }
+    } catch (_) {
+      // Session already gone on the server, no connection, or a reply without
+      // a body: still clear locally.
     } finally {
       await _tokens.clear();
       await _store.delete(key: _kUser);
@@ -221,14 +234,16 @@ class FakeAuthRepository implements AuthRepository {
   }) async {
     pendingRole = null;
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    if (password.isEmpty)
+    if (password.isEmpty) {
       throw ApiError('Invalid email or password.', status: 401);
-    if (password == 'wrong')
+    }
+    if (password == 'wrong') {
       throw ApiError(
         'Invalid email or password.',
         status: 401,
         code: 'authentication_failed',
       );
+    }
     // busy@… simulates an account logged in on another phone (HTTP 409).
     if (email.startsWith('busy') && !force) {
       throw ApiError(

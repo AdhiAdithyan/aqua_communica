@@ -36,8 +36,15 @@ Future<(RxResult, RxStatus)> runPumpCommand(
   );
   checkCommandFrame(frame, before.rxUid);
 
+  // Only the answer to this command: another result (an auto-stop, a CONFIG)
+  // can arrive on the same characteristic meanwhile.
   final resultF = t.resultBytes
-      .where((v) => v.length == 12)
+      .where(
+        (v) =>
+            v.length == 12 &&
+            String.fromCharCodes(v.sublist(0, 4)) == 'AQRA' &&
+            v[5] == cmd,
+      )
       .map(RxResult.parse)
       .first
       .timeout(

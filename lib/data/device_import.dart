@@ -84,8 +84,9 @@ ImportResult parseDeviceFile(String fileName, Uint8List bytes) {
     }
     if (name.endsWith('.xlsx')) {
       final book = Excel.decodeBytes(bytes);
-      if (book.tables.isEmpty)
+      if (book.tables.isEmpty) {
         return ImportResult(const [], error: 'The workbook has no sheets.');
+      }
       final sheet = book.tables.values.first;
       return parseDeviceRows([
         for (final r in sheet.rows) [for (final c in r) _cellText(c?.value)],
@@ -190,7 +191,8 @@ ImportResult parseDeviceRows(List<List<dynamic>> table) {
       ),
     );
   }
-  if (rows.isEmpty)
+  if (rows.isEmpty) {
     return ImportResult(const [], error: 'No device rows below the header.');
+  }
   return ImportResult(rows);
 }

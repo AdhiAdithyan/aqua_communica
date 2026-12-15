@@ -359,7 +359,8 @@ class _PumpCardState extends ConsumerState<_PumpCard> {
   @override
   void didUpdateWidget(covariant _PumpCard old) {
     super.didUpdateWidget(old);
-    _left = widget.v.l.pump.leftS;
+    // Only a new reading resets the countdown, not a rebuild with the old one.
+    if (!identical(old.v.l, widget.v.l)) _left = widget.v.l.pump.leftS;
   }
 
   @override

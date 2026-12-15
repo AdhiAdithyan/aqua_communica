@@ -83,7 +83,15 @@ class AuthNotifier extends Notifier<AuthState> {
   AuthRepository get _repo => ref.read(authRepositoryProvider);
 
   Future<void> _restore() async {
-    final u = await _repo.restore();
+    final AppUser? u;
+    try {
+      u = await _repo.restore();
+    } catch (_) {
+      // Unreadable secure storage (e.g. a backup restored on a new phone):
+      // sign in again instead of staying on the splash screen.
+      state = const SignedOut();
+      return;
+    }
     if (u == null) {
       state = const SignedOut();
     } else if (!ref.read(flavorProvider).allows(u.role)) {
@@ -161,8 +169,9 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   void expired() {
-    if (state is SignedIn)
+    if (state is SignedIn) {
       state = const SignedOut('Your session has ended. Please log in again.');
+    }
   }
 }
 
@@ -181,10 +190,12 @@ final currentUserProvider = Provider<AppUser?>((ref) {
 Stream<T> _poll<T>(Ref ref, Future<T> Function() fetch) {
   final c = StreamController<T>();
   Future<void> run() async {
+    // The screen can close while a fetch is in flight: drop that answer.
     try {
-      c.add(await fetch());
+      final v = await fetch();
+      if (!c.isClosed) c.add(v);
     } catch (e, s) {
-      c.addError(e, s);
+      if (!c.isClosed) c.addError(e, s);
     }
   }
 

@@ -52,6 +52,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 
   Future<void> _verify() async {
+    if (_busy) return; // typing the 4th digit again while verifying
     if (!RegExp(r'^\d{4}$').hasMatch(_otp.text)) {
       setState(() => _error = 'Enter the 4-digit code.');
       return;
@@ -81,7 +82,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 
   Future<void> _resend() async {
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       final codeSent = await widget.resend();
       if (!mounted) return;

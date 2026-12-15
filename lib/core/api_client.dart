@@ -67,9 +67,16 @@ class AuthInterceptor extends Interceptor {
     if (!is401 || req.extra[_skipAuth] == true || req.extra[_retried] == true) {
       return handler.next(err);
     }
-    final ok = await (_refreshing ??= _refresh().whenComplete(
-      () => _refreshing = null,
-    ));
+    final bool ok;
+    try {
+      ok = await (_refreshing ??= _refresh().whenComplete(
+        () => _refreshing = null,
+      ));
+    } on DioException catch (e) {
+      // The refresh did not reach a verdict (offline, timeout, 5xx): keep the
+      // session and report that problem, not the 401.
+      return handler.next(e);
+    }
     if (!ok) {
       _onExpired();
       return handler.next(err);
@@ -84,6 +91,8 @@ class AuthInterceptor extends Interceptor {
     }
   }
 
+  /// True with new tokens saved, false when the session is over. Throws the
+  /// [DioException] when the server could not decide; the tokens stay.
   Future<bool> _refresh() async {
     final refresh = await _tokens.refresh;
     if (refresh == null) return false;
@@ -101,7 +110,10 @@ class AuthInterceptor extends Interceptor {
       // Rotation: the server blacklists the old refresh token.
       await _tokens.save(access: access, refresh: tokens['refresh'] as String?);
       return true;
-    } on DioException {
+    } on DioException catch (e) {
+      // Only the server turning the token down ends the session (it answers
+      // 401, or 400 for a malformed one).
+      if (!const {400, 401}.contains(e.response?.statusCode)) rethrow;
       await _tokens.clear();
       return false;
     }

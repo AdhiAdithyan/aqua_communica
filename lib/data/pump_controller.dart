@@ -44,7 +44,15 @@ class PumpController extends Notifier<PumpUiState> {
       while (DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(pollEvery);
         if (!ref.mounted) return;
-        final st = await api.command(id);
+        final CommandStatus st;
+        try {
+          st = await api.command(id);
+        } on ApiError catch (e) {
+          // A network blip says nothing about the command: ask again.
+          if (e.status != null) rethrow;
+          continue;
+        }
+        if (!ref.mounted) return;
         if (st.state == CommandState.sent) continue;
         final res = st.state == CommandState.expired ? 11 : (st.res ?? 11);
         state = PumpUiState(
@@ -54,9 +62,15 @@ class PumpController extends Notifier<PumpUiState> {
         );
         return;
       }
-      state = PumpUiState(ok: false, message: resultText(11));
-    } on ApiError catch (e) {
-      if (ref.mounted) state = PumpUiState(ok: false, message: e.message);
+      if (ref.mounted) state = PumpUiState(ok: false, message: resultText(11));
+    } catch (e) {
+      // Any failure, also an unexpected reply, must end the busy state.
+      if (ref.mounted) {
+        state = PumpUiState(
+          ok: false,
+          message: e is ApiError ? e.message : 'Something went wrong: $e',
+        );
+      }
     } finally {
       if (ref.mounted) ref.invalidate(levelProvider);
     }

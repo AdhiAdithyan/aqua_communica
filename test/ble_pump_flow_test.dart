@@ -25,6 +25,9 @@ class FakeReceiver implements RxTransport {
   int _nonce = 1;
   final _results = StreamController<List<int>>.broadcast();
   final writes = <List<int>>[];
+
+  /// Sent before the answer, e.g. an auto-stop result.
+  List<int>? unrelated;
   static const uid = 0x50000001;
 
   List<int> get challenge => List.generate(8, (i) => (_nonce * 31 + i) & 0xFF);
@@ -78,6 +81,8 @@ class FakeReceiver implements RxTransport {
       }
     }
     _nonce++; // challenge changes after every command
+    final other = unrelated;
+    if (other != null) _results.add(other);
     scheduleMicrotask(
       () => _results.add([
         ...'AQRA'.codeUnits,
@@ -186,6 +191,14 @@ void main() {
     final api = SigningApi()..stale = true;
     final (r, _) = await runPumpCommand(FakeReceiver(), api, RxCmd.pumpStart);
     expect(resultText(r.result), 'Security check failed, try again');
+  });
+
+  test('a result for another command is not taken as the answer', () async {
+    final rx = FakeReceiver()
+      ..unrelated = [...'AQRA'.codeUnits, 1, RxCmd.pumpStop, 6, 0, 0, 0, 0, 0];
+    final (r, _) = await runPumpCommand(rx, SigningApi(), RxCmd.pumpStart);
+    expect(r.command, RxCmd.pumpStart);
+    expect(r.result, 0);
   });
 
   test('no answer within 5 s -> timeout', () async {

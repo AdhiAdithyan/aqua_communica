@@ -43,8 +43,9 @@ NearbyDevice? classify(ScanResult r) {
       return NearbyDevice(result: r, error: e.message);
     }
   }
-  if (msd.containsKey(companyLegacy))
+  if (msd.containsKey(companyLegacy)) {
     return NearbyDevice(result: r, legacy: true);
+  }
   final d = NearbyDevice(result: r);
   if (d.isReceiver) return d;
   return null;

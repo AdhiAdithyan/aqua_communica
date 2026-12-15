@@ -13,6 +13,9 @@ class FakeAdapter implements HttpClientAdapter {
   final seenKeys = <String?>[];
   bool refreshFails = false;
 
+  /// The refresh call gets this status (0: no connection) without a verdict.
+  int? refreshDown;
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions o,
@@ -30,11 +33,16 @@ class FakeAdapter implements HttpClientAdapter {
     if (o.path == AppConfig.refreshPath) {
       refreshCalls++;
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      if (refreshFails)
+      if (refreshDown == 0) {
+        throw DioException.connectionError(requestOptions: o, reason: 'down');
+      }
+      if (refreshDown != null) return json(refreshDown!, {'detail': 'down'});
+      if (refreshFails) {
         return json(401, {
           'success': false,
           'message': 'Token is invalid or expired',
         });
+      }
       return json(200, {'access': 'A2', 'refresh': 'R2'});
     }
     seenKeys.add(o.headers['Idempotency-Key'] as String?);
@@ -93,4 +101,25 @@ void main() {
     expect(expired, 1);
     expect(await tokens.refresh, isNull);
   });
+
+  for (final down in [0, 503]) {
+    test('refresh without a verdict ($down) keeps the session', () async {
+      server.refreshDown = down;
+      await expectLater(
+        dio.get('/a'),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.response?.statusCode,
+            'status',
+            down == 0 ? isNull : down,
+          ),
+        ),
+      );
+      expect(expired, 0);
+      expect(await tokens.refresh, 'R1');
+      // Back online: the same session works again.
+      server.refreshDown = null;
+      expect((await dio.get('/a')).statusCode, 200);
+    });
+  }
 }
