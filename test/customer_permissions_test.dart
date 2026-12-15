@@ -53,11 +53,32 @@ void main() {
       [
         UserRole.executive,
         UserRole.dealer,
+        UserRole.dealerExecutive,
         UserRole.parentUser,
         UserRole.childUser,
       ],
     );
     expect(UserRole.dealer.isCustomer, isFalse);
+    // A dealer executive sees the customers but changes nothing.
+    expect(UserRole.dealerExecutive.canViewCustomers, isTrue);
+    expect(UserRole.dealerExecutive.canEditSites, isFalse);
+    expect(UserRole.dealerExecutive.canManageFamily, isFalse);
+  });
+
+  test('server roles: names, saved session, which app', () {
+    for (final (name, role) in [
+      ('dealer_executive', UserRole.dealerExecutive),
+      ('technician', UserRole.technician),
+    ]) {
+      final u = AppUser.fromJson({'id': 1, 'email': 'a@b.in', 'role': name});
+      expect(u.role, role);
+      expect(AppUser.fromJson(u.toJson()).role, role);
+    }
+    expect(AppFlavor.staff.allows(UserRole.dealerExecutive), isTrue);
+    expect(AppFlavor.customer.allows(UserRole.dealerExecutive), isFalse);
+    for (final f in AppFlavor.values) {
+      expect(f.allows(UserRole.technician), isFalse);
+    }
   });
 
   group('Customer Home tab', () {

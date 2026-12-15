@@ -6,6 +6,7 @@ The AQUA Staff app has a **Customers** tab (screen title "My customers") for dea
 - **Auth:** `Authorization: Bearer <access>`, the same as the rest of the API.
 - **Roles:**
   - `dealer` and `executive`, for the customers allocated to them.
+  - `dealer_executive`, read only (plus pump start/stop and alert acknowledgement), for the dealer's customers in their district.
   - `parent_user` and `child_user`, for their own account only (see Customer access).
   - Every other role gets 403.
   - A customer or site that is not allocated to the caller, or not the caller's own, returns 403 (or 404, so its existence is not revealed).

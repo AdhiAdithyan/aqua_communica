@@ -253,7 +253,7 @@ final siteLabelsProvider = FutureProvider.autoDispose<Map<String, String>>((
   ref,
 ) async {
   final role = ref.watch(currentUserProvider)?.role;
-  if (role != null && role.canManageCustomers) {
+  if (role != null && role.canViewCustomers) {
     final list = await ref.watch(customersProvider.future);
     return {
       for (final c in list)

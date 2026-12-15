@@ -75,18 +75,23 @@ No token.
 ### `POST /AQUACOMMUNICA/apk-1/register-device/` (production)
 ```jsonc
 // request; "secert_code" is spelled this way by the server
-{"serial_number": "AQ-TX-2026-0001", "secert_code": "AB12CD34EF", "device_type": "transmitter", "uuid": "…"}  // uuid optional
+{"serial_number": "AQ-TX-2026-0001", "secert_code": "AB12CD34EF", "device_type": "transmitter",
+ "uuid": "123e4567-e89b-12d3-a456-426614174000", "uid32": "10000003"}
 
 // response
 {"success": true, "data": {"id": 42, "serial_number": "AQ-TX-2026-0001", "device_type": "transmitter"}}
 ```
 `device_type`: `transmitter`, `repeater_l1`, `repeater_l2`, `gateway`, `receiver`, `pump_controller`.
 
+- `uuid`: required and unique.
+- `uid32`: the UID the device uses on the air. Text of exactly 8 hex digits (a JSON number is refused), unique, not `00000000` or `FFFFFFFF`. The server accepts a device without it, but then refuses to add that device to a site (409 `device_uid_missing`), so the app requires it.
+- The response does not return `uid32` or `secert_code`.
+
 ### AppUser
 ```jsonc
 {"id": 7, "email": "anil.k@example.in", "first_name": "Anil", "last_name": "Kumar", "role": "parent_user"}
 ```
-`role`: `superadmin` (cannot use the app), `executive`, `dealer`, `production`, `parent_user`, `child_user`.
+`role`: `superadmin` (cannot use the app), `executive`, `dealer`, `dealer_executive` (views customers, see SRS 3.9), `production`, `parent_user`, `child_user`, `technician` (cannot use the app: the server gives this role no customer data).
 
 ## Tanks and alerts (spec v1.1 section 12)
 
@@ -180,7 +185,7 @@ Summary; shapes and rules are in [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md
 
 | Method and path | App action | Allowed |
 |---|---|---|
-| `GET /customers` | Staff customer list | dealer, executive |
+| `GET /customers` | Staff customer list | dealer, executive, dealer_executive |
 | `GET /customers/{id}` | Customer page | staff (allocated), the account's own users |
 | `GET /customers/me` | Home tab | parent_user, child_user |
 | `POST /customers/{id}/sites` | Add site | staff, parent_user |

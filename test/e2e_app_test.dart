@@ -414,16 +414,19 @@ void main() {
       expect(find.text('Alerts'), findsNothing);
 
       await tapKey(t, const Key('registerSubmit'));
-      expect(find.text('This field is required.'), findsNWidgets(2));
+      expect(find.text('This field is required.'), findsNWidgets(4));
 
       final fields = find.byType(TextFormField);
       await t.enterText(fields.at(0), 'SN-0001');
       await t.enterText(fields.at(1), '1234567890');
       await t.enterText(fields.at(2), 'not-a-uuid');
+      await t.enterText(fields.at(3), '00000000');
       await tapKey(t, const Key('registerSubmit'));
       expect(find.text('Provide a valid device UUID.'), findsOneWidget);
+      expect(find.text('Provide the UID as 8 hex digits.'), findsOneWidget);
 
       await t.enterText(fields.at(2), '11111111-2222-4333-8444-555555555555');
+      await t.enterText(fields.at(3), '20000001');
       await t.tap(find.text('Receiver').last); // product role chip
       await t.pumpAndSettle();
       await tapKey(t, const Key('registerSubmit'));
@@ -432,6 +435,8 @@ void main() {
 
       await t.enterText(fields.at(0), 'SN-0001');
       await t.enterText(fields.at(1), 'abc');
+      await t.enterText(fields.at(2), '11111111-2222-4333-8444-555555555556');
+      await t.enterText(fields.at(3), '20000002');
       await tapKey(t, const Key('registerSubmit'));
       expect(
         find.text('Device with this serial number already exists.'),

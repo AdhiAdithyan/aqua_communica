@@ -9,7 +9,7 @@ enum AppFlavor {
   /// Parent and child customers. Email + password, then an emailed OTP.
   customer,
 
-  /// Company executives, dealers and production. Email + password, no OTP.
+  /// Company executives, dealers, dealer executives and production. Email + password, no OTP.
   staff;
 
   static AppFlavor parse(String? s) => switch (s) {
@@ -32,6 +32,7 @@ enum AppFlavor {
     staff =>
       r == UserRole.executive ||
           r == UserRole.dealer ||
+          r == UserRole.dealerExecutive ||
           r == UserRole.production,
   };
 }

@@ -5,18 +5,27 @@ enum UserRole {
   superadmin,
   executive,
   dealer,
+
+  /// Works for one dealer, in one district. View-only on the server.
+  dealerExecutive,
   production,
   parentUser,
   childUser,
+
+  /// Known to the server, but it gives this role no customer data: neither
+  /// app lets it in.
+  technician,
   unknown;
 
   static UserRole parse(String? s) => switch (s) {
     'superadmin' => superadmin,
     'executive' => executive,
     'dealer' => dealer,
+    'dealer_executive' => dealerExecutive,
     'production' => production,
     'parent_user' => parentUser,
     'child_user' => childUser,
+    'technician' => technician,
     _ => unknown,
   };
 
@@ -24,16 +33,21 @@ enum UserRole {
     superadmin => 'Super admin',
     executive => 'Company executive',
     dealer => 'Dealer',
+    dealerExecutive => 'Dealer executive',
     production => 'Production',
     parentUser => 'Customer',
     childUser => 'Customer (family member)',
+    technician => 'Technician',
     unknown => 'User',
   };
 
   /// Only the production role may register devices (APK register-device).
   bool get canRegisterDevices => this == production;
 
-  /// Dealers and executives see and set up the customers allocated to them.
+  /// See the customers allocated to them. A dealer executive only views.
+  bool get canViewCustomers => canManageCustomers || this == dealerExecutive;
+
+  /// Dealers and executives also set up the customers allocated to them.
   bool get canManageCustomers => this == dealer || this == executive;
 
   /// Customer accounts: the holder (parent_user) and family (child_user).
@@ -41,7 +55,7 @@ enum UserRole {
 
   /// Start and stop pumps (internet or Bluetooth): staff and customers.
   /// Production only registers devices.
-  bool get canControlPumps => canManageCustomers || isCustomer;
+  bool get canControlPumps => canViewCustomers || isCustomer;
 
   /// Add and rename sites, assign and remove devices, change the pump and
   /// alarm settings and the Receiver pump mode: staff for their customers,
@@ -86,6 +100,7 @@ class AppUser {
     'role': switch (role) {
       UserRole.parentUser => 'parent_user',
       UserRole.childUser => 'child_user',
+      UserRole.dealerExecutive => 'dealer_executive',
       _ => role.name,
     },
   };

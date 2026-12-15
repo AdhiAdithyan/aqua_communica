@@ -51,8 +51,10 @@ The app is a client of the AQUA COMMUNICA server:
 | child_user (family member) | AQUA COMMUNICA | Views the account; may start and stop the pump only |
 | dealer | AQUA Staff | Sets up and looks after allocated customers |
 | executive | AQUA Staff | Same as dealer |
+| dealer_executive | AQUA Staff | Views the dealer's customers in their district; may start and stop pumps and acknowledge alerts, changes nothing else |
 | production | AQUA Staff | Registers devices, one at a time or from a sheet |
 | superadmin | none | Cannot sign in to the app |
+| technician | none | Cannot sign in to the app; the server gives this role no customer data |
 
 ### 2.3 Operating environment
 - Android (min SDK from Flutter defaults) and iOS phones with Bluetooth Low Energy.
@@ -90,7 +92,7 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 | Id | Requirement |
 |---|---|
 | F-NAV-1 | Customers shall see the tabs Tanks, Home, Alerts, Nearby, Account. |
-| F-NAV-2 | Dealers and executives shall see Customers (screen title My customers), Alerts, Nearby, Account. |
+| F-NAV-2 | Dealers, executives and dealer executives shall see Customers (screen title My customers), Alerts, Nearby, Account. |
 | F-NAV-3 | Production shall see Register, Nearby, Account. |
 
 ### 3.3 Tanks and live level (spec section 15)
@@ -149,9 +151,10 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 
 | Id | Requirement |
 |---|---|
-| F-REG-1 | Production shall register one device: type, serial number, secret code of up to 10 characters, optional UUID. |
-| F-REG-2 | Production shall register many devices from a CSV or .xlsx sheet with header `serial_number, secret_code, device_type, uuid` (uuid optional), with a per-row result. |
-| F-REG-3 | Cells an .xlsx stores as numbers in `serial_number` or `secret_code` shall be flagged, not registered (a leading zero may be lost). |
+| F-REG-1 | Production shall register one device: type, serial number, secret code of up to 10 characters, UUID, and device UID (8 hex digits, not `00000000` or `FFFFFFFF`). All are required. |
+| F-REG-2 | Production shall register many devices from a CSV or .xlsx sheet with header `serial_number, secret_code, device_type, uuid, device_uid` (all required), with a per-row result. |
+| F-REG-3 | Cells an .xlsx stores as numbers in `serial_number`, `secret_code` or `device_uid` shall be flagged, not registered (the value may have changed, for example a lost leading zero). |
+| F-REG-4 | A row that repeats the serial number, UUID or device UID of an earlier row shall be flagged, not registered. |
 
 ### 3.9 Permissions
 
@@ -167,7 +170,9 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 | Receiver pump mode over Bluetooth | | ✓ | ✓ | |
 | Add and remove family members | | ✓ | ✓ | |
 
-Defined in `UserRole` (`lib/data/models.dart`): `canRegisterDevices`, `canManageCustomers`, `isCustomer`, `canControlPumps`, `canEditSites`, `canManageFamily`.
+A `dealer_executive` sees the dealer's customers, tanks, history and alerts, and may start and stop pumps and acknowledge alerts. Every other change is the dealer's, and the app shows those pages as view only.
+
+Defined in `UserRole` (`lib/data/models.dart`): `canRegisterDevices`, `canViewCustomers`, `canManageCustomers`, `isCustomer`, `canControlPumps`, `canEditSites`, `canManageFamily`.
 
 The Nearby tab is on every role's bar. Production sees Receivers there but cannot open them (`canControlPumps`); family members get pump control only. The server must still refuse `ble-command` for production and CONFIG for child_user.
 

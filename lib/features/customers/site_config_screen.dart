@@ -24,8 +24,10 @@ class SiteConfigScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(customerProvider(customerId));
-    // Staff and the account holder edit; a family member only views.
-    final edit = ref.watch(currentUserProvider)?.role.canEditSites ?? false;
+    // Dealers, executives and the account holder edit; a family member and a
+    // dealer executive only view.
+    final role = ref.watch(currentUserProvider)?.role;
+    final edit = role?.canEditSites ?? false;
     final site = async.value?.sites
         .where((s) => s.siteId == siteId)
         .firstOrNull;
@@ -57,9 +59,11 @@ class SiteConfigScreen extends ConsumerWidget {
                 const SizedBox(height: 12),
               ],
               if (!edit) ...[
-                const NoteBox(
-                  'Only the account holder can change devices and '
-                  'settings.',
+                NoteBox(
+                  role == UserRole.dealerExecutive
+                      ? 'Only your dealer can change devices and settings.'
+                      : 'Only the account holder can change devices and '
+                            'settings.',
                   icon: Icons.lock_outline,
                 ),
                 const SizedBox(height: 12),

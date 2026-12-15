@@ -9,7 +9,7 @@
 | Flavor | App name | Android application id | iOS bundle id | Roles |
 |---|---|---|---|---|
 | `customer` | AQUA COMMUNICA | `in.co.softland.aquacommunica` | `in.co.softland.aquacommunica` | parent_user, child_user |
-| `staff` | AQUA Staff | `in.co.softland.aquacommunica.staff` | `in.co.softland.aquacommunica.staff` | executive, dealer, production |
+| `staff` | AQUA Staff | `in.co.softland.aquacommunica.staff` | `in.co.softland.aquacommunica.staff` | executive, dealer, dealer_executive, production |
 
 - Android: `--flavor customer|staff` is required.
 - iOS: schemes `customer` and `staff`, build configurations `Debug-`, `Release-`, `Profile-customer|staff`. Every configuration sets `FLAVOR`; the plain `Runner` scheme builds the customer app. On iOS the flavor always comes from the build, so `--dart-define=APP_FLAVOR` has no effect there.

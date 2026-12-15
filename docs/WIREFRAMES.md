@@ -381,9 +381,11 @@ Account holder and staff:
 │ │ (Repeater FR#2) ( Pump ctrl )  │ │
 │ │ Serial number  # ▭ AQ-TX-2026-…│ │
 │ │ Secret code    🔑 ▭ 10-char    │ │
-│ │ Device UUID (optional) ▭       │ │
-│ │ Leave empty to let the server  │ │
-│ │ create one.                    │ │
+│ │ Device UUID    ▭ 8-4-4-4-12 hex│ │
+│ │ Device UID     ▭ 8 hex digits  │ │
+│ │ The ID the device uses on the  │ │
+│ │ air. It cannot be added to a   │ │
+│ │ site without it.               │ │
 │ │ ┌ ! server message (non-field)┐│ │
 │ │ [         🛡 Register         ]│ │
 │ └────────────────────────────────┘ │
@@ -505,7 +507,7 @@ Account holder and staff:
         │        [Cancel] [Log out]  │
         └────────────────────────────┘
 ```
-- **Role labels:** Customer, Customer (family member), Dealer, Company executive, Production.
+- **Role labels:** Customer, Customer (family member), Dealer, Dealer executive, Company executive, Production.
 - **Demo data card:** shows whenever `USE_FAKE_DATA` is on, which is the default.
 - **Staff log-out text:** "You will need your password to sign in again."
 

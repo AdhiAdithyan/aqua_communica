@@ -9,14 +9,15 @@ import 'auth_repository.dart' show deviceTypes;
 /// One device row from an imported CSV / Excel sheet (production line).
 ///
 /// Columns, matched by header name (any case, spaces or underscores):
-/// `serial_number`, `secret_code`, `device_type`, `uuid` (optional).
+/// `serial_number`, `secret_code`, `device_type`, `uuid`, `device_uid`.
 class ImportRow {
   ImportRow({
     required this.line,
     required this.serialNumber,
     required this.secretCode,
     required this.deviceType,
-    this.uuid,
+    required this.uuid,
+    required this.deviceUid,
     this.error,
   });
 
@@ -26,7 +27,10 @@ class ImportRow {
 
   /// Server value (`transmitter`, `receiver`, ...) or the raw text when unknown.
   final String deviceType;
-  final String? uuid;
+  final String uuid;
+
+  /// The 8 hex digit UID the device uses on the air (server field `uid32`).
+  final String deviceUid;
 
   /// Why this row cannot be sent; null when it is valid.
   final String? error;
@@ -42,11 +46,25 @@ class ImportResult {
   final String? error;
 }
 
-const importColumns = ['serial_number', 'secret_code', 'device_type', 'uuid'];
+const importColumns = [
+  'serial_number',
+  'secret_code',
+  'device_type',
+  'uuid',
+  'device_uid',
+];
 
 final _uuidRe = RegExp(
   r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
 );
+final _uidRe = RegExp(r'^[0-9a-fA-F]{8}$');
+
+/// 8-4-4-4-12 hex digits.
+bool isDeviceUuid(String s) => _uuidRe.hasMatch(s);
+
+/// 8 hex digits; all zeros and all ones are not device UIDs (server rule).
+bool isDeviceUid(String s) =>
+    _uidRe.hasMatch(s) && s != '00000000' && s.toUpperCase() != 'FFFFFFFF';
 
 /// Device type from a key (`transmitter`), the form label (`Transmitter (TX)`)
 /// or a short code (`TX`, `RX`, `GW`, `FR1`, `FR2`, `PC`).
@@ -129,7 +147,7 @@ ImportResult parseDeviceRows(List<List<dynamic>> table) {
   final header = [for (final h in table.first) norm(h)];
   final col = {for (final c in importColumns) c: header.indexOf(c)};
   final missing = [
-    for (final c in importColumns.take(3))
+    for (final c in importColumns)
       if (col[c]! < 0) c,
   ];
   if (missing.isNotEmpty) {
@@ -137,7 +155,7 @@ ImportResult parseDeviceRows(List<List<dynamic>> table) {
       const [],
       error:
           'Missing column${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}. '
-          'The first row must name: ${importColumns.join(', ')} (uuid is optional).',
+          'The first row must name: ${importColumns.join(', ')}.',
     );
   }
 
@@ -152,7 +170,7 @@ ImportResult parseDeviceRows(List<List<dynamic>> table) {
   }
 
   final rows = <ImportRow>[];
-  final seen = <String>{};
+  final seen = <String>{}, seenUuids = <String>{}, seenUids = <String>{};
   for (var i = 1; i < table.length; i++) {
     final r = table[i];
     if (r.every((v) => '${v ?? ''}'.trim().isEmpty)) continue;
@@ -160,6 +178,7 @@ ImportResult parseDeviceRows(List<List<dynamic>> table) {
     final secret = cell(r, 'secret_code');
     final typeRaw = cell(r, 'device_type');
     final uuid = cell(r, 'uuid');
+    final uid = cell(r, 'device_uid');
     final type = parseDeviceType(typeRaw);
     final error = serial.isEmpty
         ? 'Serial number is missing.'
@@ -175,10 +194,24 @@ ImportResult parseDeviceRows(List<List<dynamic>> table) {
               'values again.'
         : type == null
         ? 'Unknown device type "$typeRaw".'
-        : uuid.isNotEmpty && !_uuidRe.hasMatch(uuid)
+        : uuid.isEmpty
+        ? 'Device UUID is missing.'
+        : !isDeviceUuid(uuid)
         ? 'Not a valid device UUID.'
+        : uid.isEmpty
+        ? 'Device UID is missing.'
+        // Excel reads a typed 1000E004 as the number 10000000.
+        : isNumber(r, 'device_uid')
+        ? 'Device UID is stored as a number, so it may have changed. Format '
+              'the column as Text and type the values again.'
+        : !isDeviceUid(uid)
+        ? 'Not a valid device UID (8 hex digits).'
         : !seen.add(serial)
         ? 'Serial number repeats an earlier row.'
+        : !seenUuids.add(uuid.toLowerCase())
+        ? 'Device UUID repeats an earlier row.'
+        : !seenUids.add(uid.toUpperCase())
+        ? 'Device UID repeats an earlier row.'
         : null;
     rows.add(
       ImportRow(
@@ -186,7 +219,8 @@ ImportResult parseDeviceRows(List<List<dynamic>> table) {
         serialNumber: serial,
         secretCode: secret,
         deviceType: type ?? typeRaw,
-        uuid: uuid.isEmpty ? null : uuid,
+        uuid: uuid,
+        deviceUid: uid,
         error: error,
       ),
     );
