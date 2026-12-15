@@ -481,7 +481,9 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
                 labelText: 'Serial number',
                 helperText: 'As registered by production',
               ),
-              onSubmitted: (_) => _save(),
+              onSubmitted: (_) {
+                if (!_busy) _save();
+              },
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),

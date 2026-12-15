@@ -82,8 +82,14 @@ class PumpController extends Notifier<PumpUiState> {
         message:
             'No answer in time. Check the pump status before trying again.',
       );
-    } on ApiError catch (e) {
-      if (ref.mounted) state = PumpUiState(ok: false, message: e.message);
+    } catch (e) {
+      // Any failure, also an unexpected reply, must end the busy state.
+      if (ref.mounted) {
+        state = PumpUiState(
+          ok: false,
+          message: e is ApiError ? e.message : 'Something went wrong: $e',
+        );
+      }
     } finally {
       if (ref.mounted) ref.invalidate(levelProvider);
     }

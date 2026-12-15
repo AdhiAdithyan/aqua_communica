@@ -200,7 +200,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               validator: (v) => (v == null || v.isEmpty)
                                   ? 'Enter your password.'
                                   : null,
-                              onFieldSubmitted: (_) => _submit(),
+                              onFieldSubmitted: (_) {
+                                // The button is disabled while busy; the
+                                // keyboard's Done key is not.
+                                if (!_busy) _submit();
+                              },
                             ),
                           ],
                           const SizedBox(height: 6),

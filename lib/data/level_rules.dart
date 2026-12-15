@@ -56,8 +56,9 @@ class LevelView {
     if (sensorFault) return 'Sensor fault – check probes';
     if (!fresh) return 'No fresh level data';
     if (l.lvl == 100) return 'Tank is full';
-    if (l.pump.phase == PumpPhase.stopping)
+    if (l.pump.phase == PumpPhase.stopping) {
       return 'Pump is in stop hold, try later';
+    }
     return null;
   }
 }

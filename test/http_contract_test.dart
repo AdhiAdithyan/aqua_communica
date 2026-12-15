@@ -291,6 +291,31 @@ void main() {
       expect(await auth.restore(), isNull);
     });
 
+    test('logout after the access token expired ends the session', () async {
+      await tokens.save(access: 'A1', refresh: 'R1');
+      final ended = <Object?>[];
+      server.on('POST', '$apk/logout/', (r) {
+        if (r.headers['Authorization'] != 'Bearer A2') {
+          return (401, {'success': false, 'message': 'Token expired'});
+        }
+        final token = (r.body as Map)['refresh'];
+        // R1 was blacklisted by the rotation.
+        if (token != 'R2') {
+          return (400, {'success': false, 'message': 'Validation failed.'});
+        }
+        ended.add(token);
+        return (200, {'success': true, 'data': null});
+      });
+      server.on(
+        'POST',
+        AppConfig.refreshPath,
+        (_) => (200, {'access': 'A2', 'refresh': 'R2'}),
+      );
+      await auth.logout();
+      expect(ended, ['R2']);
+      expect(await tokens.refresh, isNull);
+    });
+
     test(
       'logout still clears locally when the server says the token is dead',
       () async {

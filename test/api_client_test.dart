@@ -71,12 +71,13 @@ class FakeAdapter implements HttpClientAdapter {
       if (refreshStatus case final code?) {
         return json(code, {'detail': 'Server error'});
       }
-      if (refreshFails)
+      if (refreshFails) {
         return json(401, {
           'success': false,
           'message': 'Token is invalid or expired',
           'code': 'token_not_valid',
         });
+      }
       return json(200, {'access': 'A2', 'refresh': 'R2'});
     }
     seenPaths.add(o.path);

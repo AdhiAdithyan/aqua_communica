@@ -32,14 +32,17 @@ class RxStatus {
   final Uint8List raw;
 
   factory RxStatus.parse(List<int> b) {
-    if (b.length != 32)
+    if (b.length != 32) {
       throw FrameException('STATUS must be 32 bytes, got ${b.length}');
-    if (String.fromCharCodes(b.sublist(0, 4)) != 'AQRS')
+    }
+    if (String.fromCharCodes(b.sublist(0, 4)) != 'AQRS') {
       throw FrameException('STATUS magic is not AQRS');
-    if (b[4] != 1)
+    }
+    if (b[4] != 1) {
       throw FrameException(
         'Receiver status version ${b[4]} is not supported; update the app',
       );
+    }
     return RxStatus._(Uint8List.fromList(b));
   }
 
@@ -84,10 +87,12 @@ class RxResult {
   final int command, result, pumpLeftS;
 
   factory RxResult.parse(List<int> b) {
-    if (b.length != 12)
+    if (b.length != 12) {
       throw FrameException('RESULT must be 12 bytes, got ${b.length}');
-    if (String.fromCharCodes(b.sublist(0, 4)) != 'AQRA')
+    }
+    if (String.fromCharCodes(b.sublist(0, 4)) != 'AQRA') {
       throw FrameException('RESULT magic is not AQRA');
+    }
     return RxResult._(b[5], b[6], b[8] | b[9] << 8);
   }
 }
