@@ -467,20 +467,76 @@ class SectionHeader extends StatelessWidget {
 }
 
 /// Tank drawing with water fill and R1–R4 probe marks; grey when [level] is null.
-class TankGauge extends StatelessWidget {
+///
+/// The water moves to a new level and ripples while a level is shown. With
+/// [filling] (inflow reported) drops fall in. Without a level nothing moves,
+/// so old data never looks live. Stands still when the phone asks for less
+/// motion.
+class TankGauge extends StatefulWidget {
   const TankGauge({
     super.key,
     required this.level,
     this.size = 64,
     this.probes = false,
+    this.filling = false,
   });
   final int? level;
   final double size;
-  final bool probes;
+  final bool probes, filling;
+
+  @override
+  State<TankGauge> createState() => _TankGaugeState();
+}
+
+class _TankGaugeState extends State<TankGauge> with TickerProviderStateMixin {
+  late final _wave = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3200),
+  );
+
+  /// Shown fill, 0–1.
+  late final _fill = AnimationController(vsync: this);
+
+  double get _target => (widget.level ?? 0).clamp(0, 100) / 100;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(TankGauge old) {
+    super.didUpdateWidget(old);
+    if (old.level != widget.level) _sync();
+  }
+
+  void _sync() {
+    if (widget.level == null || MediaQuery.disableAnimationsOf(context)) {
+      _wave.stop();
+      _fill.value = _target;
+      return;
+    }
+    if (!_wave.isAnimating) _wave.repeat();
+    if (_fill.value != _target) {
+      _fill.animateTo(
+        _target,
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeInOut,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _wave.dispose();
+    _fill.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final fill = level == null ? 0.0 : level!.clamp(0, 100) / 100;
+    final TankGauge(:level, :size, :probes, :filling) = widget;
     final w = size * (probes ? 0.56 : 0.72);
     final radius = BorderRadius.circular(size * (probes ? 0.1 : 0.18));
     return Container(
@@ -494,25 +550,14 @@ class TankGauge extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: FractionallySizedBox(
-              heightFactor: fill,
-              widthFactor: 1,
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Aqua.water, Aqua.waterDeep],
-                  ),
-                  border: Border(
-                    top: BorderSide(color: Aqua.waterSurface, width: 4),
-                  ),
+          if (level != null)
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _TankWater(_wave, _fill, filling: filling),
                 ),
               ),
             ),
-          ),
           if (probes)
             for (var i = 1; i <= 4; i++)
               Positioned(
@@ -525,7 +570,7 @@ class TankGauge extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(
-                      alpha: level != null && level! >= i * 25 ? 0.9 : 0.6,
+                      alpha: level != null && level >= i * 25 ? 0.9 : 0.6,
                     ),
                     borderRadius: BorderRadius.circular(6),
                   ),
@@ -546,6 +591,70 @@ class TankGauge extends StatelessWidget {
       ),
     );
   }
+}
+
+class _TankWater extends CustomPainter {
+  _TankWater(this.wave, this.fill, {required this.filling})
+    : super(repaint: Listenable.merge([wave, fill]));
+  final Animation<double> wave, fill;
+  final bool filling;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Size(width: w, height: h) = size;
+    if (fill.value <= 0 && !filling) return;
+    final amp = h * (filling ? 0.016 : 0.009);
+    // The ripple is centred on the level; a full tank keeps it just visible.
+    final y = math.max(h * (1 - fill.value), amp * 2);
+
+    if (filling) {
+      // Three drops fall from the inlet, clear of the probe marks.
+      final drop = Paint()..color = Aqua.waterSurface;
+      for (var i = 0; i < 3; i++) {
+        final p = (wave.value * 3 + i / 3) % 1;
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: Offset(w * 0.74, p * p * y),
+            width: h * 0.022,
+            height: h * 0.04,
+          ),
+          drop,
+        );
+      }
+    }
+    if (fill.value <= 0) return;
+
+    // [cycles] is whole, so the repeat has no jump.
+    Path surface(double phase, int cycles) {
+      final path = Path()..moveTo(0, h);
+      for (var i = 0; i <= 24; i++) {
+        final x = i / 24;
+        final a = 2 * math.pi * (x * 1.5 + wave.value * cycles + phase);
+        path.lineTo(x * w, y + amp * math.sin(a));
+      }
+      return path
+        ..lineTo(w, h)
+        ..close();
+    }
+
+    canvas.drawPath(
+      surface(0.4, -1).shift(Offset(0, -h * 0.012)),
+      Paint()..color = Aqua.waterSurface,
+    );
+    canvas.drawPath(
+      surface(0, filling ? 2 : 1).shift(Offset(0, h * 0.008)),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Aqua.water, Aqua.waterDeep],
+        ).createShader(Rect.fromLTRB(0, y, w, math.max(h, y + 1))),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TankWater old) =>
+      old.filling != filling || old.wave != wave || old.fill != fill;
 }
 
 /// Five band rows beside the tank; the reported band is filled.

@@ -94,7 +94,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final i = _tab.clamp(0, pages.length - 1);
 
     return Scaffold(
-      body: IndexedStack(index: i, children: [for (final p in pages) p.$1]),
+      body: IndexedStack(
+        index: i,
+        children: [
+          // Hidden tabs keep their state but stop animating (battery).
+          for (final (k, p) in pages.indexed)
+            TickerMode(enabled: k == i, child: p.$1),
+        ],
+      ),
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: Aqua.outlineVariant)),

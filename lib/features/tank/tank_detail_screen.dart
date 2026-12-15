@@ -178,7 +178,12 @@ class _LevelCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TankGauge(level: v.shownLevel, size: 196, probes: true),
+              TankGauge(
+                level: v.shownLevel,
+                size: 196,
+                probes: true,
+                filling: v.flowShown ?? false,
+              ),
               const SizedBox(width: 12),
               Expanded(child: LevelBandLadder(level: v.shownLevel)),
             ],
