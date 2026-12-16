@@ -86,6 +86,7 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 | F-AUTH-5 | The session shall survive an app restart. |
 | F-AUTH-6 | Logout shall ask for confirmation, tell the server, and delete tokens on the phone even if the server does not answer. |
 | F-AUTH-7 | superadmin shall not be able to use either app. |
+| F-AUTH-8 | The customer flavor shall let a new customer create an account (name, email, phone, address, district, state, pincode, GST number, password), then sign in with that email and password. The staff flavor shall not offer this. |
 
 ### 3.2 Navigation
 

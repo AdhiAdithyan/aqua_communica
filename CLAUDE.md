@@ -12,7 +12,7 @@ New AQUA COMMUNICA mobile app. Keep `../aqua_kit` cloned next to this folder: `a
 - Receiver Bluetooth: spec v1.1 section 16, `lib/ble/`. The app holds **no key**: the server signs each frame (`POST /devices/{rx}/ble-command`).
 
 ## Flavors (`AppFlavor`, `lib/core/config.dart`)
-- `customer` (app id `in.co.softland.aquacommunica`, "AQUA COMMUNICA"): parent_user and child_user. Email + password on `apk/login/`, then the emailed OTP on `apk/login/verify-otp/` (the live server flow).
+- `customer` (app id `in.co.softland.aquacommunica`, "AQUA COMMUNICA"): parent_user and child_user. Email + password on `apk/login/`, then the emailed OTP on `apk/login/verify-otp/` (the live server flow). A new customer first creates a parent_user account on `apk/create-parent-user/` (`RegisterScreen`), then signs in with that email and password.
 - `staff` (app id suffix `.staff`, "AQUA Staff"): executive, dealer, dealer_executive, production. Email + password, **no OTP**. Same `apk/login/`; signs in when the response has `data.tokens`. The live server still emails an OTP to every role, so until it skips OTP for staff, the app falls back to the OTP screen.
 - Production can also register devices in bulk from a CSV or .xlsx sheet (`lib/data/device_import.dart`): header `serial_number, secret_code, device_type, uuid, device_uid` (all required). `device_uid` is sent as `uid32` (text, 8 hex digits); without it the server cannot add the device to a site.
 - After sign-in, an account the flavor does not allow is logged out and told to use the other app. If the OTP-pending `apk/login/` response names the role (`data.role` or `data.user.role`), the app turns the account away before the OTP step (`AuthRepository.pendingRole`).

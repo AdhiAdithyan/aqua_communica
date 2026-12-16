@@ -50,6 +50,7 @@ Quoted text is what the screen shows. Phone width is about 36 characters here.
 │ │ ┌ ! error message ───────────┐ │ │
 │ │ [     Continue & send OTP     ]│ │
 │ └────────────────────────────────┘ │
+│    New customer? Create account    │
 │ 🔒 Device keys stay inside factory-│
 │    provisioned hardware. Your      │
 │    account only stores who may see │
@@ -59,6 +60,7 @@ Quoted text is what the screen shows. Phone width is about 36 characters here.
 └────────────────────────────────────┘
 ```
 - The demo line shows only with `USE_FAKE_AUTH=true`.
+- **Create account screen:** First name, Last name, Email address, Phone number, Address, District, State, Pincode, GST number, Password, Confirm password (all required), [Create account]. Afterwards sign-in shows "Account created. Sign in with your email and the password you just chose." with the email filled in.
 - A staff account gets: "This account is for AQUA staff. Please use the AQUA Staff app."
 - If the server reports a session on another phone, a dialog asks whether to sign that phone out.
 

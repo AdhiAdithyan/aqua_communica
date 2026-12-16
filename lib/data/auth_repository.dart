@@ -13,9 +13,14 @@ import 'models.dart';
 /// Live APK auth endpoints (AquaCommunica server, 9 Dec 2026):
 /// - POST /AQUACOMMUNICA/apk/login/            -> emails a 4-digit OTP
 /// - POST /AQUACOMMUNICA/apk/login/verify-otp/ -> user + tokens
+/// - POST /AQUACOMMUNICA/apk/create-parent-user/ -> new customer account
 /// - POST /AQUACOMMUNICA/apk/logout/           -> blacklists refresh
 /// - POST /AQUACOMMUNICA/apk/register-device/  -> production role only
 abstract class AuthRepository {
+  /// Creates a customer account (parent_user) without signing in. Returns the
+  /// email to sign in with, as the server stored it.
+  Future<String> registerCustomer(CustomerRegistration r);
+
   /// Email + password sign-in. Returns the user when the server signs in
   /// directly (staff: no OTP), or null when it emailed an OTP (customers, and
   /// today's live server for everyone): then call [verifyOtp].
@@ -45,6 +50,42 @@ abstract class AuthRepository {
     required String secretCode,
     required String deviceType,
   });
+}
+
+/// A new customer's details. The server requires every field.
+class CustomerRegistration {
+  const CustomerRegistration({
+    required this.firstName,
+    required this.lastName,
+    required this.email,
+    required this.phoneNumber,
+    required this.address,
+    required this.district,
+    required this.state,
+    required this.pincode,
+    required this.gstNumber,
+    required this.password,
+    required this.confirmPassword,
+  });
+  final String firstName, lastName, email, phoneNumber, address;
+  final String district, state, pincode, gstNumber;
+  final String password, confirmPassword;
+
+  Map<String, dynamic> toJson() => {
+    'first_name': firstName,
+    'last_name': lastName,
+    'email': email.trim().toLowerCase(),
+    'state': state,
+    'district': district,
+    'phone_number': phoneNumber,
+    'address': address,
+    'pincode': pincode,
+    'gst_number': gstNumber,
+    'password': password,
+    'confirm_password': confirmPassword,
+    // Customers who register themselves are not a dealer's.
+    'client_type': 'direct',
+  };
 }
 
 class RegisteredDevice {
@@ -113,6 +154,19 @@ class HttpAuthRepository implements AuthRepository {
     if (data is Map && data['tokens'] is Map) return _signedIn(data);
     pendingRole = _roleOf(data);
     return null;
+  }
+
+  @override
+  Future<String> registerCustomer(CustomerRegistration r) async {
+    final sent = r.toJson();
+    final body = await _post(
+      '${AppConfig.apkPrefix}/create-parent-user/',
+      sent,
+      auth: false,
+    );
+    final data = body['data'];
+    final user = data is Map ? data['user'] : null;
+    return '${(user is Map ? user['email'] : null) ?? sent['email']}';
   }
 
   @override
@@ -234,6 +288,26 @@ class FakeAuthRepository implements AuthRepository {
   String? _pendingEmail;
   final _serials = <String>{};
 
+  /// Accounts created in this demo run, by email.
+  final _registered = <String, CustomerRegistration>{};
+
+  @override
+  Future<String> registerCustomer(CustomerRegistration r) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final email = r.email.trim().toLowerCase();
+    if (_registered.containsKey(email)) {
+      throw ApiError(
+        'Registration failed.',
+        status: 400,
+        fieldErrors: {
+          'email': ['A user with this email already exists.'],
+        },
+      );
+    }
+    _registered[email] = r;
+    return email;
+  }
+
   @override
   Future<AppUser?> login({
     required String email,
@@ -245,7 +319,9 @@ class FakeAuthRepository implements AuthRepository {
     if (password.isEmpty) {
       throw ApiError('Invalid email or password.', status: 401);
     }
-    if (password == 'wrong') {
+    final account = _registered[email.trim().toLowerCase()];
+    if (password == 'wrong' ||
+        (account != null && account.password != password)) {
       throw ApiError(
         'Invalid email or password.',
         status: 401,
@@ -283,6 +359,16 @@ class FakeAuthRepository implements AuthRepository {
 
   /// Role from the email prefix: customer@, family@, production@, dealer@ …
   AppUser _userFor(String email) {
+    final account = _registered[email.trim().toLowerCase()];
+    if (account != null) {
+      return AppUser(
+        id: 1,
+        email: email.trim(),
+        firstName: account.firstName,
+        lastName: account.lastName,
+        role: UserRole.parentUser,
+      );
+    }
     final prefix = email.split('@').first;
     final role = UserRole.parse(switch (prefix) {
       'customer' => 'parent_user',

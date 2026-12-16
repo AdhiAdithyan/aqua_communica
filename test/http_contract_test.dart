@@ -94,6 +94,83 @@ void main() {
   });
 
   group('APK auth API', () {
+    const ravi = CustomerRegistration(
+      firstName: 'Ravi',
+      lastName: 'Kumar',
+      email: ' Ravi.Kumar@example.com ',
+      phoneNumber: '9876543210',
+      address: '12, Gandhi Street, RS Puram',
+      district: 'Coimbatore',
+      state: 'Tamil Nadu',
+      pincode: '641002',
+      gstNumber: '33ABCDE1234F1Z5',
+      password: 'Secret@123',
+      confirmPassword: 'Secret@123',
+    );
+
+    test('register sends the create-parent-user body, no token', () async {
+      server.on(
+        'POST',
+        '$apk/create-parent-user/',
+        (r) => (
+          201,
+          {
+            'success': true,
+            'message': 'Parent user created successfully.',
+            'data': {
+              'user': {
+                'id': 12,
+                'email': 'ravi.kumar@example.com',
+                'role': 'parent_user',
+              },
+            },
+          },
+        ),
+      );
+      expect(await auth.registerCustomer(ravi), 'ravi.kumar@example.com');
+      expect(server.log.single.headers['Authorization'], isNull);
+      expect(server.log.single.body, {
+        'first_name': 'Ravi',
+        'last_name': 'Kumar',
+        'email': 'ravi.kumar@example.com',
+        'state': 'Tamil Nadu',
+        'district': 'Coimbatore',
+        'phone_number': '9876543210',
+        'address': '12, Gandhi Street, RS Puram',
+        'pincode': '641002',
+        'gst_number': '33ABCDE1234F1Z5',
+        'password': 'Secret@123',
+        'confirm_password': 'Secret@123',
+        'client_type': 'direct',
+      });
+      expect(await tokens.refresh, isNull, reason: 'not signed in yet');
+    });
+
+    test('register errors carry the field messages', () async {
+      server.on(
+        'POST',
+        '$apk/create-parent-user/',
+        (r) => (
+          400,
+          {
+            'success': false,
+            'message': 'Validation failed.',
+            'errors': {
+              'email': ['Email already exists.'],
+            },
+          },
+        ),
+      );
+      await expectLater(
+        auth.registerCustomer(ravi),
+        throwsA(
+          isA<ApiError>().having((e) => e.fieldErrors['email'], 'email', [
+            'Email already exists.',
+          ]),
+        ),
+      );
+    });
+
     test('login sends email, password, install uid, force; no token', () async {
       server.on(
         'POST',

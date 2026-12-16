@@ -61,6 +61,86 @@ class _StoredSession extends FakeAuthRepository {
 }
 
 void main() {
+  testWidgets('a new customer registers, then signs in with it', (t) async {
+    await t.pumpWidget(app());
+    await t.pumpAndSettle();
+    Future<void> tap(String key) async {
+      await t.ensureVisible(find.byKey(Key(key)));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(Key(key)));
+      await t.pumpAndSettle();
+    }
+
+    Future<void> fill(Map<String, String> v) async {
+      for (final e in v.entries) {
+        await t.enterText(find.byKey(Key('reg-${e.key}')), e.value);
+      }
+    }
+
+    const details = {
+      'first_name': 'Ravi',
+      'last_name': 'Kumar',
+      'email': 'Ravi@example.com',
+      'phone_number': '9876543210',
+      'address': '12, Gandhi Street',
+      'district': 'Coimbatore',
+      'state': 'Tamil Nadu',
+      'pincode': '641002',
+      'gst_number': '33ABCDE1234F1Z5',
+      'password': 'short',
+      'confirm_password': 'other1',
+    };
+    await tap('createAccount');
+    await tap('register');
+    expect(find.text('Enter the GST number.'), findsOneWidget);
+    await fill(details);
+    await tap('register');
+    expect(find.text('Use at least 6 characters.'), findsOneWidget);
+    expect(find.text('The passwords do not match.'), findsOneWidget);
+    await fill({'password': 'Secret@123', 'confirm_password': 'Secret@123'});
+    await tap('register');
+
+    // Back on sign-in, with the email filled in.
+    expect(find.textContaining('Account created.'), findsOneWidget);
+    expect(find.text('ravi@example.com'), findsOneWidget);
+
+    // The same email again: the message shows on the field until edited.
+    await tap('createAccount');
+    await fill({
+      ...details,
+      'password': 'Secret@123',
+      'confirm_password': 'Secret@123',
+    });
+    await tap('register');
+    const taken = 'A user with this email already exists.';
+    expect(find.text(taken), findsOneWidget);
+    await fill({'email': 'new@example.com'});
+    await t.pump();
+    expect(find.text(taken), findsNothing);
+    await t.pageBack();
+    await t.pumpAndSettle();
+
+    // Only the registered password works.
+    await t.enterText(find.byKey(const Key('password')), 'Another@1');
+    await tap('login');
+    expect(find.text('Invalid email or password.'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('password')), 'Secret@123');
+    await tap('login');
+    expect(find.text('Verify login'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('otp')), '1234');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump(const Duration(milliseconds: 1400));
+    expect(find.text('My tanks'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('the staff app has no customer registration', (t) async {
+    await t.pumpWidget(app(AppFlavor.staff));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('createAccount')), findsNothing);
+  });
+
   testWidgets('customer app drops a stored staff session', (t) async {
     final repo = _StoredSession(UserRole.production);
     await t.pumpWidget(
