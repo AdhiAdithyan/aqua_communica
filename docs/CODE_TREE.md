@@ -54,6 +54,7 @@ aqua_communica/
 │       ├── auth/
 │       │   ├── splash_screen.dart    Shown while the stored session is restored
 │       │   ├── login_screen.dart     Email + password; flavor-specific text; wrong-app message
+│       │   ├── register_screen.dart  New customer account (customer flavor)
 │       │   └── otp_screen.dart       4-digit emailed code (customer flavor)
 │       ├── home/home_shell.dart      Bottom tabs, chosen by role
 │       ├── sites/sites_screen.dart   Tanks tab: one card per site with level and pump
@@ -68,6 +69,7 @@ aqua_communica/
 │       │   ├── my_home_screen.dart        Customers: Home tab (own account)
 │       │   ├── customer_detail_screen.dart  One account: contact, sites, family users
 │       │   ├── site_config_screen.dart    One site: details, devices, pump and alarm settings
+│       │   ├── tank_fields.dart           Tank type, height, capacity, sensors (Add and Edit site)
 │       │   └── receiver_config_screen.dart  Receiver pump mode over Bluetooth (CONFIG 0x03)
 │       ├── devices/
 │       │   ├── register_device_screen.dart  Production: register one device

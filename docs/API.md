@@ -47,6 +47,13 @@ List endpoints may return a bare array or `{"items": [...]}`.
 
 ## Sign-in and devices (APK API)
 
+### `POST /AQUACOMMUNICA/apk/create-parent-user/`
+A new customer creates their own account. No token. Customer app only.
+
+- **Body:** `first_name`, `last_name`, `email`, `state`, `district`, `phone_number`, `address`, `pincode`, `gst_number`, `password` (min 6), `confirm_password`: all required. `client_type` is `dealer` or `direct`; the app always sends `direct`.
+- **201:** `{success, message, data: {user, profile}}`, without tokens. The app returns to sign-in with the email filled in; the customer signs in with the same password, then the OTP.
+- **Errors:** field messages in `errors` or `data` show on the matching field. A repeated email is refused.
+
 ### `POST /AQUACOMMUNICA/apk/login/`
 No token.
 

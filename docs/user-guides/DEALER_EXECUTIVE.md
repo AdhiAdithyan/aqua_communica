@@ -27,7 +27,9 @@ A customer account is turned away with "This is a customer account. Please use t
 ## 4. Set up a customer at their place
 
 ### 4.1 Add the site
-Customer → **Add site** → tank or site name, place (optional) → **Add**.
+Customer → **Add site** → tank or site name, place (optional), tank type, height (cm), capacity (litres) and number of sensors (1–4), all optional → **Add**.
+
+For another tank at the same place, tap **Add tank** next to the place name. Each tank needs its own Transmitter and Receiver. Tanks can share a Gateway or repeater: open the second tank and tap **Use another tank's device**.
 
 ### 4.2 Assign the devices
 Open the site → **Assign device** → type and serial number (as registered by production) → **Assign**. A site needs a Transmitter and a Receiver; a Gateway, repeaters and a pump controller are optional. Once the TX and RX are there, the site card on the customer page shows **Devices complete** and **Open live tank** works. Remove a device with the unlink icon next to it.

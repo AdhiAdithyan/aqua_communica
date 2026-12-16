@@ -50,6 +50,7 @@ Quoted text is what the screen shows. Phone width is about 36 characters here.
 │ │ ┌ ! error message ───────────┐ │ │
 │ │ [     Continue & send OTP     ]│ │
 │ └────────────────────────────────┘ │
+│    New customer? Create account    │
 │ 🔒 Device keys stay inside factory-│
 │    provisioned hardware. Your      │
 │    account only stores who may see │
@@ -59,6 +60,7 @@ Quoted text is what the screen shows. Phone width is about 36 characters here.
 └────────────────────────────────────┘
 ```
 - The demo line shows only with `USE_FAKE_AUTH=true`.
+- **Create account screen:** First name, Last name, Email address, Phone number, Address, District, State, Pincode, GST number, Password, Confirm password (all required), [Create account]. Afterwards sign-in shows "Account created. Sign in with your email and the password you just chose." with the email filled in.
 - A staff account gets: "This account is for AQUA staff. Please use the AQUA Staff app."
 - If the server reports a session on another phone, a dialog asks whether to sign that phone out.
 
@@ -254,7 +256,8 @@ While the server still emails a code to staff, Sign in continues to the OTP scre
 ```
 - `[👤−]` is the remove-person button (tooltip "Remove Devi Kumar"). The account holder has none.
 - A site is complete once it has a TX and an RX; the Gateway is optional.
-- **Add site dialog:** "Tank or site name", "Place (optional)", [Cancel] [Add].
+- **Add site dialog:** "Tank or site name", "Place (optional)", "Tank type", "Tank height" (cm), "Capacity" (litres), "Number of sensors" (1–4), all optional, [Cancel] [Add].
+- **Locations:** sites are grouped under their place ("Thrissur · 2 tanks"); those without one come last under "No place set". With edit rights, **Add tank** on a place opens the same dialog with the place filled in.
 - **Add family member dialog:** "First name", "Last name (optional)", "Email address", [Cancel] [Add].
 - **Staff:** they open the same page from the Customers tab. It is titled with the customer's name, subtitle "Customer".
 
@@ -321,7 +324,8 @@ Account holder and staff:
 - `[⛓̸]` is the unlink button (tooltip "Remove TX-60000001").
 - **Ranges:** run limit 5–120 min, offline alert 10–120 min.
 - **Once a Receiver is assigned:** the Receiver card says "Stand next to RX-… Find it in Nearby…", and **Find receiver nearby** opens Nearby, where the user taps Scan.
-- **Edit dialog:** "Tank or site name", "Place (optional)", [Cancel] [Save].
+- **Edit dialog:** "Tank or site name", "Place (optional)", "Tank type", "Tank height" (cm), "Capacity" (litres), "Number of sensors" (1–4), all optional, [Cancel] [Save].
+- **Shared devices:** with edit rights, **Use another tank's device** shows when another of the customer's tanks has a Gateway or repeater this one can use. Its dialog lists them; tapping one adds it. A shared device reads "Gateway · Shared with Garden sump", and removing it keeps it on the other tanks.
 - **Assign device dialog:**
   ```
   ┌ Assign device ─────────────────┐

@@ -8,6 +8,7 @@ import '../../data/providers.dart';
 import '../common/theme.dart';
 import '../common/widgets.dart';
 import 'site_config_screen.dart';
+import 'tank_fields.dart';
 
 /// One allocated customer: contact, sites to set up, family users.
 class CustomerDetailScreen extends ConsumerWidget {
@@ -85,9 +86,25 @@ class CustomerDetailScreen extends ConsumerWidget {
                 trailing:
                     '${c.sites.length} ${c.sites.length == 1 ? 'site' : 'sites'}',
               ),
-              for (final s in c.sites) ...[
-                _SiteCard(customer: c, site: s),
-                const SizedBox(height: 12),
+              for (final (place, tanks) in c.sitesByPlace) ...[
+                _PlaceHeader(
+                  place: place,
+                  count: tanks.length,
+                  onAddTank: !editSites || place == null
+                      ? null
+                      : () async {
+                          final added = await showDialog<bool>(
+                            context: context,
+                            builder: (_) =>
+                                _SiteDialog(customerId: c.id, place: place),
+                          );
+                          if (added == true) _changed(container);
+                        },
+                ),
+                for (final s in tanks) ...[
+                  _SiteCard(customer: c, site: s),
+                  const SizedBox(height: 12),
+                ],
               ],
               if (editSites)
                 OutlinedButton.icon(
@@ -178,6 +195,50 @@ class _ContactCard extends StatelessWidget {
   }
 }
 
+/// A location and its tanks, with a button to add another tank there.
+class _PlaceHeader extends StatelessWidget {
+  const _PlaceHeader({
+    required this.place,
+    required this.count,
+    required this.onAddTank,
+  });
+  final String? place;
+  final int count;
+  final VoidCallback? onAddTank;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.place_outlined,
+            size: 18,
+            color: Aqua.onSurfaceVariant,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '${place ?? 'No place set'} · $count '
+              '${count == 1 ? 'tank' : 'tanks'}',
+              style: t.titleSmall,
+            ),
+          ),
+          if (onAddTank != null)
+            TextButton.icon(
+              key: Key('addTank-$place'),
+              onPressed: onAddTank,
+              icon: const Icon(Icons.add),
+              label: const Text('Add tank'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SiteCard extends StatelessWidget {
   const _SiteCard({required this.customer, required this.site});
   final Customer customer;
@@ -204,12 +265,9 @@ class _SiteCard extends StatelessWidget {
               children: [
                 Text(site.name, style: t.titleMedium),
                 Text(
-                  [
-                    if (site.location != null) site.location!,
-                    site.devices.isEmpty
-                        ? 'No devices'
-                        : site.devices.map((d) => d.cls).join(' · '),
-                  ].join(' · '),
+                  site.devices.isEmpty
+                      ? 'No devices'
+                      : site.devices.map((d) => d.cls).join(' · '),
                   style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
                 ),
                 const SizedBox(height: 6),
@@ -398,18 +456,23 @@ String? _required(String? v, String what) =>
     (v == null || v.trim().isEmpty) ? 'Enter the $what.' : null;
 
 class _SiteDialog extends ConsumerStatefulWidget {
-  const _SiteDialog({required this.customerId});
+  const _SiteDialog({required this.customerId, this.place});
   final String customerId;
+
+  /// Set when adding another tank at this location.
+  final String? place;
 
   @override
   ConsumerState<_SiteDialog> createState() => _SiteDialogState();
 }
 
 class _SiteDialogState extends _FormDialogState<_SiteDialog> {
-  final _name = TextEditingController(), _place = TextEditingController();
+  final _name = TextEditingController();
+  late final _place = TextEditingController(text: widget.place ?? '');
+  final _tank = TankFields();
 
   @override
-  String get title => 'Add site';
+  String get title => widget.place == null ? 'Add site' : 'Add tank';
   @override
   String get action => 'Add';
 
@@ -427,6 +490,8 @@ class _SiteDialogState extends _FormDialogState<_SiteDialog> {
       controller: _place,
       decoration: const InputDecoration(labelText: 'Place (optional)'),
     ),
+    const SizedBox(height: 12),
+    ..._tank.fields(),
   ];
 
   @override
@@ -436,6 +501,7 @@ class _SiteDialogState extends _FormDialogState<_SiteDialog> {
         widget.customerId,
         name: _name.text,
         location: _place.text.trim().isEmpty ? null : _place.text.trim(),
+        tank: _tank.value,
       );
 }
 

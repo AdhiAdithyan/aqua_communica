@@ -7,6 +7,7 @@ import '../../data/providers.dart';
 import '../common/theme.dart';
 import '../common/widgets.dart';
 import 'otp_screen.dart';
+import 'register_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key, this.notice});
@@ -22,12 +23,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _password = TextEditingController();
   bool _busy = false, _hide = true;
   String? _error;
+  late String? _notice = widget.notice;
 
   @override
   void dispose() {
     _email.dispose();
     _password.dispose();
     super.dispose();
+  }
+
+  /// New customer: creates the account, then signs in here with the same
+  /// email and password.
+  Future<void> _register() async {
+    final email = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(builder: (_) => const RegisterScreen()),
+    );
+    if (email == null || !mounted) return;
+    _email.text = email;
+    _password.clear();
+    setState(() {
+      _error = null;
+      _notice =
+          'Account created. Sign in with your email and the password you '
+          'just chose.';
+    });
   }
 
   Future<void> _submit({bool force = false}) async {
@@ -143,9 +162,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    if (widget.notice != null) ...[
+                    if (_notice != null) ...[
                       NoteBox(
-                        widget.notice!,
+                        _notice!,
                         icon: Icons.info_outline,
                         tone: Tone.primary,
                       ),
@@ -243,6 +262,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ],
                       ),
                     ),
+                    if (!staff) ...[
+                      const SizedBox(height: 8),
+                      TextButton(
+                        key: const Key('createAccount'),
+                        onPressed: _busy ? null : _register,
+                        child: const Text('New customer? Create account'),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     const NoteBox(
                       'Device keys stay inside factory-provisioned hardware. '

@@ -12,6 +12,7 @@ import 'package:aqua_communica/data/customers.dart';
 import 'package:aqua_communica/data/fake_aqua_api.dart';
 import 'package:aqua_communica/data/models.dart';
 import 'package:aqua_communica/data/providers.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -103,7 +104,105 @@ class SigningApi extends FakeAquaApi {
 }
 
 void main() {
+  test('sites are grouped by place, those without one last', () {
+    CustomerSite s(String id, String? place) =>
+        CustomerSite(siteId: id, name: id, location: place);
+    final c = Customer(
+      id: 'C',
+      name: 'n',
+      email: 'e',
+      sites: [s('1', null), s('2', 'Farm'), s('3', 'Home'), s('4', ' farm ')],
+    );
+    expect(
+      [for (final (p, l) in c.sitesByPlace) (p, l.map((x) => x.siteId).join())],
+      [('Farm', '24'), ('Home', '3'), (null, '1')],
+    );
+  });
+
+  test('tank details are sent to the server and read back', () async {
+    final sent = <Object?>[];
+    final dio = Dio()
+      ..interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (o, h) {
+            sent.add(o.data);
+            h.resolve(
+              Response(
+                requestOptions: o,
+                statusCode: 200,
+                data: {'siteId': 'S1', ...o.data as Map},
+              ),
+            );
+          },
+        ),
+      );
+    final api = HttpStaffApi(dio);
+    const tank = TankInfo(type: 'overhead', heightCm: 150, capacityL: 1000);
+    final site = await api.addSite('C1', name: 'A', tank: tank);
+    expect(site.tank.toJson(), tank.toJson());
+    await api.addSite('C1', name: 'B');
+    await api.updateSite('S1', name: 'A', tank: const TankInfo());
+    const none = {
+      'type': null,
+      'heightCm': null,
+      'capacityL': null,
+      'sensorCount': null,
+    };
+    expect(sent, [
+      {
+        'name': 'A',
+        'tank': {
+          ...none,
+          'type': 'overhead',
+          'heightCm': 150,
+          'capacityL': 1000,
+        },
+      },
+      {'name': 'B'},
+      {'name': 'A', 'location': null, 'tank': none},
+    ]);
+  });
+
   group('FakeStaffApi', () {
+    test('tanks of one customer share a Gateway or repeater only', () async {
+      final api = FakeStaffApi(delay: Duration.zero);
+      final a = await api.addSite('C1', name: 'A');
+      final b = await api.addSite('C1', name: 'B');
+      Future<SiteDevice> add(String site, String serial, String type) =>
+          api.assignDevice(site, serialNumber: serial, deviceType: type);
+      Matcher code(String c) =>
+          throwsA(isA<ApiError>().having((e) => e.code, 'code', c));
+
+      final before = (await api.customer('C1')).deviceCount;
+      final gw = await add(a.siteId, 'GW-1', 'gateway');
+      final tx = await add(a.siteId, 'TX-1', 'transmitter');
+      await add(a.siteId, 'RX-1', 'receiver');
+
+      // By serial number: the same device, counted once.
+      expect((await add(b.siteId, 'gw-1', 'gateway')).uid, gw.uid);
+      expect((await api.customer('C1')).deviceCount, before + 3);
+      await expectLater(
+        add(b.siteId, 'TX-1', 'transmitter'),
+        code('device_assigned'),
+      );
+      await expectLater(
+        add(b.siteId, 'RX-1', 'receiver'),
+        code('device_assigned'),
+      );
+      await expectLater(
+        api.shareDevice(b.siteId, tx.uid),
+        code('device_assigned'),
+      );
+      // Not across customers.
+      await expectLater(add('S4', 'GW-1', 'gateway'), code('device_assigned'));
+      await expectLater(
+        api.shareDevice('S4', gw.uid),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)),
+      );
+      // One Gateway per site still holds.
+      await expectLater(api.shareDevice('S1', gw.uid), code('class_taken'));
+    });
+
     late FakeStaffApi api;
     setUp(() => api = FakeStaffApi(delay: Duration.zero));
 

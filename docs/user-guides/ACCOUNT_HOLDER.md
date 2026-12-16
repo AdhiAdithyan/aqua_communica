@@ -2,7 +2,9 @@
 
 For the customer who owns the AQUA account (role `parent_user`). You can see your tanks, start and stop the pump, and manage your sites, devices, settings and family members.
 
-## 1. Sign in
+## 1. Create your account and sign in
+**New customer:** open **AQUA COMMUNICA**, tap **New customer? Create account**, fill in every field and tap **Create account**. Then sign in with that email and password:
+
 1. Open **AQUA COMMUNICA**.
 2. Enter your email and password, then tap **Continue & send OTP**.
 3. Enter the 4-digit code from your email. It is valid for 5 minutes; tap **Send a new code** if it runs out.
@@ -39,10 +41,13 @@ If the result does not come in time, check the pump state before pressing again.
 
 ### Add a site
 1. **Home** → **Add site**.
-2. Enter a tank or site name (for example "Garden tank") and a place (optional), then **Add**.
+2. Enter a tank or site name (for example "Garden tank") and a place (optional).
+3. If you know them, enter the tank type, height (cm), capacity (litres) and number of sensors (1–4). Then tap **Add**.
 
-### Rename a site
-Open the site → **Edit** in Site details → change the name or place → **Save**.
+For another tank at the same place, tap **Add tank** next to the place name. Each tank needs its own Transmitter and Receiver. Tanks can share a Gateway or repeater: open the second tank and tap **Use another tank's device**.
+
+### Rename a site or change tank details
+Open the site → **Edit** in Site details → change the name, place or tank details → **Save**.
 
 ### Add devices to a site
 A site needs a Transmitter (TX) and a Receiver (RX). A Gateway (GW), repeaters and a pump controller are optional: without a Gateway the Receiver takes the Transmitter's data directly.

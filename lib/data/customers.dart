@@ -66,6 +66,78 @@ class SiteSettings {
   };
 }
 
+/// The physical tank at a site. Information only: levels and alerts do not
+/// depend on it. Every field is optional.
+class TankInfo {
+  const TankInfo({this.type, this.heightCm, this.capacityL, this.sensorCount});
+
+  /// A key of [types].
+  final String? type;
+  final int? heightCm, capacityL;
+
+  /// Level probes fitted in the tank, 1–4 (R1–R4).
+  final int? sensorCount;
+
+  static const types = {
+    'overhead': 'Overhead tank',
+    'underground': 'Underground tank / sump',
+    'ground': 'Ground-level tank',
+    'other': 'Other',
+  };
+  static const maxSensors = 4;
+
+  bool get isEmpty =>
+      type == null &&
+      heightCm == null &&
+      capacityL == null &&
+      sensorCount == null;
+
+  static String? heightError(int? cm) => cm != null && (cm < 10 || cm > 3000)
+      ? 'Tank height must be 10–3000 cm.'
+      : null;
+
+  static String? capacityError(int? l) => l != null && (l < 1 || l > 1000000)
+      ? 'Capacity must be 1–1000000 litres.'
+      : null;
+
+  /// First problem, or null when the values are in range.
+  String? validate() {
+    if (type != null && !types.containsKey(type)) return 'Unknown tank type.';
+    final n = sensorCount;
+    if (n != null && (n < 1 || n > maxSensors)) {
+      return 'Number of sensors must be 1–$maxSensors.';
+    }
+    return heightError(heightCm) ?? capacityError(capacityL);
+  }
+
+  /// One line for the site page, or null when nothing is set.
+  String? get summary => isEmpty
+      ? null
+      : [
+          if (type != null) types[type] ?? type!,
+          if (heightCm != null) '$heightCm cm high',
+          if (capacityL != null) '$capacityL litres',
+          if (sensorCount != null)
+            '$sensorCount ${sensorCount == 1 ? 'sensor' : 'sensors'}',
+        ].join(' · ');
+
+  factory TankInfo.fromJson(Map? j) => j == null
+      ? const TankInfo()
+      : TankInfo(
+          type: j['type'] as String?,
+          heightCm: (j['heightCm'] as num?)?.toInt(),
+          capacityL: (j['capacityL'] as num?)?.toInt(),
+          sensorCount: (j['sensorCount'] as num?)?.toInt(),
+        );
+
+  Map<String, dynamic> toJson() => {
+    'type': type,
+    'heightCm': heightCm,
+    'capacityL': capacityL,
+    'sensorCount': sensorCount,
+  };
+}
+
 class CustomerSite {
   CustomerSite({
     required this.siteId,
@@ -73,11 +145,13 @@ class CustomerSite {
     this.location,
     this.devices = const [],
     this.settings = const SiteSettings(),
+    this.tank = const TankInfo(),
   });
   final String siteId, name;
   final String? location;
   final List<SiteDevice> devices;
   final SiteSettings settings;
+  final TankInfo tank;
 
   /// For the tank screens, which take a [Site].
   Site get asSite =>
@@ -101,6 +175,7 @@ class CustomerSite {
         SiteDevice.fromJson(d as Map),
     ],
     settings: SiteSettings.fromJson(j['settings'] as Map?),
+    tank: TankInfo.fromJson(j['tank'] as Map?),
   );
 }
 
@@ -140,10 +215,54 @@ class Customer {
   final List<CustomerSite> sites;
   final List<CustomerUser> users;
 
-  int get deviceCount => sites.fold(0, (n, s) => n + s.devices.length);
+  /// A device shared by several tanks counts once.
+  int get deviceCount => {
+    for (final s in sites)
+      for (final d in s.devices) d.uid,
+  }.length;
+
+  /// The other sites that use device [uid].
+  List<CustomerSite> sharedWith(CustomerSite site, String uid) => [
+    for (final s in sites)
+      if (s.siteId != site.siteId && s.devices.any((d) => d.uid == uid)) s,
+  ];
+
+  /// Gateways and repeaters of the customer's other tanks that [site] can
+  /// use too. A site takes one Gateway, so none is offered once it has one.
+  List<SiteDevice> shareableFor(CustomerSite site) {
+    final hasGateway = site.devices.any((d) => d.cls == 'GW');
+    final own = {for (final d in site.devices) d.uid};
+    return {
+      for (final s in sites)
+        for (final d in s.devices)
+          if (shareableClasses.contains(d.cls) &&
+              !own.contains(d.uid) &&
+              !(d.cls == 'GW' && hasGateway))
+            d.uid: d,
+    }.values.toList();
+  }
 
   /// Sites still missing a TX or Receiver.
   int get incompleteSites => sites.where((s) => s.missing.isNotEmpty).length;
+
+  /// Sites by place, in list order: one location can have several tanks, each
+  /// its own site. Case and outer spaces do not matter; sites without a place
+  /// come last, under null.
+  List<(String?, List<CustomerSite>)> get sitesByPlace {
+    final groups = <String, (String?, List<CustomerSite>)>{};
+    for (final s in sites) {
+      final place = s.location?.trim() ?? '';
+      groups
+          .putIfAbsent(
+            place.toLowerCase(),
+            () => (place.isEmpty ? null : place, []),
+          )
+          .$2
+          .add(s);
+    }
+    final noPlace = groups.remove('');
+    return [...groups.values, ?noPlace];
+  }
 
   bool matches(String q) {
     final s = q.trim().toLowerCase();
@@ -174,6 +293,11 @@ class Customer {
   );
 }
 
+/// Communication devices that several tanks of one customer may share. A
+/// Transmitter reads one tank and a Receiver follows one Transmitter (its
+/// profile holds one TX UID), so those belong to one tank.
+const shareableClasses = {'GW', 'FR'};
+
 /// Device class shown on a site for each registration type.
 String clsForType(String deviceType) => switch (deviceType) {
   'transmitter' => 'TX',
@@ -199,11 +323,13 @@ abstract class StaffApi {
     String customerId, {
     required String name,
     String? location,
+    TankInfo tank = const TankInfo(),
   });
   Future<CustomerSite> updateSite(
     String siteId, {
     required String name,
     String? location,
+    required TankInfo tank,
   });
 
   /// Assigns a registered (production) device to the site by serial number.
@@ -212,6 +338,12 @@ abstract class StaffApi {
     required String serialNumber,
     required String deviceType,
   });
+
+  /// Uses a Gateway or repeater of another of the same customer's sites on
+  /// this site too.
+  Future<SiteDevice> shareDevice(String siteId, String uid);
+
+  /// Takes the device off this site only; other sites sharing it keep it.
   Future<void> removeDevice(String siteId, String uid);
 
   Future<SiteSettings> saveSettings(String siteId, SiteSettings s);
@@ -267,10 +399,15 @@ class HttpStaffApi implements StaffApi {
     String customerId, {
     required String name,
     String? location,
+    TankInfo tank = const TankInfo(),
   }) => _call(
     () => _dio.post(
       '$_p/customers/$customerId/sites',
-      data: {'name': name, 'location': ?location},
+      data: {
+        'name': name,
+        'location': ?location,
+        if (!tank.isEmpty) 'tank': tank.toJson(),
+      },
     ),
     (d) => CustomerSite.fromJson(d as Map),
   );
@@ -280,10 +417,11 @@ class HttpStaffApi implements StaffApi {
     String siteId, {
     required String name,
     String? location,
+    required TankInfo tank,
   }) => _call(
     () => _dio.patch(
       '$_p/sites/$siteId',
-      data: {'name': name, 'location': location},
+      data: {'name': name, 'location': location, 'tank': tank.toJson()},
     ),
     (d) => CustomerSite.fromJson(d as Map),
   );
@@ -298,6 +436,12 @@ class HttpStaffApi implements StaffApi {
       '$_p/sites/$siteId/devices',
       data: {'serial_number': serialNumber, 'device_type': deviceType},
     ),
+    (d) => SiteDevice.fromJson(d as Map),
+  );
+
+  @override
+  Future<SiteDevice> shareDevice(String siteId, String uid) => _call(
+    () => _dio.post('$_p/sites/$siteId/devices', data: {'uid': uid}),
     (d) => SiteDevice.fromJson(d as Map),
   );
 
@@ -517,15 +661,19 @@ class FakeStaffApi implements StaffApi {
     String customerId, {
     required String name,
     String? location,
+    TankInfo tank = const TankInfo(),
   }) async {
     await _wait();
     if (name.trim().isEmpty) {
       throw ApiError('Site name is required.', status: 400);
     }
+    final bad = tank.validate();
+    if (bad != null) throw ApiError(bad, status: 400);
     final s = CustomerSite(
       siteId: 'S${_nextSite++}',
       name: name.trim(),
       location: location,
+      tank: tank,
     );
     _find(customerId).sites.add(s);
     return s;
@@ -536,11 +684,14 @@ class FakeStaffApi implements StaffApi {
     String siteId, {
     required String name,
     String? location,
+    required TankInfo tank,
   }) async {
     await _wait();
     if (name.trim().isEmpty) {
       throw ApiError('Site name is required.', status: 400);
     }
+    final bad = tank.validate();
+    if (bad != null) throw ApiError(bad, status: 400);
     final (c, i) = _site(siteId);
     final o = c.sites[i];
     return c.sites[i] = CustomerSite(
@@ -549,6 +700,7 @@ class FakeStaffApi implements StaffApi {
       location: location,
       devices: o.devices,
       settings: o.settings,
+      tank: tank,
     );
   }
 
@@ -576,6 +728,26 @@ class FakeStaffApi implements StaffApi {
     final (c, i) = _site(siteId);
     final o = c.sites[i];
     final cls = clsForType(deviceType);
+    for (final owner in _data) {
+      for (final s in owner.sites) {
+        for (final d in s.devices.where((d) => d.name == serial)) {
+          if (d.cls != cls) {
+            throw ApiError(
+              'This serial number is registered as another device type.',
+              status: 400,
+            );
+          }
+          if (owner != c) {
+            throw ApiError(
+              'This device is already assigned to another site.',
+              status: 409,
+              code: 'device_assigned',
+            );
+          }
+          return _share(siteId, d);
+        }
+      }
+    }
     // Repeaters and pump controllers are not limited (STAFF_CUSTOMERS_API.md).
     if (cls != 'FR' && cls != 'PC' && o.devices.any((d) => d.cls == cls)) {
       throw ApiError(
@@ -596,6 +768,49 @@ class FakeStaffApi implements StaffApi {
       location: o.location,
       devices: [...o.devices, d],
       settings: o.settings,
+      tank: o.tank,
+    );
+    return d;
+  }
+
+  @override
+  Future<SiteDevice> shareDevice(String siteId, String uid) async {
+    await _wait();
+    final (c, _) = _site(siteId);
+    for (final s in c.sites) {
+      for (final d in s.devices) {
+        if (d.uid == uid) return _share(siteId, d);
+      }
+    }
+    throw ApiError('This customer has no such device.', status: 404);
+  }
+
+  /// Puts [d], already on one of the same customer's sites, on this site too.
+  SiteDevice _share(String siteId, SiteDevice d) {
+    final (c, i) = _site(siteId);
+    final o = c.sites[i];
+    if (!shareableClasses.contains(d.cls) ||
+        o.devices.any((x) => x.uid == d.uid)) {
+      throw ApiError(
+        'This device is already assigned to a site.',
+        status: 409,
+        code: 'device_assigned',
+      );
+    }
+    if (d.cls == 'GW' && o.devices.any((x) => x.cls == 'GW')) {
+      throw ApiError(
+        'This site already has a GW. Remove it first.',
+        status: 409,
+        code: 'class_taken',
+      );
+    }
+    c.sites[i] = CustomerSite(
+      siteId: o.siteId,
+      name: o.name,
+      location: o.location,
+      devices: [...o.devices, d],
+      settings: o.settings,
+      tank: o.tank,
     );
     return d;
   }
@@ -614,6 +829,7 @@ class FakeStaffApi implements StaffApi {
           if (d.uid != uid) d,
       ],
       settings: o.settings,
+      tank: o.tank,
     );
   }
 
@@ -630,6 +846,7 @@ class FakeStaffApi implements StaffApi {
       location: o.location,
       devices: o.devices,
       settings: s,
+      tank: o.tank,
     );
     return s;
   }
