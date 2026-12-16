@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../ble/device_mapping.dart' show FreeDevice;
 import '../core/api_error.dart';
 import '../core/config.dart';
 import 'auth_repository.dart' show CustomerRegistration;
@@ -333,7 +334,13 @@ abstract class StaffApi {
     required TankInfo tank,
   });
 
+  /// POST apk/check-device-serial/: the device's details when nobody has it
+  /// yet. 409 when it is already mapped, 404 when it is not registered.
+  Future<FreeDevice> checkDevice(String serialNumber);
+
   /// Assigns a registered (production) device to the site by serial number.
+  /// The server marks it as mapped to the customer, so call it only after the
+  /// device confirmed (DeviceMapping).
   Future<SiteDevice> assignDevice(
     String siteId, {
     required String serialNumber,
@@ -435,6 +442,15 @@ class HttpStaffApi implements StaffApi {
       data: {'name': name, 'location': location, 'tank': tank.toJson()},
     ),
     (d) => CustomerSite.fromJson(d as Map),
+  );
+
+  @override
+  Future<FreeDevice> checkDevice(String serialNumber) => _call(
+    () => _dio.post(
+      '${AppConfig.apkPrefix}/check-device-serial/',
+      data: {'serial_number': serialNumber},
+    ),
+    (d) => FreeDevice.fromJson((d as Map)['data'] as Map),
   );
 
   @override
@@ -823,6 +839,30 @@ class FakeStaffApi implements StaffApi {
       tank: o.tank,
     );
     return d;
+  }
+
+  /// Demo: the type comes from the serial (SN-TX-9 is a Transmitter); other
+  /// serials fit any type.
+  @override
+  Future<FreeDevice> checkDevice(String serialNumber) async {
+    await _wait();
+    final serial = _available(serialNumber);
+    if (_data.any(
+      (c) => c.sites.any((s) => s.devices.any((d) => d.name == serial)),
+    )) {
+      throw _assigned();
+    }
+    return FreeDevice(
+      serialNumber: serial,
+      encryptedUuid: 'v1\$ZGVtbw\$ZGVtbw',
+      deviceType: switch (RegExp('-(TX|RX|GW|PC)-').firstMatch(serial)?[1]) {
+        'TX' => 'transmitter',
+        'RX' => 'receiver',
+        'GW' => 'gateway',
+        'PC' => 'pump_controller',
+        _ => null,
+      },
+    );
   }
 
   /// The serial number as stored, or the server's error for the demo's

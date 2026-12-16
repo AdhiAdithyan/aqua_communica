@@ -1,4 +1,5 @@
 import 'package:aqua_communica/app.dart';
+import 'package:aqua_communica/ble/device_mapping.dart';
 import 'package:aqua_communica/core/api_error.dart';
 import 'package:aqua_communica/core/config.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
@@ -107,6 +108,9 @@ void main() {
           overrides: [
             flavorProvider.overrideWithValue(AppFlavor.customer),
             authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+            deviceLinkProvider.overrideWithValue(
+              const DummyDeviceLink(delay: Duration.zero),
+            ),
             aquaApiProvider.overrideWithValue(FakeAquaApi(staff: staff)),
             staffApiProvider.overrideWithValue(staff),
           ],

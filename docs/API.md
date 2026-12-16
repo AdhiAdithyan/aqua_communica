@@ -79,6 +79,13 @@ No token.
 ### `POST /AQUACOMMUNICA/apk/logout/`
 `{"refresh": "<token>"}`. Best effort: tokens are deleted on the phone whatever the answer.
 
+### `POST /AQUACOMMUNICA/apk/check-device-serial/`
+First step of mapping a device (Assign and Replace). Bearer token.
+
+- **Body:** `serial_number`.
+- **200:** `data: {serial_number, device_type, encrypted_uuid}`: the device is free. The app passes `encrypted_uuid` to the device unread.
+- **409** already mapped, **404** not registered.
+
 ### `POST /AQUACOMMUNICA/apk/register-device/` (production)
 ```jsonc
 // request; "secert_code" is spelled this way by the server

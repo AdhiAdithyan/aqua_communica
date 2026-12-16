@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../ble/device_mapping.dart';
 import '../core/api_client.dart';
 import '../core/api_error.dart';
 import '../core/config.dart';
@@ -64,6 +65,14 @@ final staffApiProvider = Provider<StaffApi>(
   (ref) => AppConfig.useFakeData
       ? ref.watch(_fakeStaffProvider)
       : HttpStaffApi(ref.watch(dioProvider)),
+);
+
+/// Bluetooth side of device mapping. Only a dummy exists so far, and it must
+/// never confirm a device to the real server.
+final deviceLinkProvider = Provider<DeviceLink>(
+  (ref) => AppConfig.useFakeData
+      ? const DummyDeviceLink()
+      : const UnavailableDeviceLink(),
 );
 
 // ---- Auth ------------------------------------------------------------------

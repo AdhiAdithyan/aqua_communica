@@ -55,4 +55,5 @@ flutter run --flavor customer --dart-define=API_ORIGIN=https://<server> --dart-d
 - Bluetooth: connect is tried twice (20 s each), the MTU request is optional (frames go as long writes), a lost link shows Reconnect, and a command whose challenge moved on while the server signed it is signed again once. Bluetooth control still needs the internet for each command, because the server signs it.
 - `lib/data/`: models, auth repository, AquaApi (HTTP + fake), StaffApi customers (HTTP + fake), device import, providers, pump controller, level rules
 - `lib/ble/`: AQRS/AQRA frames, Receiver link, Receiver CONFIG 0x03, TX advert classifier
+- Device mapping (`lib/ble/device_mapping.dart`): `apk/check-device-serial/`, then Bluetooth, then `/sites/{id}/devices`. The Bluetooth command is not documented yet: a dummy with demo data, refused with the real server.
 - `lib/features/`: screens

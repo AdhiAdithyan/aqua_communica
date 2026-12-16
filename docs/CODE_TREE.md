@@ -47,6 +47,7 @@ aqua_communica/
 │   ├── ble/
 │   │   ├── rx_frames.dart            AQRS status (32 B), AQRA result (12 B), command frame checks, isResultFor
 │   │   ├── rx_link.dart              RxLink: connect (2 tries), read status, write command, lost link; pump flow
+│   │   ├── device_mapping.dart       Maps a device: server check, device confirmation, server record (dummy Bluetooth)
 │   │   ├── rx_config.dart            Receiver CONFIG 0x03: pump mode bits and starter pulse
 │   │   └── tx_scanner.dart           Classifies Bluetooth adverts as AQUA transmitters and Receivers
 │   │

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:aqua_communica/app.dart';
 import 'package:aqua_communica/ble/rx_config.dart';
 import 'package:aqua_communica/ble/rx_link.dart';
+import 'package:aqua_communica/ble/device_mapping.dart';
 import 'package:aqua_communica/core/api_error.dart';
 import 'package:aqua_communica/core/config.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
@@ -429,6 +430,9 @@ void main() {
           overrides: [
             flavorProvider.overrideWithValue(AppFlavor.staff),
             authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+            deviceLinkProvider.overrideWithValue(
+              const DummyDeviceLink(delay: Duration.zero),
+            ),
             aquaApiProvider.overrideWithValue(FakeAquaApi()),
             staffApiProvider.overrideWithValue(staff ?? FakeStaffApi()),
           ],
@@ -474,6 +478,30 @@ void main() {
         staff.demoAccountSites.first.devices.map((d) => d.name),
         contains('SN-TX-9'),
       );
+      await done(t);
+    });
+
+    testWidgets('a device that confirmed is recorded on the second try', (
+      t,
+    ) async {
+      final staff = _SaveFailsOnce();
+      await boot(t, 'dealer@x.in', staff: staff);
+      await tap(t, find.text('Joseph Varghese'));
+      await tap(t, find.text('New house'));
+      await tap(t, find.byKey(const Key('assignDevice')));
+      final serial = find.byKey(const Key('assignSerial'));
+      final save = find.byKey(const Key('dialogSave'));
+      await t.enterText(serial, 'FAR-1');
+      await tap(t, save);
+      expect(find.textContaining('not found nearby'), findsOneWidget);
+      await t.enterText(serial, 'SN-TX-9');
+      await tap(t, save);
+      expect(find.textContaining('The device confirmed, but'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      await tap(t, save);
+      expect(find.text('Device mapped successfully.'), findsOneWidget);
+      expect(serial, findsNothing);
+      expect(find.textContaining('SN-TX-9'), findsOneWidget);
       await done(t);
     });
 
@@ -647,5 +675,28 @@ class _FlakyStaffApi extends FakeStaffApi {
   Future<List<Customer>> customers() async {
     if (fail) throw ApiError('No connection', status: 0);
     return super.customers();
+  }
+}
+
+/// The first "mapped" message does not reach the server.
+class _SaveFailsOnce extends FakeStaffApi {
+  _SaveFailsOnce() : super(delay: Duration.zero);
+  bool _failed = false;
+
+  @override
+  Future<SiteDevice> assignDevice(
+    String siteId, {
+    required String serialNumber,
+    required String deviceType,
+  }) {
+    if (!_failed) {
+      _failed = true;
+      throw ApiError('No connection to the server.', offline: true);
+    }
+    return super.assignDevice(
+      siteId,
+      serialNumber: serialNumber,
+      deviceType: deviceType,
+    );
   }
 }

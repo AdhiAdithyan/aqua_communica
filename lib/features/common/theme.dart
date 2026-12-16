@@ -197,7 +197,11 @@ abstract final class Aqua {
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
           textStyle: WidgetStatePropertyAll(text.labelLarge),
-          foregroundColor: const WidgetStatePropertyAll(primary),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.disabled)
+                ? primary.withValues(alpha: 0.38)
+                : primary,
+          ),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(

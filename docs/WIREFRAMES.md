@@ -336,6 +336,8 @@ Account holder and staff:
   │          [Cancel]  [Assign]    │
   └────────────────────────────────┘
   ```
+  While mapping it lists three steps: Checking the device with the server, Sending details to the device, Recording it as mapped. Then "Device mapped successfully." If only the last step failed, the button becomes [Try again].
+
   Errors: "No registered device has this serial number.", "This device is already assigned to another site.", "This site already has a TX. Remove it first."
 
 **Family member:**

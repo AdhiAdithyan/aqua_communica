@@ -88,6 +88,15 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 - A site holds one TX, one GW and one RX. A second one returns 409 with `code: class_taken`: "This site already has a RX. Remove it first." Repeaters (FR) and pump controllers are not limited.
 - `device_type` values are the same as in register-device: `transmitter`, `receiver`, `gateway`, `repeater_l1`, `repeater_l2`, `pump_controller`.
 
+**Mapping a device** (Assign and Replace), in this order:
+1. `POST /AQUACOMMUNICA/apk/check-device-serial/`: is the device free? The answer holds its `encrypted_uuid`.
+2. Bluetooth: the app sends the serial number and `encrypted_uuid` to the device and waits up to 60 s for its confirmation. **Pending: the firmware's command is not documented yet.** Demo data uses a dummy that always confirms (`DummyDeviceLink`); with the real server the app stops here (`UnavailableDeviceLink`), so it never reports a device that did not confirm.
+3. `POST /sites/{siteId}/devices` (or `PUT` to replace): the device is mapped. If this call fails, the app offers Try again, which repeats only this step.
+
+Sharing a Gateway or repeater by `uid` skips these steps: it is already mapped to the customer.
+
+Pending on the server: `check-device-serial/` answers 409 for every device that has an owner or a dealer. It must also accept a device allocated to the customer's own dealer, and one that was removed from a site of the same customer, or these can never be assigned again.
+
 **Device replacement rules** (`PUT /sites/{siteId}/devices/{uid}`):
 - The new device must be registered (else 404) and on no site at all (else 409 `device_assigned`), and must be the same class as the old one (else 400).
 - Allowed for `dealer`, `executive`, `dealer_executive` (their customers) and `parent_user` (own sites). 403 for `child_user`.

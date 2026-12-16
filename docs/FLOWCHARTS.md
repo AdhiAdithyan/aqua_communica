@@ -148,7 +148,11 @@ flowchart TD
   B --> C[Open site]
   C --> D[Assign device:<br/>type + serial]
   D -- 404 not registered / 409 on another site<br/>or class already on site --> DE[Show message] --> D
-  D -- ok --> E{TX and RX assigned?<br/>GW, repeaters, pump<br/>controller optional}
+  D -- free: encrypted UUID --> M[Send details to the device<br/>over Bluetooth]
+  M -- not found / refused / 60 s --> DE
+  M -- device confirms --> W[Tell the server: mapped]
+  W -- failed: Try again --> W
+  W -- ok --> E{TX and RX assigned?<br/>GW, repeaters, pump<br/>controller optional}
   E -- no --> D
   E -- yes --> F[Site card: Devices complete]
   C --> G[Pump & alarm settings → Save settings]
