@@ -127,17 +127,21 @@ class FakeAquaApi implements AquaApi {
   /// Tank of [siteId]. A site staff set up in the demo gets a fresh tank on
   /// first use; any other unknown site is a 404.
   _FakeTank _tank(String siteId) {
-    final t = _tanks[siteId];
-    if (t != null) return t;
-    if (staff?.hasSite(siteId) != true) {
-      throw ApiError('Site not found', status: 404);
+    final s = staff;
+    final known = s?.hasSite(siteId) ?? false;
+    var t = _tanks[siteId];
+    if (t == null) {
+      if (!known) throw ApiError('Site not found', status: 404);
+      t = _tanks[siteId] = _FakeTank(
+        lvl: 50,
+        ageS: 30,
+        state: 'NORMAL',
+        battMv: 3300,
+      );
     }
-    return _tanks[siteId] = _FakeTank(
-      lvl: 50,
-      ageS: 30,
-      state: 'NORMAL',
-      battMv: 3300,
-    );
+    // Devices can be added and removed at any time.
+    t.hasTx = !known || s!.hasTransmitter(siteId);
+    return t;
   }
 
   /// The caller's tanks. With [staff] (the app's demo) these are the demo
@@ -286,6 +290,9 @@ class _FakeTank {
   String state;
   int? battMv;
   bool flow;
+
+  /// Without a Transmitter there is no reading at all.
+  bool hasTx = true;
   String phase = 'IDLE';
   DateTime? runUntil, holdUntil;
   DateTime? _base;
@@ -303,7 +310,7 @@ class _FakeTank {
     }
   }
 
-  bool get fresh => ageS <= 600 && state == 'NORMAL';
+  bool get fresh => hasTx && ageS <= 600 && state == 'NORMAL';
 
   int apply(String cmd, DateTime now) {
     tick(now);
@@ -324,14 +331,16 @@ class _FakeTank {
 
   Map<String, dynamic> toJson(DateTime now) => {
     'tx': '',
-    'lvl': lvl,
-    'flow': flow || phase == 'RUNNING',
+    'lvl': hasTx ? lvl : null,
+    'flow': hasTx && flow || phase == 'RUNNING',
     'patFault': false,
-    'lowAlarm': lvl <= 25,
+    'lowAlarm': hasTx && lvl <= 25,
     'batt': null,
-    'battMv': battMv,
-    'at': now.subtract(Duration(seconds: ageS)).toIso8601String(),
-    'ageS': ageS,
+    'battMv': hasTx ? battMv : null,
+    'at': hasTx
+        ? now.subtract(Duration(seconds: ageS)).toIso8601String()
+        : null,
+    'ageS': hasTx ? ageS : null,
     'state': state,
     'pump': {
       'phase': phase,

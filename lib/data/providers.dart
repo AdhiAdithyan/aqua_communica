@@ -38,7 +38,16 @@ final authRepositoryProvider = Provider<AuthRepository>(
 /// One line switches from the fake to the real data API.
 /// One demo staff data set, shared by both fake APIs: a site set up in the
 /// customers tab then has a live tank and takes pump commands.
-final _fakeStaffProvider = Provider<FakeStaffApi>((ref) => FakeStaffApi());
+final _fakeStaffProvider = Provider<FakeStaffApi>(
+  (ref) => FakeStaffApi(
+    registration: () {
+      final repo = ref.read(authRepositoryProvider);
+      return repo is FakeAuthRepository
+          ? repo.registrationOf(ref.read(currentUserProvider)?.email)
+          : null;
+    },
+  ),
+);
 
 final aquaApiProvider = Provider<AquaApi>(
   (ref) => AppConfig.useFakeData
@@ -253,7 +262,7 @@ final siteLabelsProvider = FutureProvider.autoDispose<Map<String, String>>((
   ref,
 ) async {
   final role = ref.watch(currentUserProvider)?.role;
-  if (role != null && role.canViewCustomers) {
+  if (role != null && role.canManageCustomers) {
     final list = await ref.watch(customersProvider.future);
     return {
       for (final c in list)

@@ -164,6 +164,27 @@ void main() {
   });
 
   group('FakeStaffApi', () {
+    test('replace needs a free device of the same class', () async {
+      final api = FakeStaffApi(delay: Duration.zero);
+      Future<SiteDevice> swap(String serial, String type, [String? uid]) =>
+          api.replaceDevice(
+            'S1',
+            uid ?? '10000001',
+            serialNumber: serial,
+            deviceType: type,
+          );
+      Matcher status(int s) =>
+          throwsA(isA<ApiError>().having((e) => e.status, 'status', s));
+      await expectLater(swap('NONE-1', 'transmitter'), status(404));
+      await expectLater(swap('SN-1', 'receiver'), status(400));
+      await expectLater(swap('SN-1', 'transmitter', '10000002'), status(404));
+      final d = await swap('SN-1', 'transmitter');
+      final site = (await api.myAccount()).sites.single;
+      expect(site.devices.map((x) => x.uid), [d.uid, '30000001', '50000001']);
+      // Now in use, so it cannot take another device's place.
+      await expectLater(swap('SN-1', 'transmitter', d.uid), status(409));
+    });
+
     test('tanks of one customer share a Gateway or repeater only', () async {
       final api = FakeStaffApi(delay: Duration.zero);
       final a = await api.addSite('C1', name: 'A');
@@ -433,17 +454,26 @@ void main() {
       await done(t);
     });
 
-    testWidgets('a dealer executive only views customers', (t) async {
-      await boot(t, 'dealer_executive@x.in');
+    testWidgets('a dealer executive edits like a dealer', (t) async {
+      final staff = FakeStaffApi(delay: Duration.zero);
+      await boot(t, 'dealer_executive@x.in', staff: staff);
       await tap(t, find.text('Anil Kumar'));
-      expect(find.textContaining('Your dealer makes changes'), findsOneWidget);
-      expect(find.byKey(const Key('addSite')), findsNothing);
-      expect(find.byKey(const Key('addUser')), findsNothing);
+      expect(find.byKey(const Key('addSite')), findsOneWidget);
+      expect(find.byKey(const Key('addUser')), findsOneWidget);
       await tap(t, find.text('Home – overhead tank'));
-      expect(find.textContaining('Only your dealer'), findsOneWidget);
-      expect(find.byKey(const Key('saveSettings')), findsNothing);
-      expect(find.byKey(const Key('assignDevice')), findsNothing);
-      expect(find.byKey(const Key('openTank')), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline), findsNothing);
+      for (final k in ['editSite', 'assignDevice', 'saveSettings']) {
+        expect(find.byKey(Key(k)), findsOneWidget, reason: k);
+      }
+      expect(find.text('Receiver pump mode'), findsOneWidget);
+      expect(find.byTooltip('Remove TX-10000001'), findsOneWidget);
+      await tap(t, find.byTooltip('Replace TX-10000001'));
+      await t.enterText(find.byKey(const Key('assignSerial')), 'SN-TX-9');
+      await tap(t, find.byKey(const Key('dialogSave')));
+      expect(
+        staff.demoAccountSites.first.devices.map((d) => d.name),
+        contains('SN-TX-9'),
+      );
       await done(t);
     });
 

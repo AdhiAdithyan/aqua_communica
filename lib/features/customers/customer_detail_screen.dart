@@ -71,13 +71,6 @@ class CustomerDetailScreen extends ConsumerWidget {
                   icon: Icons.lock_outline,
                 ),
                 const SizedBox(height: 12),
-              ] else if (!editSites) ...[
-                const NoteBox(
-                  'You can view this customer. Your dealer makes changes to '
-                  'sites, devices, settings and family members.',
-                  icon: Icons.lock_outline,
-                ),
-                const SizedBox(height: 12),
               ],
               _ContactCard(c),
               const SizedBox(height: 8),

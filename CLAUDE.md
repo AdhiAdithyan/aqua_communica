@@ -22,13 +22,13 @@ New AQUA COMMUNICA mobile app. Keep `../aqua_kit` cloned next to this folder: `a
 
 ## Roles (server `CustomUser.Role`)
 superadmin (cannot log in to the app), executive, dealer, dealer_executive, production, parent_user (customer), child_user, technician (neither app lets it in: the server gives it no customer data).
-- dealer_executive: same tabs as a dealer, view only (`canViewCustomers` without `canManageCustomers`); may start and stop pumps and acknowledge alerts.
+- dealer_executive: same tabs and rights as a dealer, for the dealer's customers in their district.
 - production: Register device tab (`apk/register-device/`).
 - dealer, executive: My customers tab (allocated customers: sites, devices, pump and alarm settings, family users, Receiver pump mode over Bluetooth), Alerts, Nearby, Account. The API is pending on the server: contract in `docs/STAFF_CUSTOMERS_API.md`, served by `FakeStaffApi` until it exists.
 - customers: Tanks, Home, Alerts, Nearby, Account. Home is their own account (`GET /customers/me`): sites, devices, settings, family.
 - Permissions (`UserRole` in `lib/data/models.dart`):
   - production registers devices (`canRegisterDevices`).
-  - Staff (dealer, executive) for their allocated customers, and parent_user for their own account (`canEditSites`, `canManageFamily`): add and rename sites, assign and remove devices, pump and alarm settings, Receiver pump mode over Bluetooth, add and remove family members.
+  - Staff (dealer, executive, dealer_executive: `canManageCustomers`) for their allocated customers, and parent_user for their own account (`canEditSites`, `canManageFamily`): add and rename sites, assign, replace and remove devices, pump and alarm settings, Receiver pump mode over Bluetooth, add and remove family members.
   - child_user views the Home tab only: no device or settings changes, no device add or remove, no family changes. Pump start/stop stays allowed.
   - Pump start/stop (internet and Bluetooth) is for staff and customers (`canControlPumps`); production sees Receivers in Nearby but cannot open them.
 

@@ -6,7 +6,7 @@ The AQUA Staff app has a **Customers** tab (screen title "My customers") for dea
 - **Auth:** `Authorization: Bearer <access>`, the same as the rest of the API.
 - **Roles:**
   - `dealer` and `executive`, for the customers allocated to them.
-  - `dealer_executive`, read only (plus pump start/stop and alert acknowledgement), for the dealer's customers in their district.
+  - `dealer_executive`, with the same rights as a dealer, for the dealer's customers in their district.
   - `parent_user` and `child_user`, for their own account only (see Customer access).
   - Every other role gets 403.
   - A customer or site that is not allocated to the caller, or not the caller's own, returns 403 (or 404, so its existence is not revealed).
@@ -72,6 +72,7 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 | `PATCH /sites/{siteId}` | `{"name", "location", "tank"}` | `CustomerSite` | `location: null` clears it; a null field in `tank` clears that field. 400 if a tank value is out of range |
 | `POST /sites/{siteId}/devices` | `{"serial_number", "device_type"}` | `SiteDevice` (201) | See the device rules below |
 | `POST /sites/{siteId}/devices` | `{"uid"}` | `SiteDevice` (201) | Shares a Gateway or repeater already on another of the same customer's sites. 404 if the customer has no such device |
+| `PUT /sites/{siteId}/devices/{uid}` | `{"serial_number", "device_type"}` | `SiteDevice` (200) | Replaces device `uid` with a new one, see the replacement rules below |
 | `DELETE /sites/{siteId}/devices/{uid}` | | 204 | Unlinks the device from this site only; other sites sharing it keep it, and the registration stays |
 | `PUT /sites/{siteId}/settings` | `SiteSettings` | `SiteSettings` | 400 if a value is out of range |
 | `POST /customers/{id}/users` | `{"email", "first_name", "last_name"}` | `CustomerUser` (201) | Creates a `child_user` and emails them a link to set a password |
@@ -87,6 +88,15 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 - A site holds one TX, one GW and one RX. A second one returns 409 with `code: class_taken`: "This site already has a RX. Remove it first." Repeaters (FR) and pump controllers are not limited.
 - `device_type` values are the same as in register-device: `transmitter`, `receiver`, `gateway`, `repeater_l1`, `repeater_l2`, `pump_controller`.
 
+**Device replacement rules** (`PUT /sites/{siteId}/devices/{uid}`):
+- The new device must be registered (else 404) and on no site at all (else 409 `device_assigned`), and must be the same class as the old one (else 400).
+- Allowed for `dealer`, `executive`, `dealer_executive` (their customers) and `parent_user` (own sites). 403 for `child_user`.
+- It is one transaction. If it fails, the old device stays.
+- When other sites of the customer share the old device, the new one replaces it on all of them.
+- The old device is only unlinked. Its registration and readings stay, and it can be assigned again.
+- The server must send the new link to the hardware: a Receiver profile holds its TX UID, and a Gateway its `srcUid`. A new Receiver also needs the site's pump settings.
+- Recommended: refuse replacing a Receiver with 409 while its pump is running, because the old Receiver can then no longer be stopped from the app.
+
 ## Customer access
 
 | | `parent_user` (account holder) | `child_user` (family member) |
@@ -94,7 +104,7 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 | `GET /customers/me`, `GET /customers/{own id}` | yes | yes |
 | `GET /customers` | 403 | 403 |
 | Add and rename sites | yes | 403 |
-| Assign and remove devices | yes | 403 |
+| Assign, replace and remove devices | yes | 403 |
 | `PUT /sites/{siteId}/settings` | yes | 403 |
 | Add and remove family members | yes | 403 |
 | Receiver pump mode (CONFIG) | yes | 403 |
@@ -111,7 +121,7 @@ There is no new endpoint for this. The app signs the change through the existing
 
 This follows `AQUA_PHONE_DEVICE_INTERFACE_v0.9.md` section 2.2. The server must:
 - put `arg1` into frame byte [6] and `arg2` into byte [7];
-- allow CONFIG for `dealer` and `executive`, and for `parent_user` on their own Receivers;
+- allow CONFIG for `dealer`, `executive` and `dealer_executive`, and for `parent_user` on their own Receivers;
 - keep `child_user` to START and STOP.
 
 This changes the Phase 2a brief (section 9), which kept `parent_user` to START and STOP as well.

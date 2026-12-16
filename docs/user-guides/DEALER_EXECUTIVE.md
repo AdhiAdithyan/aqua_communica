@@ -2,7 +2,7 @@
 
 For dealers and company executives (roles `dealer`, `executive`). You set up and look after the customers allocated to you: their sites, devices, pump and alarm settings, Receiver pump mode and family members.
 
-**Dealer executives** (role `dealer_executive`) use the same tabs to view their dealer's customers in their district. They can start and stop pumps and acknowledge alerts. Only the dealer changes sites, devices, settings, Receiver pump mode and family members, so those buttons are not shown.
+**Dealer executives** (role `dealer_executive`) use the same tabs and can do everything a dealer can, for their dealer's customers in their district.
 
 ## 1. Sign in
 1. Open **AQUA Staff** (not AQUA COMMUNICA).
@@ -37,6 +37,8 @@ Open the site → **Assign device** → type and serial number (as registered by
 - "No registered device has this serial number.": production has not registered that serial.
 - "This device is already assigned to another site.": the device is in use elsewhere; remove it there first.
 - "This site already has a TX. Remove it first.": a site takes one TX, one GW and one RX.
+
+To swap a faulty device, tap the ⇄ icon next to it, enter the new serial number and tap **Replace**. The new device must be the same type and not in use. A shared Gateway or repeater changes on every tank that uses it.
 
 ### 4.3 Pump and alarm settings
 On the site page, set:

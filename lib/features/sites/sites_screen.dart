@@ -159,8 +159,10 @@ class _SiteCard extends ConsumerWidget {
                                 icon: Icons.south,
                               ),
                             if (v.isStale)
-                              const StatusPill(
-                                'Stale',
+                              StatusPill(
+                                site.byCls('TX') == null
+                                    ? 'No Transmitter'
+                                    : 'Stale',
                                 tone: Tone.warning,
                                 dot: true,
                               ),

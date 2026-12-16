@@ -48,10 +48,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
+  static const _checkFields = 'Check the marked fields.';
+
   String _v(String key) => _fields[key]!.text.trim();
 
   Future<void> _submit() async {
-    if (_busy || !_form.currentState!.validate()) return;
+    if (_busy) return;
+    if (!_form.currentState!.validate()) {
+      // The marked field may be scrolled out of view.
+      setState(() => _error = _checkFields);
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -92,7 +99,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         _error = other.isNotEmpty
             ? other.join(' ')
             : _serverErrors.isNotEmpty
-            ? 'Check the marked fields.'
+            ? _checkFields
             : e.message;
       });
     } finally {
@@ -100,10 +107,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
+  /// 10 to 15 digits; spaces, dashes and a leading + are allowed.
+  static String? _checkPhone(String v) {
+    final digits = v.replaceAll(RegExp(r'[\s-]'), '');
+    return RegExp(r'^\+?\d{10,15}$').hasMatch(digits)
+        ? null
+        : 'Enter a phone number with 10 to 15 digits.';
+  }
+
   Widget _field(
     String key,
     String label, {
-    required int? max,
+    required int min,
+    required int max,
+    bool optional = false,
+    String? help,
+    List<TextInputFormatter>? only,
     TextInputType? keyboard,
     TextCapitalization caps = TextCapitalization.none,
     String? autofill,
@@ -127,11 +146,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           autofillHints: autofill == null ? null : [autofill],
           obscureText: secret && _hide,
           maxLines: maxLines,
-          inputFormatters: [
-            if (max != null) LengthLimitingTextInputFormatter(max),
-          ],
+          inputFormatters: only,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           decoration: InputDecoration(
             errorMaxLines: 3,
+            helperText: help,
             suffixIcon: !secret
                 ? null
                 : IconButton(
@@ -149,9 +168,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               setState(() => _serverErrors.remove(key));
             }
           },
-          validator: (v) => (v == null || v.trim().isEmpty)
-              ? 'Enter the ${label.toLowerCase().replaceAll('gst', 'GST')}.'
-              : check?.call(v),
+          validator: (raw) {
+            // Spaces count in a password only.
+            final v = secret ? raw ?? '' : (raw ?? '').trim();
+            if (v.trim().isEmpty) {
+              return optional ? null : 'Enter the ${label.toLowerCase()}.';
+            }
+            final special = check?.call(v);
+            if (special != null) return special;
+            if (v.length < min) return 'Use at least $min characters.';
+            if (v.length > max) return 'Use at most $max characters.';
+            return null;
+          },
         ),
       ],
     ),
@@ -178,13 +206,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     children: [
                       const NoteBox(
                         'You will sign in with this email and password. '
-                        'All fields are required.',
+                        'All fields are required except the GST number.',
                         icon: Icons.info_outline,
                       ),
                       const SizedBox(height: 16),
                       _field(
                         'first_name',
                         'First name',
+                        min: 2,
                         max: 100,
                         caps: TextCapitalization.words,
                         autofill: AutofillHints.givenName,
@@ -192,6 +221,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       _field(
                         'last_name',
                         'Last name',
+                        // Many last names are a single initial.
+                        min: 1,
                         max: 100,
                         caps: TextCapitalization.words,
                         autofill: AutofillHints.familyName,
@@ -199,26 +230,29 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       _field(
                         'email',
                         'Email address',
+                        min: 6,
                         max: 255,
                         keyboard: TextInputType.emailAddress,
                         autofill: AutofillHints.email,
                         check: (v) =>
-                            RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                                .hasMatch(v.trim())
+                            RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v)
                             ? null
                             : 'Enter a valid email address.',
                       ),
                       _field(
                         'phone_number',
                         'Phone number',
+                        min: 10,
                         max: 20,
                         keyboard: TextInputType.phone,
+                        check: _checkPhone,
                         autofill: AutofillHints.telephoneNumber,
                       ),
                       _field(
                         'address',
                         'Address',
-                        max: null,
+                        min: 5,
+                        max: 250,
                         maxLines: 2,
                         keyboard: TextInputType.multiline,
                         caps: TextCapitalization.words,
@@ -227,12 +261,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       _field(
                         'district',
                         'District',
+                        min: 2,
                         max: 100,
                         caps: TextCapitalization.words,
                       ),
                       _field(
                         'state',
                         'State',
+                        min: 2,
                         max: 100,
                         caps: TextCapitalization.words,
                         autofill: AutofillHints.addressState,
@@ -240,29 +276,41 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       _field(
                         'pincode',
                         'Pincode',
-                        max: 10,
+                        min: 6,
+                        max: 6,
+                        only: [FilteringTextInputFormatter.digitsOnly],
+                        check: (v) => RegExp(r'^[1-9]\d{5}$').hasMatch(v)
+                            ? null
+                            : 'Enter a 6-digit pincode.',
                         keyboard: TextInputType.number,
                         autofill: AutofillHints.postalCode,
                       ),
                       _field(
                         'gst_number',
-                        'GST number',
-                        max: 20,
+                        'GST number (optional)',
+                        min: 15,
+                        max: 15,
+                        optional: true,
+                        help: 'Leave empty if you do not have one.',
+                        check: (v) => RegExp(r'^[0-9A-Za-z]{15}$').hasMatch(v)
+                            ? null
+                            : 'A GST number has 15 letters and digits.',
                         caps: TextCapitalization.characters,
                       ),
                       _field(
                         'password',
                         'Password',
-                        max: null,
+                        min: 6,
+                        max: 128,
+                        help: '6 to 128 characters.',
                         secret: true,
                         autofill: AutofillHints.newPassword,
-                        check: (v) =>
-                            v.length < 6 ? 'Use at least 6 characters.' : null,
                       ),
                       _field(
                         'confirm_password',
                         'Confirm password',
-                        max: null,
+                        min: 1,
+                        max: 128,
                         secret: true,
                         autofill: AutofillHints.newPassword,
                         check: (v) => v != _fields['password']!.text
