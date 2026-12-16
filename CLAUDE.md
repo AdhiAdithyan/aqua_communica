@@ -14,7 +14,6 @@ New AQUA COMMUNICA mobile app. Keep `../aqua_kit` cloned next to this folder: `a
 ## Flavors (`AppFlavor`, `lib/core/config.dart`)
 - `customer` (app id `in.co.softland.aquacommunica`, "AQUA COMMUNICA"): parent_user and child_user. Email + password on `apk/login/`, then the emailed OTP on `apk/login/verify-otp/` (the live server flow). A new customer first creates a parent_user account on `apk/create-parent-user/` (`RegisterScreen`), then signs in with that email and password.
 - `staff` (app id suffix `.staff`, "AQUA Staff"): executive, dealer, dealer_executive, production. Email + password, **no OTP**. Same `apk/login/`; signs in when the response has `data.tokens`. The live server still emails an OTP to every role, so until it skips OTP for staff, the app falls back to the OTP screen.
-- Production can also register devices in bulk from a CSV or .xlsx sheet (`lib/data/device_import.dart`): header `serial_number, secret_code, device_type, uuid, device_uid` (all required). `device_uid` is sent as `uid32` (text, 8 hex digits); without it the server cannot add the device to a site.
 - Staff license (staff only, before sign-in; `lib/data/license.dart`, `lib/features/license/`): a Softland Customer ID is validated for the phone with `packages/sil_license` (copied from sil_whatsapp), then the stored expiry date is checked on start, resume and each new day. `LICENSE_LIVE=true` uses the LIVE license server (default QA). Demo: any ID, 404 not found, 999 expired.
 - After sign-in, an account the flavor does not allow is logged out and told to use the other app. If the OTP-pending `apk/login/` response names the role (`data.role` or `data.user.role`), the app turns the account away before the OTP step (`AuthRepository.pendingRole`).
 - With `USE_FAKE_AUTH=true` the demo session is kept in secure storage, so it survives an app restart.
@@ -24,7 +23,7 @@ New AQUA COMMUNICA mobile app. Keep `../aqua_kit` cloned next to this folder: `a
 ## Roles (server `CustomUser.Role`)
 superadmin (cannot log in to the app), executive, dealer, dealer_executive, production, parent_user (customer), child_user, technician (neither app lets it in: the server gives it no customer data).
 - dealer_executive: same tabs and rights as a dealer, for the dealer's customers in their district.
-- production: Register device tab (`apk/register-device/`).
+- production: Register device tab with Give Life To Device only (`apk/create-device/`); no manual entry, no sheet import.
 - dealer, executive: My customers tab (allocated customers: sites, devices, pump and alarm settings, family users, Receiver pump mode over Bluetooth), Alerts, Nearby, Account. The API is pending on the server: contract in `docs/STAFF_CUSTOMERS_API.md`, served by `FakeStaffApi` until it exists.
 - customers: Tanks, Home, Alerts, Nearby, Account. Home is their own account (`GET /customers/me`): sites, devices, settings, family.
 - Permissions (`UserRole` in `lib/data/models.dart`):
@@ -54,7 +53,8 @@ flutter run --flavor customer --dart-define=API_ORIGIN=https://<server> --dart-d
 - Tank level and alerts poll 30 s after each answer (no overlapping requests). A failed poll keeps the last data with a "No connection" note.
 - Internet pump commands: a dropped status poll does not fail an accepted command; the app keeps asking until the 70 s deadline.
 - Bluetooth: connect is tried twice (20 s each), the MTU request is optional (frames go as long writes), a lost link shows Reconnect, and a command whose challenge moved on while the server signed it is signed again once. Bluetooth control still needs the internet for each command, because the server signs it.
-- `lib/data/`: models, auth repository, AquaApi (HTTP + fake), StaffApi customers (HTTP + fake), device import, providers, pump controller, level rules
+- `lib/data/`: models, auth repository, AquaApi (HTTP + fake), StaffApi customers (HTTP + fake), providers, pump controller, level rules
 - `lib/ble/`: AQRS/AQRA frames, Receiver link, Receiver CONFIG 0x03, TX advert classifier
+- Give Life To Device (production; `lib/ble/device_activation.dart`, `lib/features/devices/give_life_screen.dart`): type, Bluetooth scan by the type's default name, `apk/create-device/`, write the identity. Every create uses up a number: never repeat it. The types API and the Bluetooth command are pending, so it runs with demo login and data only. Each finished device is saved on the phone (`lib/data/given_devices.dart`) and printed on a paired 58 mm ESC/POS printer (`lib/data/label_printer.dart`, search, pairing and printing in `BluetoothPrinter.kt`, Android only).
 - Device mapping (`lib/ble/device_mapping.dart`): `apk/check-device-serial/`, then Bluetooth, then `/sites/{id}/devices`. The Bluetooth command is not documented yet: a dummy with demo data, refused with the real server.
 - `lib/features/`: screens

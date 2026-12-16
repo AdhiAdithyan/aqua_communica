@@ -41,7 +41,7 @@ enum UserRole {
     unknown => 'User',
   };
 
-  /// Only the production role may register devices (APK register-device).
+  /// Only the production role may create devices (APK create-device).
   bool get canRegisterDevices => this == production;
 
   /// See and set up the customers allocated to them. A dealer executive does

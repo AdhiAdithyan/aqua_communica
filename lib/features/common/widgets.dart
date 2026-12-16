@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ble/rx_frames.dart';
 import '../../core/api_error.dart';
+import '../../core/app_settings.dart';
 import '../../data/level_rules.dart';
 import 'theme.dart';
 
@@ -29,14 +30,28 @@ String bleErrorText(Object e) => switch (e) {
   _ => errorText(e),
 };
 
+/// The user refused a phone permission (Bluetooth or Location).
+bool isPermissionError(Object e) => '$e'.contains('ermission');
+
+/// Way back for a user who refused a permission.
+class OpenSettingsButton extends StatelessWidget {
+  const OpenSettingsButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Align(
+    alignment: Alignment.centerRight,
+    child: TextButton(onPressed: openAppSettings, child: Text('Open settings')),
+  );
+}
+
 /// Shown when a Bluetooth scan cannot start.
 String scanErrorText(Object e) {
   final s = '$e';
   if (s.contains('Turn Bluetooth on')) return s;
-  if (s.contains('ermission')) {
-    return 'Allow Nearby devices for this app to find tanks and receivers. '
-        'If you chose Don\'t allow, turn it on in the phone\'s Settings '
-        'under Apps.';
+  if (isPermissionError(e)) {
+    return 'Allow Nearby devices for this app to find tanks and receivers '
+        '(Location on Android 11 and older, Bluetooth on iPhone). If you '
+        'chose Don\'t allow, tap Open settings.';
   }
   if (s.toLowerCase().contains('location')) {
     return 'Turn on Location: this phone needs it to scan for Bluetooth '
@@ -211,10 +226,38 @@ class _DropWater extends CustomPainter {
     // Inside of the drop outline (Icons.water_drop_outlined at half size).
     final drop = Path()
       ..moveTo(0.5 * s, 0.667 * s)
-      ..cubicTo(0.4306 * s, 0.667 * s, 0.375 * s, 0.6133 * s, 0.375 * s, 0.5371 * s)
-      ..cubicTo(0.375 * s, 0.4883 * s, 0.416 * s, 0.4238 * s, 0.5 * s, 0.3467 * s)
-      ..cubicTo(0.584 * s, 0.4238 * s, 0.625 * s, 0.4883 * s, 0.625 * s, 0.5371 * s)
-      ..cubicTo(0.625 * s, 0.6133 * s, 0.5694 * s, 0.667 * s, 0.5 * s, 0.667 * s)
+      ..cubicTo(
+        0.4306 * s,
+        0.667 * s,
+        0.375 * s,
+        0.6133 * s,
+        0.375 * s,
+        0.5371 * s,
+      )
+      ..cubicTo(
+        0.375 * s,
+        0.4883 * s,
+        0.416 * s,
+        0.4238 * s,
+        0.5 * s,
+        0.3467 * s,
+      )
+      ..cubicTo(
+        0.584 * s,
+        0.4238 * s,
+        0.625 * s,
+        0.4883 * s,
+        0.625 * s,
+        0.5371 * s,
+      )
+      ..cubicTo(
+        0.625 * s,
+        0.6133 * s,
+        0.5694 * s,
+        0.667 * s,
+        0.5 * s,
+        0.667 * s,
+      )
       ..close();
     // Level: up and down once per cycle, highest in the middle.
     final rise = (1 - math.cos(2 * math.pi * t.value)) / 2;

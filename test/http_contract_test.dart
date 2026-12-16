@@ -427,71 +427,90 @@ void main() {
       },
     );
 
-    test('register-device: body uses secert_code; 201 parsed', () async {
+    test('create-device: sends type and time, reads the identity', () async {
       await tokens.save(access: 'A1', refresh: 'R1');
-      server.on('POST', '$apk/register-device/', (r) {
-        expect(r.body, {
-          'uuid': '123e4567-e89b-12d3-a456-426614174000',
-          'uid32': '1000000A', // text, upper case
-          'serial_number': 'device-001',
-          'secert_code': '1234567890',
-          'device_type': 'receiver',
-        });
+      server.on('POST', '$apk/create-device/', (r) {
+        expect(r.headers['Authorization'], 'Bearer A1');
+        expect(r.body['device_type'], 'transmitter');
+        expect(
+          r.body['date_time'],
+          matches(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$'),
+        );
         return (
           201,
           {
             'success': true,
-            'message': 'Device registered successfully.',
+            'message': 'Device created successfully.',
             'data': {
               'id': 42,
-              'uuid': r'v1$x$y',
-              'serial_number': 'device-001',
-              'device_type': 'receiver',
+              'device_type': 'transmitter',
+              'sl_no': 'TXDEC1620260001',
+              'uid': '10000001',
+              'secret_code': '4821',
+              'bt_name': 'SILBTTX0001',
+              'validity_from': '2026-12-16',
+              'validity_to': '2031-12-16',
+              'licence_check_enable': 0,
             },
           },
         );
       });
-      final d = await auth.registerDevice(
-        uuid: '123e4567-e89b-12d3-a456-426614174000',
-        uid32: '1000000a',
-        serialNumber: 'device-001',
-        secretCode: '1234567890',
-        deviceType: 'receiver',
-      );
-      expect(d.id, 42);
+      final d = await auth.createDevice('transmitter');
+      expect(d.serialNumber, 'TXDEC1620260001');
+      expect(d.uid, '10000001');
+      expect(d.secretCode, '4821');
+      expect(d.bluetoothName, 'SILBTTX0001');
+      expect(d.validTo, '2031-12-16');
     });
 
-    test('register-device: 400 data envelope gives field errors', () async {
+    test('create-device: 409 keeps the message and is not repeated', () async {
       await tokens.save(access: 'A1', refresh: 'R1');
       server.on(
         'POST',
-        '$apk/register-device/',
+        '$apk/create-device/',
+        (_) => (
+          409,
+          {
+            'success': false,
+            'message': 'No UID left for this device class.',
+            'data': null,
+          },
+        ),
+      );
+      await expectLater(
+        auth.createDevice('gateway'),
+        throwsA(
+          isA<ApiError>().having(
+            (e) => e.message,
+            'message',
+            'No UID left for this device class.',
+          ),
+        ),
+      );
+      expect(server.log, hasLength(1));
+    });
+
+    test('create-device: 400 data envelope gives field errors', () async {
+      await tokens.save(access: 'A1', refresh: 'R1');
+      server.on(
+        'POST',
+        '$apk/create-device/',
         (_) => (
           400,
           {
             'success': false,
-            'message': 'Device registration failed.',
+            'message': 'Device creation failed.',
             'data': {
-              'serial_number': [
-                'Device with this serial number already exists.',
-              ],
+              'device_type': ['"x" is not a valid choice.'],
             },
           },
         ),
       );
       try {
-        await auth.registerDevice(
-          uuid: '123e4567-e89b-12d3-a456-426614174000',
-          uid32: '10000001',
-          serialNumber: 'd',
-          secretCode: 's',
-          deviceType: 'transmitter',
-        );
+        await auth.createDevice('x');
         fail('should throw');
       } on ApiError catch (e) {
-        expect(e.fieldErrors['serial_number'], [
-          'Device with this serial number already exists.',
-        ]);
+        expect(e.fieldErrors['device_type'], ['"x" is not a valid choice.']);
       }
     });
 

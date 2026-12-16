@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../ble/device_activation.dart';
 import '../ble/device_mapping.dart';
 import '../core/api_client.dart';
 import '../core/api_error.dart';
@@ -73,6 +74,15 @@ final deviceLinkProvider = Provider<DeviceLink>(
   (ref) => AppConfig.useFakeData
       ? const DummyDeviceLink()
       : const UnavailableDeviceLink(),
+);
+
+/// Bluetooth side of "Give Life To Device"; same rule. Needs the demo login
+/// too: the real server would hand out a real number for a device that does
+/// not exist.
+final activationLinkProvider = Provider<ActivationLink>(
+  (ref) => AppConfig.useFakeData && AppConfig.useFakeAuth
+      ? DummyActivationLink()
+      : const UnavailableActivationLink(),
 );
 
 // ---- Auth ------------------------------------------------------------------

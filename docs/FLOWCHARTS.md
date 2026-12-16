@@ -198,10 +198,10 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  A[Register tab] --> B{One or many?}
-  B -- one --> C[Type, serial, secret code,<br/>UUID, device UID] --> D[POST apk/register-device/]
-  D -- ok --> E[Registered this session list<br/>+ snackbar] --> C
-  D -- error --> F[Field message] --> C
-  B -- many --> G[Import CSV / Excel] --> H[Parse rows<br/>flag number cells, bad rows]
-  H --> I[Register each valid row] --> J[Per-row result]
+  A[Register tab] --> L[Give Life To Device] --> M[Choose type] --> N[Scan for its<br/>Bluetooth name] --> O[Choose device] --> P[POST apk/create-device/]
+  P -- error --> O
+  P -- 201 --> Q[Write identity over Bluetooth]
+  Q -- no confirmation --> R[Send again, same number] --> Q
+  Q -- confirmed --> S[Save on the phone,<br/>show details] --> T[Print 2-inch label]
+  A --> U[Completed devices] --> V[Details] --> T
 ```
