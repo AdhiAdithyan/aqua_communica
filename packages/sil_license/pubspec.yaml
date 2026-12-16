@@ -1,0 +1,29 @@
+name: sil_license
+description: >
+  Reusable Softland Licence Management client for Flutter apps —
+  product registration, device binding, and license validation.
+publish_to: "none"
+version: 1.0.0
+
+environment:
+  sdk: ^3.9.2
+  flutter: ">=3.29.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  connectivity_plus: ^7.3.0
+  device_info_plus: ^13.2.0
+  dio: ^5.10.0
+  flutter_secure_storage: ^11.2.0
+  flutter_udid: ^4.1.6
+  shared_preferences: ^2.5.5
+  uuid: ^4.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: false

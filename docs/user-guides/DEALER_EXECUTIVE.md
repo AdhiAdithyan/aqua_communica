@@ -5,6 +5,8 @@ For dealers and company executives (roles `dealer`, `executive`). You set up and
 **Dealer executives** (role `dealer_executive`) use the same tabs and can do everything a dealer can, for their dealer's customers in their district.
 
 ## 1. Sign in
+The first time, enter your company's Softland **Customer ID** and tap **Validate license**. The phone must set its date and time automatically. **Account** shows how long the license is valid.
+
 1. Open **AQUA Staff** (not AQUA COMMUNICA).
 2. Enter your work email and password and tap **Sign in**. Staff need no code. (Until the server stops sending codes to staff, you may still be asked for the emailed code.)
 

@@ -12,6 +12,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'licensed.dart';
+
 const _uuid = '123e4567-e89b-12d3-a456-426614174000';
 
 /// A valid UUID ending in [n].
@@ -165,6 +167,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         flavorProvider.overrideWithValue(AppFlavor.staff),
+        ...licensed,
         authRepositoryProvider.overrideWithValue(repo),
       ],
     );

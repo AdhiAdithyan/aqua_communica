@@ -12,6 +12,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'licensed.dart';
+
 Future<void> boot(
   WidgetTester t, {
   AppFlavor flavor = AppFlavor.customer,
@@ -23,6 +25,7 @@ Future<void> boot(
     ProviderScope(
       overrides: [
         flavorProvider.overrideWithValue(flavor),
+        ...licensed,
         authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
         // clock.now() follows the test's fake time.
         aquaApiProvider.overrideWithValue(

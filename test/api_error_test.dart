@@ -1,4 +1,4 @@
-import 'dart:io' show SocketException;
+import 'dart:io' show HandshakeException, SocketException;
 
 import 'package:aqua_communica/core/api_error.dart';
 import 'package:dio/dio.dart';
@@ -76,5 +76,16 @@ void main() {
     expect(of(DioExceptionType.badCertificate).offline, isFalse);
     expect(parse(503, 'Service Unavailable').offline, isFalse);
     expect(parse(400, {'detail': 'Bad'}).offline, isFalse);
+  });
+
+  test('a refused https certificate is named', () {
+    final e = ApiError.fromDio(
+      DioException(
+        requestOptions: RequestOptions(path: '/x'),
+        error: const HandshakeException('CERTIFICATE_VERIFY_FAILED'),
+      ),
+    );
+    expect(e.message, contains('certificate'));
+    expect(e.offline, isFalse);
   });
 }

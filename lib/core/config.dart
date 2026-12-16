@@ -78,6 +78,19 @@ class AppConfig {
     appFlavor ?? const String.fromEnvironment('APP_FLAVOR'),
   );
 
+  /// `version` in pubspec.yaml; sent to the license server.
+  static const appVersion = '1.0.0';
+
+  /// Staff app: the product name at the Softland license server. Default: the
+  /// name the AQUA server itself registers with.
+  static const licenseProject = String.fromEnvironment(
+    'LICENSE_PROJECT',
+    defaultValue: 'Aqua_communica',
+  );
+
+  /// Staff app: the LIVE license server instead of the QA one.
+  static const licenseLive = bool.fromEnvironment('LICENSE_LIVE');
+
   static const apkPrefix = '/AQUACOMMUNICA/apk';
 
   static const refreshPath = '/AQUACOMMUNICA/web/core/token/refresh/';

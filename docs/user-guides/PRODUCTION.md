@@ -3,6 +3,8 @@
 For production staff (role `production`). You register new AQUA devices so dealers and customers can assign them to sites.
 
 ## 1. Sign in
+The first time, enter your company's Softland **Customer ID** and tap **Validate license**. The phone must set its date and time automatically. **Account** shows how long the license is valid.
+
 Open **AQUA Staff**, enter your work email and password, tap **Sign in**. (Until the server stops sending codes to staff, you may still be asked for the 4-digit emailed code.)
 
 Tabs: **Register**, **Nearby**, **Account**.

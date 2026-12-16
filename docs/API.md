@@ -212,3 +212,13 @@ Summary; shapes and rules are in [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md
 | `DELETE /customers/{id}/users/{userId}` | Remove family member | staff, parent_user |
 
 child_user must get `403` on every write. The app hides the controls, but the server must enforce the rule.
+
+## Softland license server (staff app)
+Client: `packages/sil_license`, copied from the SIL WhatsApp app. Separate from the AQUA server: no AQUA password or token is sent there, and the `BaseUrl` it returns is not used. Base: QA `https://202.88.237.210:8093/LicenceMgmt/public/api/`, LIVE `https://licencemanagement.softlandindia.net/public/api/`. HTTPS is tried first, then HTTP, also when the certificate is not valid; on an untrusted network the license answer can therefore be read or changed.
+
+| Call | Use |
+|---|---|
+| `POST ProductRegistration` | Register a company, returns `CustomerId` |
+| `POST ProductAuthentication` | Customer ID approved? |
+| `POST DeviceRegistration` | Bind this phone (`DeviceType` 3) |
+| `POST CheckDeviceStatus` | Status 1 or 3 valid, 7 expired; `LicenceActiveTo` |

@@ -5,6 +5,7 @@ import '../../core/config.dart';
 import '../../data/providers.dart';
 import '../common/theme.dart';
 import '../common/widgets.dart';
+import '../license/license_card.dart';
 
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
@@ -98,6 +99,7 @@ class AccountScreen extends ConsumerWidget {
               ],
             ),
           ),
+          const LicenseCard(),
           if (AppConfig.useFakeData) ...[
             const SizedBox(height: 12),
             Container(

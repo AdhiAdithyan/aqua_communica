@@ -1,4 +1,4 @@
-import 'dart:io' show SocketException;
+import 'dart:io' show SocketException, TlsException;
 
 import 'package:dio/dio.dart';
 
@@ -101,6 +101,14 @@ class ApiError implements Exception {
       case DioExceptionType.connectionError:
         return ApiError('No connection to the server.', offline: true);
       default:
+        // dio reports a refused certificate as "unknown" too.
+        if (e.type == DioExceptionType.badCertificate ||
+            e.error is TlsException) {
+          return ApiError(
+            'The server\'s security certificate (https) is not valid, so the '
+            'app did not connect.',
+          );
+        }
         return ApiError(
           'Request failed (${res?.statusCode ?? 'no response'}).',
           status: res?.statusCode,
