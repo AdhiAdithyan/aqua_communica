@@ -112,7 +112,13 @@ void main() {
     final repo = _Repo();
     await _open(t, repo, DummyActivationLink());
     expect(create, findsNothing);
+    // Both repeater types share a Bluetooth name, so the app warns.
+    final shared = find.textContaining('Other device types also use');
+    await _tap(t, find.byKey(const Key('type-repeater_l1')));
+    expect(shared, findsOneWidget);
+    await _tap(t, find.text('Change type'));
     await _tap(t, find.byKey(const Key('type-gateway')));
+    expect(shared, findsNothing);
     expect(find.textContaining('SILBTGW ·'), findsNWidgets(3));
     expect(enabled(t), isFalse); // no device chosen yet
     await _tap(t, find.textContaining('Strong signal'));

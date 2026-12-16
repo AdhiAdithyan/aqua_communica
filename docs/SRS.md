@@ -158,7 +158,7 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 
 | Id | Requirement |
 |---|---|
-| F-REG-1 | Production shall give life to a blank device: choose the type, choose a device found by that type's default Bluetooth name, create its identity on the server and write it to the device. A failed write shall be repeated with the same identity. Demo data only until the types API and the Bluetooth command exist. |
+| F-REG-1 | Production shall give life to a blank device: choose the type, choose a device found by that type's default Bluetooth name, create its identity on the server and write it to the device. A failed write shall be repeated with the same identity. The types come from `apk/device-types/`; types that share a Bluetooth name shall be pointed out. Demo data only beyond the type list until the Bluetooth command exists. |
 | F-REG-3 | After a device confirms, the app shall print its details on a 2-inch (58 mm) ESC/POS Bluetooth printer (Android). The app itself shall find and pair the printer. A printer error shall not affect the device. |
 | F-REG-4 | Production shall see every device completed on this phone, filtered by device type and by search, with all its details, and print it again. |
 | F-REG-2 | The app shall offer no manual entry and no sheet import of devices. |

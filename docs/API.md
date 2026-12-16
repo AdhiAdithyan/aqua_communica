@@ -86,10 +86,13 @@ First step of mapping a device (Assign and Replace). Bearer token.
 - **200:** `data: {serial_number, device_type, encrypted_uuid}`: the device is free. The app passes `encrypted_uuid` to the device unread.
 - **409** already mapped, **404** not registered.
 
+### `GET /AQUACOMMUNICA/apk/device-types/`
+The types for "Give Life To Device". Bearer token, no parameters. `200` `data`: list of `{device_type, label, default_bt_name}`. `default_bt_name` is a prefix (`SILBTTX`) and filters the Bluetooth scan; `create-device` makes the numbered name. Both repeater types share `SILBTRP`, so the app asks the user to check the device. Items without a name are left out. `403` inactive or expired licence profile.
+
 ### `POST /AQUACOMMUNICA/apk/create-device/` (production)
 "Give Life To Device". Body: `device_type` (transmitter, repeater_l1, repeater_l2, gateway, receiver), `date_time` (ISO 8601, sent in UTC). `201` `data`: `id, device_type, sl_no, uid, secret_code, bt_name, validity_from, validity_to, licence_check_enable`. `400` field errors in `data`; `403` not production; `409` no UID left, or number clash. Every success uses up a number, so the app never repeats this call by itself.
 
-**Pending:** the endpoint that lists the device types with their default Bluetooth names (the scan filter), and the firmware's Bluetooth command that stores the identity. Until both exist this works with demo data only.
+**Pending:** the firmware's Bluetooth command that stores the identity. Until it exists, the real server's types are listed but the app stops at the scan, before a number is used up; the whole flow works with demo data only.
 
 ### AppUser
 ```jsonc
