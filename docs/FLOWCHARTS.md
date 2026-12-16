@@ -144,7 +144,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A[Customers tab → customer<br/>or Home tab] --> B[Add site: name, place → Add]
+  A[Customers tab → customer<br/>or Home tab] --> B[Add site, or Add tank on a place:<br/>name, place, tank details → Add]
   B --> C[Open site]
   C --> D[Assign device:<br/>type + serial]
   D -- 404 not registered / 409 on another site<br/>or class already on site --> DE[Show message] --> D

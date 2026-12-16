@@ -130,8 +130,8 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 |---|---|
 | F-SITE-1 | Staff shall list and search their allocated customers. |
 | F-SITE-2 | The customer page (staff) and the Home tab (customers) shall show contact details, sites with device completeness, and app users. |
-| F-SITE-3 | Users with edit rights shall add and rename sites. |
-| F-SITE-4 | Users with edit rights shall assign a registered device to a site by serial number and type, and remove it. A site takes at most one TX, one GW and one RX; repeaters and pump controllers are not limited. A site is complete, and its live tank opens, once it has a TX and an RX. |
+| F-SITE-3 | Users with edit rights shall add and rename sites, and record the tank type, height (cm), capacity (litres) and number of sensors (1–4), all optional. One site is one tank; a location may have several tanks, and the customer page and Home tab shall group sites by location. |
+| F-SITE-4 | Users with edit rights shall assign a registered device to a site by serial number and type, and remove it. A site takes at most one TX, one GW and one RX; repeaters and pump controllers are not limited. Sites of one customer may share a Gateway or a repeater; a TX, RX or pump controller belongs to one site. A site is complete, and its live tank opens, once it has a TX and an RX. |
 | F-SITE-5 | Users with edit rights shall set the pump run limit (5–120 min), the low-water alert (off, 25 %, 50 %) and the offline alert delay (10–120 min). Out-of-range stored values shall be flagged. |
 | F-SITE-6 | Users with family rights shall add a family member by name and email and remove family members. The account holder cannot be removed. |
 | F-SITE-7 | A family member shall see the same pages read-only, with a note that only the account holder can make changes. |

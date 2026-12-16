@@ -157,6 +157,93 @@ void main() {
       await done(t);
     });
 
+    testWidgets('adds a second tank at a location, then edits it', (t) async {
+      final staff = FakeStaffApi();
+      await boot(t, 'customer@x.in', staffApi: staff);
+      expect(find.text('Thrissur · 1 tank'), findsOneWidget);
+
+      await tap(t, find.byKey(const Key('addTank-Thrissur')));
+      await t.enterText(find.byKey(const Key('siteName')), 'Garden sump');
+      await tap(t, find.byKey(const Key('tankType')));
+      await tap(t, find.text('Underground tank / sump').last);
+      await t.enterText(find.byKey(const Key('tankHeight')), '5');
+      await t.enterText(find.byKey(const Key('tankCapacity')), '5000');
+      await tap(t, find.byKey(const Key('tankSensors')));
+      await tap(t, find.text('4').last);
+
+      // Out of range: not sent.
+      await tap(t, find.byKey(const Key('dialogSave')));
+      expect(find.text('Tank height must be 10–3000 cm.'), findsOneWidget);
+      await t.enterText(find.byKey(const Key('tankHeight')), '180');
+      await tap(t, find.byKey(const Key('dialogSave')));
+      expect(find.text('Thrissur · 2 tanks'), findsOneWidget);
+
+      await tap(t, find.text('Garden sump'));
+      expect(
+        find.text(
+          'Underground tank / sump · 180 cm high · 5000 litres · 4 sensors',
+        ),
+        findsOneWidget,
+      );
+
+      // Edit keeps the other values and can clear one.
+      await tap(t, find.byKey(const Key('editSite')));
+      await t.enterText(find.byKey(const Key('tankHeight')), '');
+      await tap(t, find.byKey(const Key('dialogSave')));
+      expect(
+        find.text('Underground tank / sump · 5000 litres · 4 sensors'),
+        findsOneWidget,
+      );
+
+      // Changing devices and settings keeps the tank details.
+      final id = staff.demoAccountSites.last.siteId;
+      final d = await t.runAsync(
+        () => staff.assignDevice(
+          id,
+          serialNumber: 'SN1',
+          deviceType: 'transmitter',
+        ),
+      );
+      await t.runAsync(() => staff.saveSettings(id, const SiteSettings()));
+      await t.runAsync(() => staff.removeDevice(id, d!.uid));
+      expect(staff.demoAccountSites.last.tank.capacityL, 5000);
+      await done(t);
+    });
+
+    testWidgets('a second tank uses the first tank\'s Gateway', (t) async {
+      final staff = FakeStaffApi(delay: Duration.zero);
+      await t.runAsync(
+        () => staff.addSite('C1', name: 'Garden sump', location: 'Thrissur'),
+      );
+      await boot(t, 'customer@x.in', staffApi: staff);
+      await tap(t, find.text('Garden sump'));
+      await tap(t, find.byKey(const Key('shareDevice')));
+      // Only the Gateway is offered, not the first tank's TX or RX.
+      expect(find.byKey(const Key('share-30000001')), findsOneWidget);
+      expect(find.byKey(const Key('share-10000001')), findsNothing);
+      expect(find.byKey(const Key('share-50000001')), findsNothing);
+      await tap(t, find.byKey(const Key('share-30000001')));
+      expect(
+        find.text('Gateway · Shared with Home – overhead tank'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('shareDevice')), findsNothing);
+
+      // Removing it here leaves it on the first tank.
+      await tap(t, find.byTooltip('Remove GW-30000001'));
+      expect(
+        find.textContaining('It stays on Home – overhead tank.'),
+        findsOneWidget,
+      );
+      await tap(t, find.widgetWithText(FilledButton, 'Remove'));
+      expect(staff.demoAccountSites.last.devices, isEmpty);
+      expect(
+        staff.demoAccountSites.first.devices.map((d) => d.cls),
+        contains('GW'),
+      );
+      await done(t);
+    });
+
     testWidgets('a family member only views', (t) async {
       await boot(t, 'family@x.in');
       expect(find.text('My home'), findsOneWidget);

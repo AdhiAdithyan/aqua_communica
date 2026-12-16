@@ -69,6 +69,7 @@ aqua_communica/
 │       │   ├── my_home_screen.dart        Customers: Home tab (own account)
 │       │   ├── customer_detail_screen.dart  One account: contact, sites, family users
 │       │   ├── site_config_screen.dart    One site: details, devices, pump and alarm settings
+│       │   ├── tank_fields.dart           Tank type, height, capacity, sensors (Add and Edit site)
 │       │   └── receiver_config_screen.dart  Receiver pump mode over Bluetooth (CONFIG 0x03)
 │       ├── devices/
 │       │   ├── register_device_screen.dart  Production: register one device

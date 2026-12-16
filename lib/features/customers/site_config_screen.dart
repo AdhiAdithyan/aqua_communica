@@ -10,6 +10,7 @@ import '../ble/nearby_screen.dart';
 import '../common/theme.dart';
 import '../common/widgets.dart';
 import '../tank/tank_detail_screen.dart';
+import 'tank_fields.dart';
 
 /// Set up one customer site at the customer's place: name, devices,
 /// pump and alarm settings, and the Receiver over Bluetooth.
@@ -182,6 +183,10 @@ class _DetailsCard extends ConsumerWidget {
             site.location ?? 'No place set',
             style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
           ),
+          Text(
+            site.tank.summary ?? 'No tank details set',
+            style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
+          ),
         ],
       ),
     );
@@ -199,6 +204,8 @@ class _EditSiteDialog extends ConsumerStatefulWidget {
 class _EditSiteDialogState extends ConsumerState<_EditSiteDialog> {
   late final _name = TextEditingController(text: widget.site.name);
   late final _place = TextEditingController(text: widget.site.location ?? '');
+  late final _tank = TankFields(widget.site.tank);
+  final _form = GlobalKey<FormState>();
   bool _busy = false;
   String? _error;
 
@@ -207,6 +214,7 @@ class _EditSiteDialogState extends ConsumerState<_EditSiteDialog> {
       setState(() => _error = 'Enter the site name.');
       return;
     }
+    if (!_form.currentState!.validate()) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -218,6 +226,7 @@ class _EditSiteDialogState extends ConsumerState<_EditSiteDialog> {
             widget.site.siteId,
             name: _name.text,
             location: _place.text.trim().isEmpty ? null : _place.text.trim(),
+            tank: _tank.value,
           );
       if (mounted) Navigator.pop(context, true);
     } on ApiError catch (e) {
@@ -233,26 +242,37 @@ class _EditSiteDialogState extends ConsumerState<_EditSiteDialog> {
     canPop: !_busy,
     child: AlertDialog(
       title: const Text('Edit site'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            key: const Key('siteName'),
-            controller: _name,
-            decoration: const InputDecoration(labelText: 'Tank or site name'),
+      content: Form(
+        key: _form,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                key: const Key('siteName'),
+                controller: _name,
+                decoration: const InputDecoration(
+                  labelText: 'Tank or site name',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('sitePlace'),
+                controller: _place,
+                decoration: const InputDecoration(
+                  labelText: 'Place (optional)',
+                ),
+              ),
+              const SizedBox(height: 12),
+              ..._tank.fields(),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                NoteBox(_error!, icon: Icons.error_outline, tone: Tone.error),
+              ],
+            ],
           ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('sitePlace'),
-            controller: _place,
-            decoration: const InputDecoration(labelText: 'Place (optional)'),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            NoteBox(_error!, icon: Icons.error_outline, tone: Tone.error),
-          ],
-        ],
+        ),
       ),
       actions: [
         TextButton(
@@ -306,14 +326,26 @@ class _DevicesCard extends ConsumerStatefulWidget {
 class _DevicesCardState extends ConsumerState<_DevicesCard> {
   String? _removing;
 
+  /// Names of the customer's other tanks that use [d], or null.
+  String? _sharedWith(SiteDevice d) {
+    final others = ref
+        .read(customerProvider(widget.customerId))
+        .value
+        ?.sharedWith(widget.site, d.uid);
+    return others == null || others.isEmpty
+        ? null
+        : others.map((s) => s.name).join(', ');
+  }
+
   Future<void> _remove(SiteDevice d) async {
+    final shared = _sharedWith(d);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Remove ${_clsName(d.cls)}?'),
         content: Text(
           '${d.cls}-${d.uid} will be taken off this site. '
-          'Its readings stop showing for the customer.',
+          '${shared == null ? 'Its readings stop showing for the customer.' : 'It stays on $shared.'}',
         ),
         actions: [
           TextButton(
@@ -343,6 +375,9 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
 
   @override
   Widget build(BuildContext context) {
+    final customer = ref.watch(customerProvider(widget.customerId)).value;
+    final shareable =
+        customer?.shareableFor(widget.site) ?? const <SiteDevice>[];
     final t = Theme.of(context).textTheme;
     final s = widget.site;
     final missing = s.missing;
@@ -367,7 +402,11 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
               leading: IconTile(_clsIcon(d.cls), size: 36),
               title: Text('${d.cls}-${d.uid}', style: Aqua.monoMd),
               subtitle: Text(
-                [_clsName(d.cls), if (d.name != null) d.name!].join(' · '),
+                [
+                  _clsName(d.cls),
+                  if (d.name != null) d.name!,
+                  if (_sharedWith(d) case final names?) 'Shared with $names',
+                ].join(' · '),
                 style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
               ),
               trailing: !widget.edit
@@ -399,11 +438,111 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
               icon: const Icon(Icons.add_link),
               label: const Text('Assign device'),
             ),
+            if (shareable.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('shareDevice'),
+                onPressed: () async {
+                  final c = _container(context);
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (_) => _ShareDialog(
+                      customer: customer!,
+                      site: s,
+                      devices: shareable,
+                    ),
+                  );
+                  if (ok == true) _changed(c, widget.customerId);
+                },
+                icon: const Icon(Icons.share_outlined),
+                label: const Text('Use another tank\'s device'),
+              ),
+            ],
           ],
         ],
       ),
     );
   }
+}
+
+/// Picks a Gateway or repeater of the customer's other tanks for this one.
+class _ShareDialog extends ConsumerStatefulWidget {
+  const _ShareDialog({
+    required this.customer,
+    required this.site,
+    required this.devices,
+  });
+  final Customer customer;
+  final CustomerSite site;
+  final List<SiteDevice> devices;
+
+  @override
+  ConsumerState<_ShareDialog> createState() => _ShareDialogState();
+}
+
+class _ShareDialogState extends ConsumerState<_ShareDialog> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _share(SiteDevice d) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(staffApiProvider).shareDevice(widget.site.siteId, d.uid);
+      if (mounted) Navigator.pop(context, true);
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = _apiText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    // No closing while saving: the result must reach the caller.
+    canPop: !_busy,
+    child: AlertDialog(
+      title: const Text('Use another tank\'s device'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Tanks can share a Gateway or a repeater. Each tank needs its '
+              'own Transmitter and Receiver.',
+            ),
+            const SizedBox(height: 8),
+            for (final d in widget.devices)
+              ListTile(
+                key: Key('share-${d.uid}'),
+                contentPadding: EdgeInsets.zero,
+                enabled: !_busy,
+                leading: IconTile(_clsIcon(d.cls), size: 36),
+                title: Text('${d.cls}-${d.uid}', style: Aqua.monoMd),
+                subtitle: Text(
+                  '${_clsName(d.cls)} · '
+                  '${widget.customer.sharedWith(widget.site, d.uid).map((s) => s.name).join(', ')}',
+                ),
+                onTap: () => _share(d),
+              ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              NoteBox(_error!, icon: Icons.error_outline, tone: Tone.error),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _AssignDialog extends ConsumerStatefulWidget {

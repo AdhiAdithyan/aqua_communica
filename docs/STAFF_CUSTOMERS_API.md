@@ -34,9 +34,18 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 {
   "siteId": "S1",
   "name": "Home – overhead tank",
-  "location": "Thrissur",            // optional
+  "location": "Thrissur",            // optional; sites with the same location are shown together
+  "tank": TankInfo,                  // optional
   "devices": [{"uid": "10000001", "cls": "TX", "type": "transmitter", "name": "SN-TX-1001"}],
   "settings": SiteSettings
+}
+
+// TankInfo: information only; every field is optional (null when not set)
+{
+  "type": "overhead",    // overhead, underground, ground or other
+  "heightCm": 150,       // 10–3000
+  "capacityL": 1000,     // 1–1000000
+  "sensorCount": 4       // 1–4 level probes (R1–R4)
 }
 
 // SiteSettings
@@ -59,10 +68,11 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 | `GET /customers` | | `{"items": [Customer]}` or `[Customer]` | Only the caller's allocated customers |
 | `GET /customers/{id}` | | `Customer` | |
 | `GET /customers/me` | | `Customer` | Customers only: the caller's own account. For a `child_user`, the account they belong to |
-| `POST /customers/{id}/sites` | `{"name", "location"?}` | `CustomerSite` (201) | Name is required |
-| `PATCH /sites/{siteId}` | `{"name", "location"}` | `CustomerSite` | `location: null` clears it |
+| `POST /customers/{id}/sites` | `{"name", "location"?, "tank"?}` | `CustomerSite` (201) | Name is required. 400 if a tank value is out of range. One site is one tank: a location with several tanks has several sites with the same `location` |
+| `PATCH /sites/{siteId}` | `{"name", "location", "tank"}` | `CustomerSite` | `location: null` clears it; a null field in `tank` clears that field. 400 if a tank value is out of range |
 | `POST /sites/{siteId}/devices` | `{"serial_number", "device_type"}` | `SiteDevice` (201) | See the device rules below |
-| `DELETE /sites/{siteId}/devices/{uid}` | | 204 | Unlinks the device from the site; the registration stays |
+| `POST /sites/{siteId}/devices` | `{"uid"}` | `SiteDevice` (201) | Shares a Gateway or repeater already on another of the same customer's sites. 404 if the customer has no such device |
+| `DELETE /sites/{siteId}/devices/{uid}` | | 204 | Unlinks the device from this site only; other sites sharing it keep it, and the registration stays |
 | `PUT /sites/{siteId}/settings` | `SiteSettings` | `SiteSettings` | 400 if a value is out of range |
 | `POST /customers/{id}/users` | `{"email", "first_name", "last_name"}` | `CustomerUser` (201) | Creates a `child_user` and emails them a link to set a password |
 | `DELETE /customers/{id}/users/{userId}` | | 204 | 403 for the account holder (`parent_user`) |
@@ -70,7 +80,10 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 **Device assignment rules** (the app shows the server's message):
 - The serial number must belong to a device that production registered through `apk/register-device/`. Otherwise return 404: "No registered device has this serial number."
 - The `device_type` must match the registered type. Otherwise return 400.
-- A device already on another site returns 409 with `code: device_assigned`.
+- Tanks (sites) of **one customer** may share a Gateway (GW) or a repeater (FR). Assigning it to a second site, by `serial_number` or by `uid`, adds the same device to that site, and `devices` lists it with the same `uid` on each.
+- A TX, RX or PC already on another site, any device already on this site, and any device on another customer's site return 409 with `code: device_assigned`. A TX reads one tank, and a Receiver profile holds one TX UID.
+- The server must match readings to a tank by the record's TX UID, never by the Gateway UID. An offline Gateway affects every site that shares it.
+- **To confirm with the firmware team:** spec v1.1 section 2 says a Gateway collects from one TX or one FR#2 (`SET_SOURCE` takes one `srcUid`). A Gateway shared by several tanks therefore needs an FR#2 that carries all their TXs, or a firmware change.
 - A site holds one TX, one GW and one RX. A second one returns 409 with `code: class_taken`: "This site already has a RX. Remove it first." Repeaters (FR) and pump controllers are not limited.
 - `device_type` values are the same as in register-device: `transmitter`, `receiver`, `gateway`, `repeater_l1`, `repeater_l2`, `pump_controller`.
 
