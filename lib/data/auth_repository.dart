@@ -247,11 +247,23 @@ class HttpAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<List<ActivationType>> activationTypes() async =>
-      // The endpoint is still to come from the server team.
-      throw ApiError(
-        'The list of device types is not available from the server yet.',
-      );
+  Future<List<ActivationType>> activationTypes() async {
+    final Object? body;
+    try {
+      final r = await _dio.get('${AppConfig.apkPrefix}/device-types/');
+      body = r.data;
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+    final items = body is Map ? body['data'] : null;
+    final types = [
+      if (items is List)
+        for (final j in items)
+          if (j is Map) ?ActivationType.fromJson(j),
+    ];
+    if (types.isEmpty) throw ApiError('The server sent no device types.');
+    return types;
+  }
 
   @override
   Future<CreatedDevice> createDevice(String deviceType) async {
@@ -427,8 +439,7 @@ class FakeAuthRepository implements AuthRepository {
         : AppUser.fromJson(jsonDecode(raw) as Map);
   }
 
-  /// Only the transmitter's name is known (server example); the others are
-  /// made up for the demo.
+  /// The names of the server's `apk/device-types/`.
   @override
   Future<List<ActivationType>> activationTypes() async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -437,8 +448,8 @@ class FakeAuthRepository implements AuthRepository {
         ('transmitter', 'SILBTTX'),
         ('gateway', 'SILBTGW'),
         ('receiver', 'SILBTRX'),
-        ('repeater_l1', 'SILBTR1'),
-        ('repeater_l2', 'SILBTR2'),
+        ('repeater_l1', 'SILBTRP'),
+        ('repeater_l2', 'SILBTRP'),
       ])
         ActivationType(
           deviceType: type,
@@ -470,7 +481,9 @@ class FakeAuthRepository implements AuthRepository {
           '$code${DateFormat('MMMddyyyy').format(now).toUpperCase()}$n',
       uid: '1000$n',
       secretCode: '4821',
-      bluetoothName: 'SILBT$code$n',
+      // Both repeater types share one name.
+      bluetoothName:
+          'SILBT${code.startsWith('R') && code != 'RX' ? 'RP' : code}$n',
       validFrom: day,
       validTo: '${now.year + 5}${day.substring(4)}',
     );

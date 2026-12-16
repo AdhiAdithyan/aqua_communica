@@ -1,4 +1,5 @@
 import '../core/api_error.dart';
+import '../data/auth_repository.dart' show deviceTypes;
 import 'device_mapping.dart' show MappingException;
 
 /// A product type that can be given life, with the Bluetooth name its blank
@@ -13,6 +14,22 @@ class ActivationType {
   /// `device_type` of `apk/create-device/`.
   final String deviceType;
   final String label, bluetoothName;
+
+  /// One item of `apk/device-types/`. Null without a type or a Bluetooth
+  /// name: an empty name would let every device through the scan filter.
+  static ActivationType? fromJson(Map j) {
+    final type = '${j['device_type'] ?? ''}'.trim();
+    final name = '${j['default_bt_name'] ?? ''}'.trim();
+    if (type.isEmpty || name.isEmpty) return null;
+    final label = '${j['label'] ?? ''}'.trim();
+    return ActivationType(
+      deviceType: type,
+      // The app's own name first, so the list, the label and Completed
+      // devices call a type the same.
+      label: deviceTypes[type] ?? (label.isEmpty ? type : label),
+      bluetoothName: name,
+    );
+  }
 }
 
 /// Answer of `apk/create-device/`: the identity the server gave out. Each one

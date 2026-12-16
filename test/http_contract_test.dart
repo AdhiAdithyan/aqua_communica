@@ -427,6 +427,64 @@ void main() {
       },
     );
 
+    test('device-types: reads the types and their Bluetooth names', () async {
+      await tokens.save(access: 'A1', refresh: 'R1');
+      Map<String, Object?> type(String t, String label, String? name) => {
+        'device_type': t,
+        'label': label,
+        'default_bt_name': name,
+      };
+      server.on('GET', '$apk/device-types/', (r) {
+        expect(r.headers['Authorization'], 'Bearer A1');
+        return (
+          200,
+          {
+            'success': true,
+            'message': 'Device types fetched successfully.',
+            'data': [
+              type('repeater_l1', 'Repeater Level 1', 'SILBTRP'),
+              type('transmitter', 'Transmitter', 'SILBTTX'),
+              type('new_type', 'New type', 'SILBTNW'),
+              // Without a name every device would pass the scan filter.
+              type('gateway', 'Gateway', ''),
+              type('receiver', 'Receiver', null),
+            ],
+          },
+        );
+      });
+      final types = await auth.activationTypes();
+      expect(
+        [for (final t in types) (t.deviceType, t.label, t.bluetoothName)],
+        [
+          ('repeater_l1', 'Repeater FR#1', 'SILBTRP'),
+          ('transmitter', 'Transmitter (TX)', 'SILBTTX'),
+          ('new_type', 'New type', 'SILBTNW'),
+        ],
+      );
+    });
+
+    test('device-types: 403 keeps the message; an empty list fails', () async {
+      await tokens.save(access: 'A1', refresh: 'R1');
+      Matcher fails(String m) =>
+          throwsA(isA<ApiError>().having((e) => e.message, 'message', m));
+      const inactive = 'Your profile is not active. Contact admin.';
+      server.on(
+        'GET',
+        '$apk/device-types/',
+        (_) => (403, {'success': false, 'message': inactive, 'data': null}),
+      );
+      await expectLater(auth.activationTypes(), fails(inactive));
+      server.on(
+        'GET',
+        '$apk/device-types/',
+        (_) => (200, {'success': true, 'message': '', 'data': []}),
+      );
+      await expectLater(
+        auth.activationTypes(),
+        fails('The server sent no device types.'),
+      );
+    });
+
     test('create-device: sends type and time, reads the identity', () async {
       await tokens.save(access: 'A1', refresh: 'R1');
       server.on('POST', '$apk/create-device/', (r) {

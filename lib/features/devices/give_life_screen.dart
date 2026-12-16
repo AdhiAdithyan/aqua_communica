@@ -299,6 +299,21 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
                   ),
                 if (type != null) ...[
                   const SectionHeader('2. Nearby devices'),
+                  // The scan cannot tell these types apart, and a wrong
+                  // choice uses up a number.
+                  if (_types.any(
+                    (x) => x != type && x.bluetoothName == type.bluetoothName,
+                  ))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: NoteBox(
+                        'Other device types also use the name '
+                        '${type.bluetoothName}. Check that the device really '
+                        'is a ${type.label}.',
+                        icon: Icons.info_outline,
+                        tone: Tone.warning,
+                      ),
+                    ),
                   if (_busy == _Busy.scan)
                     const Center(child: CircularProgressIndicator()),
                   if (found != null && found.isEmpty)
