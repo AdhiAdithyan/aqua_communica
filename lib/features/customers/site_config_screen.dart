@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ble/device_mapping.dart';
 import '../../core/api_error.dart';
 import '../../data/auth_repository.dart' show deviceTypes;
 import '../../data/customers.dart';
@@ -339,12 +340,18 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => _AssignDialog(
+        customerId: widget.customerId,
         site: widget.site,
         replacing: d,
         sharedWith: _sharedWith(d),
       ),
     );
-    if (ok == true) _changed(c, widget.customerId);
+    if (ok == true) _mapped(c);
+  }
+
+  void _mapped(ProviderContainer c) {
+    _changed(c, widget.customerId);
+    if (mounted) _snack(context, 'Device mapped successfully.');
   }
 
   Future<void> _remove(SiteDevice d) async {
@@ -455,9 +462,10 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
                 final c = _container(context);
                 final ok = await showDialog<bool>(
                   context: context,
-                  builder: (_) => _AssignDialog(site: s),
+                  builder: (_) =>
+                      _AssignDialog(customerId: widget.customerId, site: s),
                 );
-                if (ok == true) _changed(c, widget.customerId);
+                if (ok == true) _mapped(c);
               },
               icon: const Icon(Icons.add_link),
               label: const Text('Assign device'),
@@ -570,7 +578,13 @@ class _ShareDialogState extends ConsumerState<_ShareDialog> {
 }
 
 class _AssignDialog extends ConsumerStatefulWidget {
-  const _AssignDialog({required this.site, this.replacing, this.sharedWith});
+  const _AssignDialog({
+    required this.customerId,
+    required this.site,
+    this.replacing,
+    this.sharedWith,
+  });
+  final String customerId;
   final CustomerSite site;
 
   /// The device the new one takes over from, or null to add a device.
@@ -598,8 +612,17 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
       : _types.containsKey(widget.replacing!.type)
       ? widget.replacing!.type!
       : _types.keys.first;
-  bool _busy = false;
+  late final _link = ref.read(deviceLinkProvider);
+  late final _mapping = DeviceMapping(ref.read(staffApiProvider), _link);
+  MappingStep? _step;
   String? _error;
+  bool get _busy => _step != null;
+
+  @override
+  void dispose() {
+    _serial.dispose();
+    super.dispose();
+  }
 
   String _firstMissingType() {
     final m = widget.site.missing;
@@ -615,34 +638,88 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
       setState(() => _error = 'Enter the serial number printed on the device.');
       return;
     }
+    final old = widget.replacing;
+    final cls = clsForType(_type);
+    // Known here already: do not map a device the site cannot take.
+    if (old == null &&
+        const {'TX', 'GW', 'RX'}.contains(cls) &&
+        widget.site.devices.any((d) => d.cls == cls)) {
+      setState(() => _error = 'This site already has a $cls. Remove it first.');
+      return;
+    }
+    final api = ref.read(staffApiProvider);
+    final serial = _serial.text.trim();
+    final siteId = widget.site.siteId;
     setState(() {
-      _busy = true;
+      _step = MappingStep.check;
       _error = null;
     });
     try {
-      final api = ref.read(staffApiProvider);
-      final old = widget.replacing;
-      final serial = _serial.text.trim();
-      if (old == null) {
-        await api.assignDevice(
-          widget.site.siteId,
-          serialNumber: serial,
-          deviceType: _type,
-        );
-      } else {
-        await api.replaceDevice(
-          widget.site.siteId,
-          old.uid,
-          serialNumber: serial,
-          deviceType: _type,
+      await _mapping.run(
+        serial: serial,
+        type: _type,
+        onStep: (s) {
+          if (mounted) setState(() => _step = s);
+        },
+        save: (stored) => old == null
+            ? api.assignDevice(siteId, serialNumber: stored, deviceType: _type)
+            : api.replaceDevice(
+                siteId,
+                old.uid,
+                serialNumber: stored,
+                deviceType: _type,
+              ),
+        isSaved: (stored) async {
+          try {
+            final c = await api.customer(widget.customerId);
+            return c.sites.any(
+              (s) => s.siteId == siteId && hasSerial(s, stored),
+            );
+          } on ApiError {
+            return false;
+          }
+        },
+      );
+      if (mounted) Navigator.pop(context, true);
+    } on MappingException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on ApiError catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = _mapping.isConfirmed(serial, _type)
+              ? 'The device confirmed, but the server has not recorded it: '
+                    '${_apiText(e)}'
+              : _apiText(e),
         );
       }
-      if (mounted) Navigator.pop(context, true);
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = _apiText(e));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _step = null);
     }
+  }
+
+  Widget _stepRow(MappingStep s, String text) {
+    final now = _step!;
+    final t = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Icon(
+            s.index < now.index
+                ? Icons.check_circle
+                : s == now
+                ? Icons.arrow_circle_right_outlined
+                : Icons.circle_outlined,
+            size: 20,
+            color: s.index <= now.index ? Aqua.primary : Aqua.outline,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text, style: s == now ? t.titleSmall : t.bodyMedium),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -682,13 +759,17 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
                   for (final e in _types.entries)
                     DropdownMenuItem(value: e.key, child: Text(e.value)),
                 ],
-                onChanged: (v) => setState(() => _type = v ?? _type),
+                onChanged: _busy
+                    ? null
+                    : (v) => setState(() => _type = v ?? _type),
               ),
               const SizedBox(height: 12),
             ],
             TextField(
               key: const Key('assignSerial'),
               controller: _serial,
+              enabled: !_busy,
+              onChanged: (_) => setState(() {}),
               textCapitalization: TextCapitalization.characters,
               decoration: InputDecoration(
                 labelText: widget.replacing == null
@@ -700,6 +781,20 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
                 if (!_busy) _save();
               },
             ),
+            if (_busy) ...[
+              const SizedBox(height: 12),
+              _stepRow(
+                MappingStep.check,
+                'Checking the device with the server',
+              ),
+              _stepRow(
+                MappingStep.device,
+                _link.simulated
+                    ? 'Sending details to the device (demo, no real Bluetooth)'
+                    : 'Sending details to the device. Stay close to it.',
+              ),
+              _stepRow(MappingStep.save, 'Recording it as mapped'),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 12),
               NoteBox(_error!, icon: Icons.error_outline, tone: Tone.error),
@@ -721,7 +816,13 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text(widget.replacing == null ? 'Assign' : 'Replace'),
+              : Text(
+                  _mapping.isConfirmed(_serial.text.trim(), _type)
+                      ? 'Try again'
+                      : widget.replacing == null
+                      ? 'Assign'
+                      : 'Replace',
+                ),
         ),
       ],
     ),

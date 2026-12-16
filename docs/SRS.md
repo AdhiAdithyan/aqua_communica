@@ -135,6 +135,7 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 | F-SITE-5 | Users with edit rights shall set the pump run limit (5–120 min), the low-water alert (off, 25 %, 50 %) and the offline alert delay (10–120 min). Out-of-range stored values shall be flagged. |
 | F-SITE-6 | Users with family rights shall add a family member by name and email and remove family members. The account holder cannot be removed. |
 | F-SITE-7 | A family member shall see the same pages read-only, with a note that only the account holder can make changes. |
+| F-SITE-8 | Before a device is assigned or replaced, the app shall ask the server whether it is free, send its details to it over Bluetooth, and tell the server it is mapped only after the device confirms. |
 
 ### 3.7 Bluetooth
 
