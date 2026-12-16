@@ -50,7 +50,7 @@ List endpoints may return a bare array or `{"items": [...]}`.
 ### `POST /AQUACOMMUNICA/apk/create-parent-user/`
 A new customer creates their own account. No token. Customer app only.
 
-- **Body:** `first_name`, `last_name`, `email`, `state`, `district`, `phone_number`, `address`, `pincode`, `gst_number`, `password` (min 6), `confirm_password`: all required. `client_type` is `dealer` or `direct`; the app always sends `direct`.
+- **Body:** `first_name`, `last_name`, `email`, `state`, `district`, `phone_number`, `address`, `pincode`, `password` (min 6), `confirm_password`: all required. `gst_number` is optional in the app and left out when the customer has none. **Pending on the server:** it still requires `gst_number`, so until it makes the field optional, a registration without one is refused. `client_type` is `dealer` or `direct`; the app always sends `direct`.
 - **201:** `{success, message, data: {user, profile}}`, without tokens. The app returns to sign-in with the email filled in; the customer signs in with the same password, then the OTP.
 - **Errors:** field messages in `errors` or `data` show on the matching field. A repeated email is refused.
 
@@ -98,7 +98,7 @@ No token.
 ```jsonc
 {"id": 7, "email": "anil.k@example.in", "first_name": "Anil", "last_name": "Kumar", "role": "parent_user"}
 ```
-`role`: `superadmin` (cannot use the app), `executive`, `dealer`, `dealer_executive` (views customers, see SRS 3.9), `production`, `parent_user`, `child_user`, `technician` (cannot use the app: the server gives this role no customer data).
+`role`: `superadmin` (cannot use the app), `executive`, `dealer`, `dealer_executive` (same rights as a dealer, see SRS 3.9), `production`, `parent_user`, `child_user`, `technician` (cannot use the app: the server gives this role no customer data).
 
 ## Tanks and alerts (spec v1.1 section 12)
 
@@ -198,6 +198,7 @@ Summary; shapes and rules are in [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md
 | `POST /customers/{id}/sites` | Add site | staff, parent_user |
 | `PATCH /sites/{siteId}` | Rename site | staff, parent_user |
 | `POST /sites/{siteId}/devices` | Assign device by serial | staff, parent_user |
+| `PUT /sites/{siteId}/devices/{uid}` | Replace device with a new one, by serial | staff, parent_user |
 | `DELETE /sites/{siteId}/devices/{uid}` | Remove device | staff, parent_user |
 | `PUT /sites/{siteId}/settings` | Pump and alarm settings | staff, parent_user |
 | `POST /customers/{id}/users` | Add family member | staff, parent_user |

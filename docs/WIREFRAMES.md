@@ -60,7 +60,7 @@ Quoted text is what the screen shows. Phone width is about 36 characters here.
 └────────────────────────────────────┘
 ```
 - The demo line shows only with `USE_FAKE_AUTH=true`.
-- **Create account screen:** First name, Last name, Email address, Phone number, Address, District, State, Pincode, GST number, Password, Confirm password (all required), [Create account]. Afterwards sign-in shows "Account created. Sign in with your email and the password you just chose." with the email filled in.
+- **Create account screen:** First name, Last name, Email address, Phone number, Address, District, State, Pincode, GST number (optional), Password, Confirm password, [Create account]. All but the GST number are required. A field outside its length limits shows its own message, and "Check the marked fields." shows above the button. Afterwards sign-in shows "Account created. Sign in with your email and the password you just chose." with the email filled in.
 - A staff account gets: "This account is for AQUA staff. Please use the AQUA Staff app."
 - If the server reports a session on another phone, a dialog asks whether to sign that phone out.
 
@@ -135,7 +135,7 @@ While the server still emails a code to staff, Sign in continues to the OTP scre
 │ Tanks  Home  Alerts  Nearby  Account│
 └────────────────────────────────────┘
 ```
-- Each card has a gauge, name, place, then the level ("50 %", "No data" or "Sensor fault – check probes"), the band, and pills: Pump ON, Inflow, Stale.
+- Each card has a gauge, name, place, then the level ("50 %", "No data" or "Sensor fault – check probes"), the band, and pills: Pump ON, Inflow, Stale ("No Transmitter" when the tank has none).
 - "No connection · last update shown" appears inside a card whose last refresh failed.
 - Empty: "No tanks yet. Ask your installer to add your devices."
 
@@ -172,7 +172,7 @@ While the server still emails a code to staff, Sign in continues to the OTP scre
 │ [ 📈 Level history ]               │
 └────────────────────────────────────┘
 ```
-- **Live strip:** "Live · 30 s ago" when the data is fresh, else "Stale · …". It also shows the Gateway, or the Receiver when there is no Gateway.
+- **Live strip:** "Live · 30 s ago" when the data is fresh, else "Stale · …", or "No Transmitter" when the tank has none. It also shows the Gateway, or the Receiver when there is no Gateway.
 - **Level card:** "Water flowing in" or "No inflow". "Low water" shows when the low alarm is on.
 - **Pump card:** shown only when the site has a Receiver.
   - Last command is "Sending", "OK" or "Failed".
@@ -326,6 +326,7 @@ Account holder and staff:
 - **Once a Receiver is assigned:** the Receiver card says "Stand next to RX-… Find it in Nearby…", and **Find receiver nearby** opens Nearby, where the user taps Scan.
 - **Edit dialog:** "Tank or site name", "Place (optional)", "Tank type", "Tank height" (cm), "Capacity" (litres), "Number of sensors" (1–4), all optional, [Cancel] [Save].
 - **Shared devices:** with edit rights, **Use another tank's device** shows when another of the customer's tanks has a Gateway or repeater this one can use. Its dialog lists them; tapping one adds it. A shared device reads "Gateway · Shared with Garden sump", and removing it keeps it on the other tanks.
+- **Device rows:** with edit rights, each has Replace (⇄) and Remove icons. **Replace dialog:** names the old device and any other tanks that share it, "New serial number", [Cancel] [Replace]. A repeater also has the type list.
 - **Assign device dialog:**
   ```
   ┌ Assign device ─────────────────┐

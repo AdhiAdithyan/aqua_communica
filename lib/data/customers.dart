@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../core/api_error.dart';
 import '../core/config.dart';
+import 'auth_repository.dart' show CustomerRegistration;
 import 'models.dart';
 
 // Staff app: the customers allocated to a dealer or executive, and the set-up
@@ -339,6 +340,16 @@ abstract class StaffApi {
     required String deviceType,
   });
 
+  /// Puts a new registered device in the place of [uid], on this site and on
+  /// every other site of the customer that shares [uid]. All or nothing: when
+  /// the new device is not available, the old one stays.
+  Future<SiteDevice> replaceDevice(
+    String siteId,
+    String uid, {
+    required String serialNumber,
+    required String deviceType,
+  });
+
   /// Uses a Gateway or repeater of another of the same customer's sites on
   /// this site too.
   Future<SiteDevice> shareDevice(String siteId, String uid);
@@ -440,6 +451,20 @@ class HttpStaffApi implements StaffApi {
   );
 
   @override
+  Future<SiteDevice> replaceDevice(
+    String siteId,
+    String uid, {
+    required String serialNumber,
+    required String deviceType,
+  }) => _call(
+    () => _dio.put(
+      '$_p/sites/$siteId/devices/$uid',
+      data: {'serial_number': serialNumber, 'device_type': deviceType},
+    ),
+    (d) => SiteDevice.fromJson(d as Map),
+  );
+
+  @override
   Future<SiteDevice> shareDevice(String siteId, String uid) => _call(
     () => _dio.post('$_p/sites/$siteId/devices', data: {'uid': uid}),
     (d) => SiteDevice.fromJson(d as Map),
@@ -482,7 +507,12 @@ class HttpStaffApi implements StaffApi {
 /// Demo rules: serials starting `USED` are on another site (409), `NONE` are
 /// not registered (404); a site takes one TX, one GW and one RX.
 class FakeStaffApi implements StaffApi {
-  FakeStaffApi({this.delay = const Duration(milliseconds: 250)}) {
+  /// [registration]: the signed-in customer's own registration when they
+  /// created their account in the demo, else null.
+  FakeStaffApi({
+    this.delay = const Duration(milliseconds: 250),
+    this.registration,
+  }) {
     _data = [
       _c(
         'C1',
@@ -593,6 +623,7 @@ class FakeStaffApi implements StaffApi {
   }
 
   final Duration delay;
+  final CustomerRegistration? Function()? registration;
   late final List<_FakeCustomer> _data;
   int _nextSite = 5, _nextUser = 100, _nextUid = 0x60000001;
 
@@ -647,14 +678,52 @@ class FakeStaffApi implements StaffApi {
     return _find(id).view;
   }
 
-  /// Demo: every customer account (customer@, family@) is Anil Kumar's.
+  /// Demo: the built-in customer accounts (customer@, family@) are Anil
+  /// Kumar's. An account created in the demo is its own customer.
   static const demoAccountId = 'C1';
 
   @override
-  Future<Customer> myAccount() => customer(demoAccountId);
+  Future<Customer> myAccount() async {
+    await _wait();
+    return _account.view;
+  }
+
+  /// The signed-in customer. A newly registered one starts with no sites.
+  _FakeCustomer get _account {
+    final r = registration?.call();
+    if (r == null) return _find(demoAccountId);
+    final email = r.email.trim().toLowerCase();
+    final known = _data.where((c) => c.email == email).firstOrNull;
+    if (known != null) return known;
+    final name = '${r.firstName} ${r.lastName}';
+    final c = _c(
+      'C${_data.length + 1}',
+      name,
+      email,
+      r.phoneNumber,
+      '${r.address}, ${r.district}, ${r.state} ${r.pincode}',
+      [],
+      [
+        CustomerUser(
+          id: _nextUser++,
+          email: email,
+          name: name,
+          role: UserRole.parentUser,
+        ),
+      ],
+    );
+    _data.add(c);
+    return c;
+  }
 
   /// The demo account's sites now, for FakeAquaApi's tank list.
-  List<CustomerSite> get demoAccountSites => _find(demoAccountId).sites;
+  List<CustomerSite> get demoAccountSites => _account.sites;
+
+  /// False for a site without a Transmitter: nothing measures its level.
+  bool hasTransmitter(String siteId) {
+    final (c, i) = _site(siteId);
+    return c.sites[i].devices.any((d) => d.cls == 'TX');
+  }
 
   @override
   Future<CustomerSite> addSite(
@@ -711,20 +780,7 @@ class FakeStaffApi implements StaffApi {
     required String deviceType,
   }) async {
     await _wait();
-    final serial = serialNumber.trim().toUpperCase();
-    if (serial.startsWith('NONE')) {
-      throw ApiError(
-        'No registered device has this serial number.',
-        status: 404,
-      );
-    }
-    if (serial.startsWith('USED')) {
-      throw ApiError(
-        'This device is already assigned to another site.',
-        status: 409,
-        code: 'device_assigned',
-      );
-    }
+    final serial = _available(serialNumber);
     final (c, i) = _site(siteId);
     final o = c.sites[i];
     final cls = clsForType(deviceType);
@@ -738,11 +794,7 @@ class FakeStaffApi implements StaffApi {
             );
           }
           if (owner != c) {
-            throw ApiError(
-              'This device is already assigned to another site.',
-              status: 409,
-              code: 'device_assigned',
-            );
+            throw _assigned();
           }
           return _share(siteId, d);
         }
@@ -770,6 +822,72 @@ class FakeStaffApi implements StaffApi {
       settings: o.settings,
       tank: o.tank,
     );
+    return d;
+  }
+
+  /// The serial number as stored, or the server's error for the demo's
+  /// NONE… (not registered) and USED… (on another customer's site) numbers.
+  String _available(String serialNumber) {
+    final serial = serialNumber.trim().toUpperCase();
+    if (serial.startsWith('NONE')) {
+      throw ApiError(
+        'No registered device has this serial number.',
+        status: 404,
+      );
+    }
+    if (serial.startsWith('USED')) throw _assigned();
+    return serial;
+  }
+
+  static ApiError _assigned() => ApiError(
+    'This device is already assigned to another site.',
+    status: 409,
+    code: 'device_assigned',
+  );
+
+  @override
+  Future<SiteDevice> replaceDevice(
+    String siteId,
+    String uid, {
+    required String serialNumber,
+    required String deviceType,
+  }) async {
+    await _wait();
+    final serial = _available(serialNumber);
+    final (c, i) = _site(siteId);
+    final old = c.sites[i].devices.where((d) => d.uid == uid).firstOrNull;
+    if (old == null) {
+      throw ApiError('This device is not on this site.', status: 404);
+    }
+    if (clsForType(deviceType) != old.cls) {
+      throw ApiError(
+        'The new device must be the same type as the old one.',
+        status: 400,
+      );
+    }
+    // Only a device that is on no site at all can take over.
+    if (_data.any(
+      (x) => x.sites.any((s) => s.devices.any((d) => d.name == serial)),
+    )) {
+      throw _assigned();
+    }
+    final d = SiteDevice(
+      uid: (_nextUid++).toRadixString(16).toUpperCase(),
+      cls: old.cls,
+      type: deviceType,
+      name: serial,
+    );
+    for (final (k, o) in c.sites.indexed.toList()) {
+      if (!o.devices.any((x) => x.uid == uid)) continue;
+      c.sites[k] = CustomerSite(
+        siteId: o.siteId,
+        name: o.name,
+        location: o.location,
+        devices: [for (final x in o.devices) x.uid == uid ? d : x],
+        settings: o.settings,
+        tank: o.tank,
+      );
+    }
     return d;
   }
 

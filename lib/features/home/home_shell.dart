@@ -25,7 +25,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final production = user?.role.canRegisterDevices ?? false;
-    final staff = user?.role.canViewCustomers ?? false;
+    final staff = user?.role.canManageCustomers ?? false;
     final customer = user?.role.isCustomer ?? false;
 
     final pages = <(Widget, NavigationDestination)>[

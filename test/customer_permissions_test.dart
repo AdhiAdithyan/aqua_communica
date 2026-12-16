@@ -34,6 +34,7 @@ void main() {
     for (final r in [
       UserRole.dealer,
       UserRole.executive,
+      UserRole.dealerExecutive,
       UserRole.parentUser,
     ]) {
       expect(r.canEditSites, isTrue, reason: '$r');
@@ -59,10 +60,6 @@ void main() {
       ],
     );
     expect(UserRole.dealer.isCustomer, isFalse);
-    // A dealer executive sees the customers but changes nothing.
-    expect(UserRole.dealerExecutive.canViewCustomers, isTrue);
-    expect(UserRole.dealerExecutive.canEditSites, isFalse);
-    expect(UserRole.dealerExecutive.canManageFamily, isFalse);
   });
 
   test('server roles: names, saved session, which app', () {
@@ -229,8 +226,30 @@ void main() {
       );
       expect(find.byKey(const Key('shareDevice')), findsNothing);
 
+      // Replacing it changes both tanks, once the new one is available.
+      await tap(t, find.byTooltip('Replace GW-30000001'));
+      expect(
+        find.textContaining('It also changes on Home – overhead tank.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('assignType')), findsNothing);
+      await t.enterText(find.byKey(const Key('assignSerial')), 'USED-1');
+      await tap(t, find.byKey(const Key('dialogSave')));
+      expect(
+        find.text('This device is already assigned to another site.'),
+        findsOneWidget,
+      );
+      expect(staff.demoAccountSites.last.devices.single.uid, '30000001');
+      await t.enterText(find.byKey(const Key('assignSerial')), 'SN-GW-9');
+      await tap(t, find.byKey(const Key('dialogSave')));
+      final gw = staff.demoAccountSites.last.devices.single;
+      expect((gw.cls, gw.name), ('GW', 'SN-GW-9'));
+      final first = staff.demoAccountSites.first.devices;
+      expect(first.length, 3);
+      expect(first.where((d) => d.cls == 'GW').single.uid, gw.uid);
+
       // Removing it here leaves it on the first tank.
-      await tap(t, find.byTooltip('Remove GW-30000001'));
+      await tap(t, find.byTooltip('Remove GW-${gw.uid}'));
       expect(
         find.textContaining('It stays on Home – overhead tank.'),
         findsOneWidget,

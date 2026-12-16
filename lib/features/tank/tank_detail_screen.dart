@@ -97,7 +97,9 @@ class _LiveStrip extends StatelessWidget {
           Flexible(
             flex: 2,
             child: StatusPill(
-              v.fresh
+              site.byCls('TX') == null && !v.fresh
+                  ? 'No Transmitter'
+                  : v.fresh
                   ? 'Live${at != null ? ' · ${ago(at)}' : ''}'
                   : 'Stale${at != null ? ' · ${ago(at)}' : ''}',
               tone: v.fresh ? Tone.success : Tone.warning,
@@ -244,6 +246,8 @@ class _InfoCard extends ConsumerWidget {
     };
     // Online status comes from the device that uploads: Gateway if present, else Receiver.
     final link = site.byCls('GW') ?? site.byCls('RX');
+    final hasTx = site.byCls('TX') != null;
+    final hasRx = site.byCls('RX') != null;
 
     Widget row(
       IconData icon,
@@ -291,21 +295,27 @@ class _InfoCard extends ConsumerWidget {
         children: [
           Text('Device health', style: t.titleLarge),
           const SizedBox(height: 4),
-          row(
-            battIcon,
-            battTone,
-            const Text('Transmitter battery'),
-            subtitle: switch (v.battLevel) {
-              BatteryLevel.critical => const Text(
-                'Critical – replace the battery',
-              ),
-              BatteryLevel.warning => const Text('Low – plan a replacement'),
-              BatteryLevel.ok => null,
-            },
-            trailing: Text(v.battText, key: const Key('battText')),
-          ),
+          if (!hasTx && link == null && !hasRx)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Text('No devices on this tank yet.'),
+            ),
+          if (hasTx)
+            row(
+              battIcon,
+              battTone,
+              const Text('Transmitter battery'),
+              subtitle: switch (v.battLevel) {
+                BatteryLevel.critical => const Text(
+                  'Critical – replace the battery',
+                ),
+                BatteryLevel.warning => const Text('Low – plan a replacement'),
+                BatteryLevel.ok => null,
+              },
+              trailing: Text(v.battText, key: const Key('battText')),
+            ),
           if (link != null) ...[
-            const Divider(),
+            if (hasTx) const Divider(),
             ref
                 .watch(deviceProvider(link.uid))
                 .when(
@@ -332,13 +342,15 @@ class _InfoCard extends ConsumerWidget {
                   ),
                 ),
           ],
-          const Divider(),
-          row(
-            Icons.memory,
-            v.l.state == 'NORMAL' ? Tone.primary : Tone.warning,
-            const Text('Receiver state'),
-            trailing: Text(v.l.state),
-          ),
+          if (hasRx) ...[
+            const Divider(),
+            row(
+              Icons.memory,
+              v.l.state == 'NORMAL' ? Tone.primary : Tone.warning,
+              const Text('Receiver state'),
+              trailing: Text(v.l.state),
+            ),
+          ],
         ],
       ),
     );

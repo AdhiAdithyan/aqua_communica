@@ -52,7 +52,8 @@ abstract class AuthRepository {
   });
 }
 
-/// A new customer's details. The server requires every field.
+/// A new customer's details. Only the GST number may be empty: not every
+/// customer has one.
 class CustomerRegistration {
   const CustomerRegistration({
     required this.firstName,
@@ -80,12 +81,26 @@ class CustomerRegistration {
     'phone_number': phoneNumber,
     'address': address,
     'pincode': pincode,
-    'gst_number': gstNumber,
+    if (gstNumber.isNotEmpty) 'gst_number': gstNumber,
     'password': password,
     'confirm_password': confirmPassword,
     // Customers who register themselves are not a dealer's.
     'client_type': 'direct',
   };
+
+  factory CustomerRegistration.fromJson(Map j) => CustomerRegistration(
+    firstName: '${j['first_name']}',
+    lastName: '${j['last_name']}',
+    email: '${j['email']}',
+    phoneNumber: '${j['phone_number']}',
+    address: '${j['address']}',
+    district: '${j['district']}',
+    state: '${j['state']}',
+    pincode: '${j['pincode']}',
+    gstNumber: '${j['gst_number'] ?? ''}',
+    password: '${j['password']}',
+    confirmPassword: '${j['confirm_password']}',
+  );
 }
 
 class RegisteredDevice {
@@ -288,12 +303,33 @@ class FakeAuthRepository implements AuthRepository {
   String? _pendingEmail;
   final _serials = <String>{};
 
-  /// Accounts created in this demo run, by email.
+  /// Accounts created in the demo, by email. Kept in [store] too, so a
+  /// restored session still knows whose account it is.
   final _registered = <String, CustomerRegistration>{};
+  static const _kAccounts = 'aqua.demoAccounts';
+  bool _accountsLoaded = false;
+
+  Future<void> _loadAccounts() async {
+    if (_accountsLoaded) return;
+    final raw = await store?.read(key: _kAccounts);
+    if (raw != null) {
+      for (final j in jsonDecode(raw) as List) {
+        final r = CustomerRegistration.fromJson(j as Map);
+        _registered[r.email] = r;
+      }
+    }
+    _accountsLoaded = true;
+  }
+
+  /// The account created in the demo with [email], or null for the built-in
+  /// demo users (customer@, family@, ...).
+  CustomerRegistration? registrationOf(String? email) =>
+      _registered[email?.trim().toLowerCase()];
 
   @override
   Future<String> registerCustomer(CustomerRegistration r) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
+    await _loadAccounts();
     final email = r.email.trim().toLowerCase();
     if (_registered.containsKey(email)) {
       throw ApiError(
@@ -305,6 +341,10 @@ class FakeAuthRepository implements AuthRepository {
       );
     }
     _registered[email] = r;
+    await store?.write(
+      key: _kAccounts,
+      value: jsonEncode([for (final a in _registered.values) a.toJson()]),
+    );
     return email;
   }
 
@@ -319,7 +359,8 @@ class FakeAuthRepository implements AuthRepository {
     if (password.isEmpty) {
       throw ApiError('Invalid email or password.', status: 401);
     }
-    final account = _registered[email.trim().toLowerCase()];
+    await _loadAccounts();
+    final account = registrationOf(email);
     if (password == 'wrong' ||
         (account != null && account.password != password)) {
       throw ApiError(
@@ -359,7 +400,7 @@ class FakeAuthRepository implements AuthRepository {
 
   /// Role from the email prefix: customer@, family@, production@, dealer@ …
   AppUser _userFor(String email) {
-    final account = _registered[email.trim().toLowerCase()];
+    final account = registrationOf(email);
     if (account != null) {
       return AppUser(
         id: 1,
@@ -394,6 +435,7 @@ class FakeAuthRepository implements AuthRepository {
   Future<AppUser?> restore() async {
     final s = store;
     if (_user != null || s == null) return _user;
+    await _loadAccounts();
     final raw = await s.read(key: _kUser);
     return _user = raw == null
         ? null

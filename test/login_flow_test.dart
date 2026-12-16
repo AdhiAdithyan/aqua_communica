@@ -86,13 +86,43 @@ void main() {
       'district': 'Coimbatore',
       'state': 'Tamil Nadu',
       'pincode': '641002',
-      'gst_number': '33ABCDE1234F1Z5',
+      'gst_number': '',
       'password': 'short',
       'confirm_password': 'other1',
     };
     await tap('createAccount');
     await tap('register');
-    expect(find.text('Enter the GST number.'), findsOneWidget);
+    expect(find.text('Enter the pincode.'), findsOneWidget);
+    expect(find.text('Check the marked fields.'), findsOneWidget);
+    // Too short, then too long. The GST number may stay empty.
+    await fill({
+      'first_name': 'R',
+      'email': 'ravi',
+      'phone_number': '98765',
+      'address': 'abc',
+      'pincode': '0123',
+      'gst_number': '33ABC',
+    });
+    await tap('register');
+    for (final m in [
+      'Use at least 2 characters.',
+      'Enter a valid email address.',
+      'Enter a phone number with 10 to 15 digits.',
+      'Use at least 5 characters.',
+      'Enter a 6-digit pincode.',
+      'A GST number has 15 letters and digits.',
+    ]) {
+      expect(find.text(m), findsOneWidget, reason: m);
+    }
+    await fill({
+      'first_name': 'R' * 101,
+      'address': 'a' * 251,
+      'password': 'p' * 129,
+    });
+    await tap('register');
+    for (final n in [100, 250, 128]) {
+      expect(find.text('Use at most $n characters.'), findsOneWidget);
+    }
     await fill(details);
     await tap('register');
     expect(find.text('Use at least 6 characters.'), findsOneWidget);

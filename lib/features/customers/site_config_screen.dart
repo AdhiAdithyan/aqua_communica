@@ -25,8 +25,7 @@ class SiteConfigScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(customerProvider(customerId));
-    // Dealers, executives and the account holder edit; a family member and a
-    // dealer executive only view.
+    // Staff and the account holder edit; a family member only views.
     final role = ref.watch(currentUserProvider)?.role;
     final edit = role?.canEditSites ?? false;
     final site = async.value?.sites
@@ -61,10 +60,8 @@ class SiteConfigScreen extends ConsumerWidget {
               ],
               if (!edit) ...[
                 NoteBox(
-                  role == UserRole.dealerExecutive
-                      ? 'Only your dealer can change devices and settings.'
-                      : 'Only the account holder can change devices and '
-                            'settings.',
+                  'Only the account holder can change devices and '
+                  'settings.',
                   icon: Icons.lock_outline,
                 ),
                 const SizedBox(height: 12),
@@ -337,6 +334,19 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
         : others.map((s) => s.name).join(', ');
   }
 
+  Future<void> _replace(SiteDevice d) async {
+    final c = _container(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => _AssignDialog(
+        site: widget.site,
+        replacing: d,
+        sharedWith: _sharedWith(d),
+      ),
+    );
+    if (ok == true) _changed(c, widget.customerId);
+  }
+
   Future<void> _remove(SiteDevice d) async {
     final shared = _sharedWith(d);
     final ok = await showDialog<bool>(
@@ -417,10 +427,24 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : IconButton(
-                      tooltip: 'Remove ${d.cls}-${d.uid}',
-                      icon: const Icon(Icons.link_off),
-                      onPressed: _removing == null ? () => _remove(d) : null,
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Replace ${d.cls}-${d.uid}',
+                          icon: const Icon(Icons.swap_horiz),
+                          onPressed: _removing == null
+                              ? () => _replace(d)
+                              : null,
+                        ),
+                        IconButton(
+                          tooltip: 'Remove ${d.cls}-${d.uid}',
+                          icon: const Icon(Icons.link_off),
+                          onPressed: _removing == null
+                              ? () => _remove(d)
+                              : null,
+                        ),
+                      ],
                     ),
             ),
           if (widget.edit) ...[
@@ -546,8 +570,14 @@ class _ShareDialogState extends ConsumerState<_ShareDialog> {
 }
 
 class _AssignDialog extends ConsumerStatefulWidget {
-  const _AssignDialog({required this.site});
+  const _AssignDialog({required this.site, this.replacing, this.sharedWith});
   final CustomerSite site;
+
+  /// The device the new one takes over from, or null to add a device.
+  final SiteDevice? replacing;
+
+  /// Names of the other tanks that use [replacing]: they change too.
+  final String? sharedWith;
 
   @override
   ConsumerState<_AssignDialog> createState() => _AssignDialogState();
@@ -555,7 +585,19 @@ class _AssignDialog extends ConsumerStatefulWidget {
 
 class _AssignDialogState extends ConsumerState<_AssignDialog> {
   final _serial = TextEditingController();
-  late String _type = _firstMissingType();
+
+  /// A replacement has the old device's class; only a repeater has a choice.
+  late final _types = {
+    for (final e in deviceTypes.entries)
+      if (widget.replacing == null ||
+          clsForType(e.key) == widget.replacing!.cls)
+        e.key: e.value,
+  };
+  late String _type = widget.replacing == null
+      ? _firstMissingType()
+      : _types.containsKey(widget.replacing!.type)
+      ? widget.replacing!.type!
+      : _types.keys.first;
   bool _busy = false;
   String? _error;
 
@@ -578,13 +620,23 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
       _error = null;
     });
     try {
-      await ref
-          .read(staffApiProvider)
-          .assignDevice(
-            widget.site.siteId,
-            serialNumber: _serial.text.trim(),
-            deviceType: _type,
-          );
+      final api = ref.read(staffApiProvider);
+      final old = widget.replacing;
+      final serial = _serial.text.trim();
+      if (old == null) {
+        await api.assignDevice(
+          widget.site.siteId,
+          serialNumber: serial,
+          deviceType: _type,
+        );
+      } else {
+        await api.replaceDevice(
+          widget.site.siteId,
+          old.uid,
+          serialNumber: serial,
+          deviceType: _type,
+        );
+      }
       if (mounted) Navigator.pop(context, true);
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = _apiText(e));
@@ -598,30 +650,50 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
     // No closing while saving: the result must reach the caller.
     canPop: !_busy,
     child: AlertDialog(
-      title: const Text('Assign device'),
+      title: Text(
+        widget.replacing == null
+            ? 'Assign device'
+            : 'Replace ${_clsName(widget.replacing!.cls)}',
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DropdownButtonFormField<String>(
-              key: const Key('assignType'),
-              initialValue: _type,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Device type'),
-              items: [
-                for (final e in deviceTypes.entries)
-                  DropdownMenuItem(value: e.key, child: Text(e.value)),
-              ],
-              onChanged: (v) => setState(() => _type = v ?? _type),
-            ),
-            const SizedBox(height: 12),
+            if (widget.replacing case final old?) ...[
+              Text(
+                [
+                  'The new device takes the place of ${old.cls}-${old.uid}.',
+                  if (widget.sharedWith != null)
+                    'It also changes on ${widget.sharedWith}.',
+                  if (old.cls == 'TX')
+                    'Level history starts again with the new Transmitter.',
+                ].join(' '),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (_types.length > 1) ...[
+              DropdownButtonFormField<String>(
+                key: const Key('assignType'),
+                initialValue: _type,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Device type'),
+                items: [
+                  for (final e in _types.entries)
+                    DropdownMenuItem(value: e.key, child: Text(e.value)),
+                ],
+                onChanged: (v) => setState(() => _type = v ?? _type),
+              ),
+              const SizedBox(height: 12),
+            ],
             TextField(
               key: const Key('assignSerial'),
               controller: _serial,
               textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(
-                labelText: 'Serial number',
+              decoration: InputDecoration(
+                labelText: widget.replacing == null
+                    ? 'Serial number'
+                    : 'New serial number',
                 helperText: 'As registered by production',
               ),
               onSubmitted: (_) {
@@ -649,7 +721,7 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Assign'),
+              : Text(widget.replacing == null ? 'Assign' : 'Replace'),
         ),
       ],
     ),

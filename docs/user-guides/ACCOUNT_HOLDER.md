@@ -3,7 +3,7 @@
 For the customer who owns the AQUA account (role `parent_user`). You can see your tanks, start and stop the pump, and manage your sites, devices, settings and family members.
 
 ## 1. Create your account and sign in
-**New customer:** open **AQUA COMMUNICA**, tap **New customer? Create account**, fill in every field and tap **Create account**. Then sign in with that email and password:
+**New customer:** open **AQUA COMMUNICA**, tap **New customer? Create account**, fill in every field (the GST number is optional) and tap **Create account**. Then sign in with that email and password:
 
 1. Open **AQUA COMMUNICA**.
 2. Enter your email and password, then tap **Continue & send OTP**.
@@ -60,6 +60,9 @@ Messages you may see:
 - "No registered device has this serial number.": check the serial number, or ask your dealer.
 - "This device is already assigned to another site.": the device is already in use.
 - "This site already has a TX. Remove it first.": a site takes one TX, one GW and one RX.
+
+### Replace a device
+Open the site → the ⇄ icon next to the device (tooltip "Replace TX-…") → enter the serial number of the new device → **Replace**. The new device must be the same type and not in use on any tank. If other tanks share the device, it changes on all of them. After a new Transmitter, level history starts again.
 
 ### Remove a device
 Open the site → the unlink icon next to the device (tooltip "Remove TX-…") → **Remove**.

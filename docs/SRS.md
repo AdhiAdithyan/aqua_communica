@@ -51,7 +51,7 @@ The app is a client of the AQUA COMMUNICA server:
 | child_user (family member) | AQUA COMMUNICA | Views the account; may start and stop the pump only |
 | dealer | AQUA Staff | Sets up and looks after allocated customers |
 | executive | AQUA Staff | Same as dealer |
-| dealer_executive | AQUA Staff | Views the dealer's customers in their district; may start and stop pumps and acknowledge alerts, changes nothing else |
+| dealer_executive | AQUA Staff | Same as a dealer, for the dealer's customers in their district |
 | production | AQUA Staff | Registers devices, one at a time or from a sheet |
 | superadmin | none | Cannot sign in to the app |
 | technician | none | Cannot sign in to the app; the server gives this role no customer data |
@@ -86,7 +86,7 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 | F-AUTH-5 | The session shall survive an app restart. |
 | F-AUTH-6 | Logout shall ask for confirmation, tell the server, and delete tokens on the phone even if the server does not answer. |
 | F-AUTH-7 | superadmin shall not be able to use either app. |
-| F-AUTH-8 | The customer flavor shall let a new customer create an account (name, email, phone, address, district, state, pincode, GST number, password), then sign in with that email and password. The staff flavor shall not offer this. |
+| F-AUTH-8 | The customer flavor shall let a new customer create an account (name, email, phone, address, district, state, pincode, GST number, password), then sign in with that email and password. Every field except the GST number shall be required, and lengths shall be checked before sending: first name 2–100, last name 1–100, email 6–255, phone 10–15 digits, address 5–250, district and state 2–100, pincode 6 digits, GST number 15 letters and digits when given, password 6–128. The staff flavor shall not offer this. |
 
 ### 3.2 Navigation
 
@@ -131,7 +131,7 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 | F-SITE-1 | Staff shall list and search their allocated customers. |
 | F-SITE-2 | The customer page (staff) and the Home tab (customers) shall show contact details, sites with device completeness, and app users. |
 | F-SITE-3 | Users with edit rights shall add and rename sites, and record the tank type, height (cm), capacity (litres) and number of sensors (1–4), all optional. One site is one tank; a location may have several tanks, and the customer page and Home tab shall group sites by location. |
-| F-SITE-4 | Users with edit rights shall assign a registered device to a site by serial number and type, and remove it. A site takes at most one TX, one GW and one RX; repeaters and pump controllers are not limited. Sites of one customer may share a Gateway or a repeater; a TX, RX or pump controller belongs to one site. A site is complete, and its live tank opens, once it has a TX and an RX. |
+| F-SITE-4 | Users with edit rights shall assign a registered device to a site by serial number and type, replace it with a new registered device of the same class that is on no site (on every tank that shares it), and remove it. A site takes at most one TX, one GW and one RX; repeaters and pump controllers are not limited. Sites of one customer may share a Gateway or a repeater; a TX, RX or pump controller belongs to one site. A site is complete, and its live tank opens, once it has a TX and an RX. |
 | F-SITE-5 | Users with edit rights shall set the pump run limit (5–120 min), the low-water alert (off, 25 %, 50 %) and the offline alert delay (10–120 min). Out-of-range stored values shall be flagged. |
 | F-SITE-6 | Users with family rights shall add a family member by name and email and remove family members. The account holder cannot be removed. |
 | F-SITE-7 | A family member shall see the same pages read-only, with a note that only the account holder can make changes. |
@@ -159,21 +159,21 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 
 ### 3.9 Permissions
 
-| Action | production | dealer, executive | parent_user | child_user |
+| Action | production | dealer, executive, dealer_executive | parent_user | child_user |
 |---|---|---|---|---|
 | Register devices | ✓ | | | |
 | See tanks, history, alerts | | ✓ (allocated) | ✓ (own) | ✓ (own) |
 | Start / stop pump (internet or Bluetooth) | | ✓ | ✓ | ✓ |
 | Acknowledge alerts | | ✓ | ✓ | ✓ |
 | Add and rename sites | | ✓ | ✓ | |
-| Assign and remove devices | | ✓ | ✓ | |
+| Assign, replace and remove devices | | ✓ | ✓ | |
 | Pump and alarm settings | | ✓ | ✓ | |
 | Receiver pump mode over Bluetooth | | ✓ | ✓ | |
 | Add and remove family members | | ✓ | ✓ | |
 
-A `dealer_executive` sees the dealer's customers, tanks, history and alerts, and may start and stop pumps and acknowledge alerts. Every other change is the dealer's, and the app shows those pages as view only.
+A `dealer_executive` has the same rights as a dealer, for the dealer's customers in their district.
 
-Defined in `UserRole` (`lib/data/models.dart`): `canRegisterDevices`, `canViewCustomers`, `canManageCustomers`, `isCustomer`, `canControlPumps`, `canEditSites`, `canManageFamily`.
+Defined in `UserRole` (`lib/data/models.dart`): `canRegisterDevices`, `canManageCustomers`, `isCustomer`, `canControlPumps`, `canEditSites`, `canManageFamily`.
 
 The Nearby tab is on every role's bar. Production sees Receivers there but cannot open them (`canControlPumps`); family members get pump control only. The server must still refuse `ble-command` for production and CONFIG for child_user.
 

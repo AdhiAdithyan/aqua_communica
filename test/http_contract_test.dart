@@ -146,6 +146,14 @@ void main() {
       expect(await tokens.refresh, isNull, reason: 'not signed in yet');
     });
 
+    test('register leaves out an empty GST number', () {
+      final j = CustomerRegistration.fromJson(
+        {...ravi.toJson()}..remove('gst_number'),
+      ).toJson();
+      expect(j.containsKey('gst_number'), isFalse);
+      expect(j['email'], 'ravi.kumar@example.com');
+    });
+
     test('register errors carry the field messages', () async {
       server.on(
         'POST',
