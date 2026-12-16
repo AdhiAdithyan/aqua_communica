@@ -89,6 +89,22 @@ Quoted text is what the screen shows. Phone width is about 36 characters here.
 ```
 While the server still emails a code to staff, Sign in continues to the OTP screen.
 
+### License (staff app, before sign-in)
+
+```
+┌────────────────────────────────────┐
+│ License                            │
+│ AQUA Staff                         │
+│   [Customer ID]   |    Register    │
+│ Already registered? Enter your     │
+│ company's Softland Customer ID…    │
+│ Customer ID  ▭                     │
+│ ┌ ! The license has expired…       │
+│ [        Validate license        ] │
+└────────────────────────────────────┘
+```
+Register tab: company name, contact person, contact phone, email, phone, GST number, address 1, address 2 (optional), city, state, pincode. It returns a Customer ID, which is filled in on the Customer ID tab and validated at once. Typed text stays when switching tabs.
+
 ## 3. OTP
 
 ```
@@ -515,6 +531,7 @@ Account holder and staff:
         └────────────────────────────┘
 ```
 - **Role labels:** Customer, Customer (family member), Dealer, Dealer executive, Company executive, Production.
+- **License card (staff only):** status pill (Active, or days left in the last 10 days), company, Customer ID, valid until, Check license.
 - **Demo data card:** shows whenever `USE_FAKE_DATA` is on, which is the default.
 - **Staff log-out text:** "You will need your password to sign in again."
 

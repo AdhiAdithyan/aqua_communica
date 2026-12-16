@@ -22,7 +22,11 @@
 | `API_ORIGIN` | `https://aqua.example.in` (placeholder) | Server origin, `http://` or `https://`, with the port if it is not 80 or 443. The app uses exactly this one and never falls back from https to http. `https` needs a certificate from a public authority for that host name; a self-signed one is refused. `http` sends passwords and tokens unencrypted: testing only |
 | `DATA_API_PATH` | `/api/v1` | Base path of the spec v1.1 data API and customers API |
 | `USE_FAKE_DATA` | `true` | Tanks, alerts, internet pump commands and customers from the built-in demo. Bluetooth frame signing is refused (501), so Bluetooth control needs `false` |
-| `USE_FAKE_AUTH` | `false` | Demo sign-in (any password, OTP 1234), kept in secure storage |
+| `USE_FAKE_AUTH` | `false` | Demo sign-in (any password, OTP 1234), kept in secure storage. Also a demo license: any Customer ID, except 404 (not found) and 999 (expired) |
+| `LICENSE_LIVE` | `false` | Staff app: `true` uses the LIVE Softland license server, `false` the QA one |
+| `LICENSE_PROJECT` | `Aqua_communica` | Staff app: product name at the license server |
+
+When the version in `pubspec.yaml` changes, change `AppConfig.appVersion` too (a test checks it).
 
 ## Run
 

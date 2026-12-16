@@ -86,6 +86,11 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 | F-AUTH-5 | The session shall survive an app restart. |
 | F-AUTH-6 | Logout shall ask for confirmation, tell the server, and delete tokens on the phone even if the server does not answer. |
 | F-AUTH-7 | superadmin shall not be able to use either app. |
+| F-LIC-1 | The staff flavor (executive, dealer, dealer_executive, production) shall open only after a Softland Customer ID is validated for the phone. The customer flavor shall never ask for a license. |
+| F-LIC-2 | The stored expiry date shall be checked on start, on return to the app and on a new day; the last day is valid. When it has passed, the app shall ask the license server again, and stay closed if that fails. |
+| F-LIC-3 | On Android the license shall count only with automatic date, time and time zone. |
+| F-LIC-4 | A company without a Customer ID shall be able to register from the license screen. |
+| F-LIC-5 | The Account tab shall show the license and check it on request. A refusal closes the app; no connection does not. |
 | F-AUTH-8 | The customer flavor shall let a new customer create an account (name, email, phone, address, district, state, pincode, GST number, password), then sign in with that email and password. Every field except the GST number shall be required, and lengths shall be checked before sending: first name 2–100, last name 1–100, email 6–255, phone 10–15 digits, address 5–250, district and state 2–100, pincode 6 digits, GST number 15 letters and digits when given, password 6–128. The staff flavor shall not offer this. |
 
 ### 3.2 Navigation
@@ -212,6 +217,7 @@ Server command results and Bluetooth AQRA results share one table: see [API.md](
 
 ## 5. External interfaces
 - Server HTTP API: [API.md](API.md).
+- Softland license server (staff flavor): [API.md](API.md).
 - Receiver Bluetooth: service and characteristics per phone–device interface v0.9; status 0001 (AQRS, read), command 0002 (AQRC, write), result 0003 (AQRA, notify), profile 0004.
 
 ## 6. Open items

@@ -18,6 +18,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'licensed.dart';
+
 List<int> le32(int v) => [for (var i = 0; i < 4; i++) v >> (8 * i) & 0xFF];
 
 /// Receiver that answers CONFIG and reads the mode back in AQRA [10], [11].
@@ -429,6 +431,7 @@ void main() {
         ProviderScope(
           overrides: [
             flavorProvider.overrideWithValue(AppFlavor.staff),
+            ...licensed,
             authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
             deviceLinkProvider.overrideWithValue(
               const DummyDeviceLink(delay: Duration.zero),

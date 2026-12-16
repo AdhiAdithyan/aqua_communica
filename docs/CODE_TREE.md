@@ -36,6 +36,7 @@ aqua_communica/
 │   ├── data/
 │   │   ├── models.dart               AppUser, UserRole (permissions), Site, TankLevel, PumpState, alerts, commands
 │   │   ├── providers.dart            All Riverpod providers: auth state, APIs, polled level and alerts, accounts
+│   │   ├── license.dart              Staff license: gateway, store, state (client: packages/sil_license)
 │   │   ├── auth_repository.dart      Sign-in, OTP, logout, restore, device registration (live APK API) + fake
 │   │   ├── aqua_api.dart             AquaApi: sites, level, history, alerts, pump commands, Bluetooth frame signing
 │   │   ├── fake_aqua_api.dart        Demo server with the same shapes; scoped to the customer's account
@@ -75,7 +76,8 @@ aqua_communica/
 │       ├── devices/
 │       │   ├── register_device_screen.dart  Production: register one device
 │       │   └── import_devices_screen.dart   Production: register many from a sheet
-│       ├── account/account_screen.dart    Profile, role, server, demo note, log out
+│       ├── license/               Staff app: license screen, company registration, Account card
+│       ├── account/account_screen.dart    Profile, role, server, license (staff), demo note, log out
 │       └── common/
 │           ├── theme.dart            AQUA design system: colours, type, component themes
 │           └── widgets.dart          Shared widgets (ErrorView, OfflineNote, NoteBox, cards) and message texts

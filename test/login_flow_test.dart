@@ -8,9 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'licensed.dart';
+
 Widget app([AppFlavor flavor = AppFlavor.customer]) => ProviderScope(
   overrides: [
     flavorProvider.overrideWithValue(flavor),
+    ...licensed,
     authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
     aquaApiProvider.overrideWithValue(FakeAquaApi()),
   ],

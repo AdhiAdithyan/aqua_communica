@@ -1,20 +1,50 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/license.dart';
 import 'data/providers.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/splash_screen.dart';
 import 'features/common/theme.dart';
 import 'features/home/home_shell.dart';
+import 'features/license/license_screen.dart';
 
 final _navigator = GlobalKey<NavigatorState>();
 
-class AquaApp extends ConsumerWidget {
+class AquaApp extends ConsumerStatefulWidget {
   const AquaApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AquaApp> createState() => _AquaAppState();
+}
+
+class _AquaAppState extends ConsumerState<AquaApp> {
+  late final _lifecycle = AppLifecycleListener(
+    onResume: () => ref.read(licenseProvider.notifier).check(),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle; // starts listening
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
+    final license = ref.watch(licenseProvider);
+    // The license page replaces everything, also when it ends during use.
+    ref.listen(licenseProvider, (prev, next) {
+      if (prev is LicenseValid && next is LicenseRequired) {
+        _navigator.currentState?.popUntil((r) => r.isFirst);
+      }
+    });
     // Logout or session expiry swaps `home`, but screens pushed on top of it
     // (tank, customer, import...) would stay over the sign-in page: close
     // them.
@@ -28,10 +58,14 @@ class AquaApp extends ConsumerWidget {
       title: ref.watch(flavorProvider).appName,
       debugShowCheckedModeBanner: false,
       theme: Aqua.theme(),
-      home: switch (auth) {
-        AuthLoading() => const SplashScreen(),
-        SignedOut(:final notice) => LoginScreen(notice: notice),
-        SignedIn() => const HomeShell(),
+      home: switch (license) {
+        LicenseLoading() => const SplashScreen(),
+        LicenseRequired() => const LicenseScreen(),
+        LicenseNotNeeded() || LicenseValid() => switch (auth) {
+          AuthLoading() => const SplashScreen(),
+          SignedOut(:final notice) => LoginScreen(notice: notice),
+          SignedIn() => const HomeShell(),
+        },
       },
     );
   }

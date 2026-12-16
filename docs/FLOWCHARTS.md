@@ -9,11 +9,34 @@ Mermaid diagrams; GitHub and most Markdown viewers draw them. Each names the cod
 ```mermaid
 flowchart TD
   A[App opens] --> B[Splash screen]
-  B --> C{Stored session?<br/>refresh token + user}
+  B --> K{Staff app without<br/>a valid license?}
+  K -- yes --> M[License screen<br/>Customer ID] -- validated --> C
+  K -- no --> C{Stored session?<br/>refresh token + user}
   C -- no --> L[Sign-in screen]
   C -- yes --> D{Role allowed<br/>in this flavor?}
   D -- no --> X[Log out<br/>message: use the other app] --> L
   D -- yes --> H[Home tabs for the role]
+```
+
+### Staff license
+
+`lib/data/license.dart`, `lib/features/license/`, `packages/sil_license`. Staff app only; the customer app skips it. Runs on every start, return to the app and new day.
+
+```mermaid
+flowchart TD
+  A[Check] --> B{Stored license?}
+  B -- no --> S[License screen]
+  B -- yes --> C{Expiry date<br/>passed or unreadable?}
+  C -- yes --> D[Ask the license server again]
+  D -- valid --> T
+  D -- no --> S
+  C -- no --> T{Phone clock<br/>automatic? Android}
+  T -- no --> S
+  T -- yes --> H[App opens]
+  S --> V[Validate Customer ID:<br/>ProductAuthentication, DeviceRegistration,<br/>CheckDeviceStatus]
+  V -- valid --> T
+  V -- refused or no connection --> S
+  S --> R[Register company:<br/>ProductRegistration] -- Customer ID --> V
 ```
 
 ## 2. Sign-in
