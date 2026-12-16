@@ -37,18 +37,20 @@ aqua_communica/
 │   │   ├── models.dart               AppUser, UserRole (permissions), Site, TankLevel, PumpState, alerts, commands
 │   │   ├── providers.dart            All Riverpod providers: auth state, APIs, polled level and alerts, accounts
 │   │   ├── license.dart              Staff license: gateway, store, state (client: packages/sil_license)
+│   │   ├── given_devices.dart        Devices completed on this phone (secure storage)
+│   │   ├── label_printer.dart        2-inch ESC/POS label, Bluetooth printer (Android)
 │   │   ├── auth_repository.dart      Sign-in, OTP, logout, restore, device registration (live APK API) + fake
 │   │   ├── aqua_api.dart             AquaApi: sites, level, history, alerts, pump commands, Bluetooth frame signing
 │   │   ├── fake_aqua_api.dart        Demo server with the same shapes; scoped to the customer's account
 │   │   ├── customers.dart            StaffApi: customers, sites, devices, settings, family users (HTTP + fake)
 │   │   ├── pump_controller.dart      Internet pump START/STOP: send with Idempotency-Key, poll to the deadline
-│   │   ├── level_rules.dart          Spec section 15 screen rules: fresh data, bands, START allowed
-│   │   └── device_import.dart        CSV / .xlsx sheet parser for bulk device registration
+│   │   └── level_rules.dart          Spec section 15 screen rules: fresh data, bands, START allowed
 │   │
 │   ├── ble/
 │   │   ├── rx_frames.dart            AQRS status (32 B), AQRA result (12 B), command frame checks, isResultFor
 │   │   ├── rx_link.dart              RxLink: connect (2 tries), read status, write command, lost link; pump flow
 │   │   ├── device_mapping.dart       Maps a device: server check, device confirmation, server record (dummy Bluetooth)
+│   │   ├── device_activation.dart    Give Life To Device: new identity, blank devices (dummy Bluetooth)
 │   │   ├── rx_config.dart            Receiver CONFIG 0x03: pump mode bits and starter pulse
 │   │   └── tx_scanner.dart           Classifies Bluetooth adverts as AQUA transmitters and Receivers
 │   │
@@ -75,7 +77,6 @@ aqua_communica/
 │       │   └── receiver_config_screen.dart  Receiver pump mode over Bluetooth (CONFIG 0x03)
 │       ├── devices/
 │       │   ├── register_device_screen.dart  Production: register one device
-│       │   └── import_devices_screen.dart   Production: register many from a sheet
 │       ├── license/               Staff app: license screen, company registration, Account card
 │       ├── account/account_screen.dart    Profile, role, server, license (staff), demo note, log out
 │       └── common/
@@ -100,7 +101,6 @@ aqua_communica/
 | `flutter_secure_storage` | Tokens and the stored user |
 | `flutter_blue_plus` 2 | Bluetooth Low Energy: scan, connect, read, write, notify |
 | `fl_chart` | Level history chart |
-| `file_picker`, `csv`, `excel` | Bulk device import |
 | `uuid` | Idempotency keys, install id |
 | `material_ui` | Material widgets |
 | `aqua_codec` (`../aqua_kit`) | Shared AQUA frame codec |

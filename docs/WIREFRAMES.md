@@ -392,39 +392,21 @@ Account holder and staff:
 
 ```
 ┌────────────────────────────────────┐
-│ (◉) Register device          [⇪]  │
+│ (◉) Register device                │
 │     production@demo.in             │
 │ Add AQUA products                  │
-│ Enter the serial number and secret │
-│ code from the carton label.        │
-│ ┌────────────────────────────────┐ │
-│ │ Product role                   │ │
-│ │ (Transmitter) ( Gateway )      │ │
-│ │ ( Receiver )  ( Repeater FR#1 )│ │
-│ │ (Repeater FR#2) ( Pump ctrl )  │ │
-│ │ Serial number  # ▭ AQ-TX-2026-…│ │
-│ │ Secret code    🔑 ▭ 10-char    │ │
-│ │ Device UUID    ▭ 8-4-4-4-12 hex│ │
-│ │ Device UID     ▭ 8 hex digits  │ │
-│ │ The ID the device uses on the  │ │
-│ │ air. It cannot be added to a   │ │
-│ │ site without it.               │ │
-│ │ ┌ ! server message (non-field)┐│ │
-│ │ [         🛡 Register         ]│ │
-│ └────────────────────────────────┘ │
-│ Registered this session          1 │
-│ ┌ SN-RX-500 · id 42 ⟨Registered⟩ ┐ │
+│ Switch on the blank device and keep│
+│ the phone close to it…             │
+│ [      ⚡ Give Life To Device     ] │
+│ [      ↺ Completed devices       ] │
 ├────────────────────────────────────┤
 │   Register     Nearby     Account  │
 └────────────────────────────────────┘
 ```
-- `[⇪]` (tooltip "Import CSV / Excel") opens the **Import devices** screen:
-  1. "Sheet format" note.
-  2. [Choose .csv or .xlsx file].
-  3. One row per sheet line, each with its error if any.
-  4. [Register N devices].
-  5. Per row: "Registered · id …" or the server's message.
-- Field errors show under the field; other server messages show in the red box above Register.
+- **Give Life To Device** opens its own screen: 1. Device type; 2. Nearby devices (Bluetooth name, address, signal), Scan again; [Create new device]; 3. New device (serial number, UID, secret code, Bluetooth name, valid until). After a failed write the button reads [Send again]. After success the label prints by itself; [Print again], [Print on another printer], [Next device].
+- **Completed devices:** search box, type filter chips with counts (All, Transmitter, Repeater FR#1, Repeater FR#2, Gateway, Receiver), list (serial number, type, time), then a details page with [Print label].
+- **Printer** (printer icon on the Register tab; opens by itself before the first print): Paired [Use], Found nearby [Pair], Search again. Pairing also chooses the printer.
+- **2-inch label:** AQUA COMMUNICA, large serial number, type, UID, UUID (once the server sends it), secret code, Bluetooth name, validity, time.
 
 ## 13. Nearby
 

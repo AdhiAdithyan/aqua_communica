@@ -2,8 +2,10 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
+import '../ble/device_activation.dart';
 import '../core/api_client.dart';
 import '../core/api_error.dart';
 import '../core/config.dart';
@@ -15,7 +17,7 @@ import 'models.dart';
 /// - POST /AQUACOMMUNICA/apk/login/verify-otp/ -> user + tokens
 /// - POST /AQUACOMMUNICA/apk/create-parent-user/ -> new customer account
 /// - POST /AQUACOMMUNICA/apk/logout/           -> blacklists refresh
-/// - POST /AQUACOMMUNICA/apk/register-device/  -> production role only
+/// - POST /AQUACOMMUNICA/apk/create-device/  -> production role only
 abstract class AuthRepository {
   /// Creates a customer account (parent_user) without signing in. Returns the
   /// email to sign in with, as the server stored it.
@@ -40,16 +42,11 @@ abstract class AuthRepository {
   Future<void> logout();
   Future<AppUser?> restore();
 
-  /// [uuid]: the device's UUID; the server requires it. [uid32]: the 8 hex digit
-  /// UID the device uses on the air. Without it the server cannot put the
-  /// device on a site (409 `device_uid_missing`).
-  Future<RegisteredDevice> registerDevice({
-    required String uuid,
-    required String uid32,
-    required String serialNumber,
-    required String secretCode,
-    required String deviceType,
-  });
+  /// Product types for "Give Life To Device", with their Bluetooth names.
+  Future<List<ActivationType>> activationTypes();
+
+  /// Asks the server for a new device identity. Every call uses one up.
+  Future<CreatedDevice> createDevice(String deviceType);
 }
 
 /// A new customer's details. Only the GST number may be empty: not every
@@ -101,12 +98,6 @@ class CustomerRegistration {
     password: '${j['password']}',
     confirmPassword: '${j['confirm_password']}',
   );
-}
-
-class RegisteredDevice {
-  RegisteredDevice(this.id, this.serialNumber, this.deviceType);
-  final int id;
-  final String serialNumber, deviceType;
 }
 
 const deviceTypes = <String, String>{
@@ -256,28 +247,23 @@ class HttpAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<RegisteredDevice> registerDevice({
-    required String uuid,
-    required String uid32,
-    required String serialNumber,
-    required String secretCode,
-    required String deviceType,
-  }) async {
-    final body = await _post('${AppConfig.apkPrefix}/register-device/', {
-      'uuid': uuid,
-      // Text, not a number: the server refuses a JSON number here.
-      'uid32': uid32.toUpperCase(),
-      'serial_number': serialNumber,
-      // Field name is spelled this way by the server.
-      'secert_code': secretCode,
+  Future<List<ActivationType>> activationTypes() async =>
+      // The endpoint is still to come from the server team.
+      throw ApiError(
+        'The list of device types is not available from the server yet.',
+      );
+
+  @override
+  Future<CreatedDevice> createDevice(String deviceType) async {
+    final body = await _post('${AppConfig.apkPrefix}/create-device/', {
       'device_type': deviceType,
+      // Whole seconds, UTC: 2026-12-16T10:30:00Z
+      'date_time':
+          '${DateTime.now().toUtc().toIso8601String().substring(0, 19)}Z',
     });
-    final d = body['data'] as Map;
-    return RegisteredDevice(
-      (d['id'] as num).toInt(),
-      '${d['serial_number']}',
-      '${d['device_type']}',
-    );
+    final d = body['data'];
+    if (d is! Map) throw ApiError('The server sent no device details.');
+    return CreatedDevice.fromJson(d);
   }
 }
 
@@ -301,7 +287,6 @@ class FakeAuthRepository implements AuthRepository {
   @override
   UserRole? pendingRole;
   String? _pendingEmail;
-  final _serials = <String>{};
 
   /// Accounts created in the demo, by email. Kept in [store] too, so a
   /// restored session still knows whose account it is.
@@ -442,24 +427,52 @@ class FakeAuthRepository implements AuthRepository {
         : AppUser.fromJson(jsonDecode(raw) as Map);
   }
 
+  /// Only the transmitter's name is known (server example); the others are
+  /// made up for the demo.
   @override
-  Future<RegisteredDevice> registerDevice({
-    required String uuid,
-    required String uid32,
-    required String serialNumber,
-    required String secretCode,
-    required String deviceType,
-  }) async {
+  Future<List<ActivationType>> activationTypes() async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    if (!_serials.add(serialNumber)) {
-      throw ApiError(
-        'Device registration failed.',
-        status: 400,
-        fieldErrors: {
-          'serial_number': ['Device with this serial number already exists.'],
-        },
-      );
-    }
-    return RegisteredDevice(41 + _serials.length, serialNumber, deviceType);
+    return [
+      for (final (type, name) in const [
+        ('transmitter', 'SILBTTX'),
+        ('gateway', 'SILBTGW'),
+        ('receiver', 'SILBTRX'),
+        ('repeater_l1', 'SILBTR1'),
+        ('repeater_l2', 'SILBTR2'),
+      ])
+        ActivationType(
+          deviceType: type,
+          label: deviceTypes[type]!,
+          bluetoothName: name,
+        ),
+    ];
+  }
+
+  int _created = 0;
+
+  @override
+  Future<CreatedDevice> createDevice(String deviceType) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final n = '${++_created}'.padLeft(4, '0');
+    final now = DateTime.now();
+    final day = DateFormat('yyyy-MM-dd').format(now);
+    final code = switch (deviceType) {
+      'transmitter' => 'TX',
+      'gateway' => 'GW',
+      'receiver' => 'RX',
+      'repeater_l1' => 'R1',
+      _ => 'R2',
+    };
+    return CreatedDevice(
+      id: _created,
+      deviceType: deviceType,
+      serialNumber:
+          '$code${DateFormat('MMMddyyyy').format(now).toUpperCase()}$n',
+      uid: '1000$n',
+      secretCode: '4821',
+      bluetoothName: 'SILBT$code$n',
+      validFrom: day,
+      validTo: '${now.year + 5}${day.substring(4)}',
+    );
   }
 }

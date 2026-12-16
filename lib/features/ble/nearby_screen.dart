@@ -29,6 +29,7 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
   StreamSubscription<bool>? _scanSub;
   bool _scanning = false;
   String? _error;
+  bool _refused = false;
 
   @override
   void initState() {
@@ -49,12 +50,18 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
   Future<void> _scan() async {
     setState(() {
       _error = null;
+      _refused = false;
       _found.clear();
     });
     try {
       if (!await FlutterBluePlus.isSupported) {
         setState(() => _error = 'Bluetooth is not available on this device.');
         return;
+      }
+      // iPhone: the user refused Bluetooth.
+      if (FlutterBluePlus.adapterStateNow ==
+          BluetoothAdapterState.unauthorized) {
+        throw 'Bluetooth permission refused';
       }
       if (FlutterBluePlus.adapterStateNow != BluetoothAdapterState.on) {
         await FlutterBluePlus.adapterState
@@ -83,7 +90,11 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
         androidUsesFineLocation: false,
       );
     } catch (e) {
-      if (mounted) setState(() => _error = scanErrorText(e));
+      if (!mounted) return;
+      setState(() {
+        _error = scanErrorText(e);
+        _refused = isPermissionError(e);
+      });
     }
   }
 
@@ -117,6 +128,7 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
                 tone: Tone.error,
               ),
             ),
+          if (_refused) const OpenSettingsButton(),
           Expanded(
             child: list.isEmpty
                 ? Center(

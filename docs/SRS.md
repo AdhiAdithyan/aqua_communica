@@ -52,7 +52,7 @@ The app is a client of the AQUA COMMUNICA server:
 | dealer | AQUA Staff | Sets up and looks after allocated customers |
 | executive | AQUA Staff | Same as dealer |
 | dealer_executive | AQUA Staff | Same as a dealer, for the dealer's customers in their district |
-| production | AQUA Staff | Registers devices, one at a time or from a sheet |
+| production | AQUA Staff | Gives blank devices their identity |
 | superadmin | none | Cannot sign in to the app |
 | technician | none | Cannot sign in to the app; the server gives this role no customer data |
 
@@ -158,10 +158,10 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 
 | Id | Requirement |
 |---|---|
-| F-REG-1 | Production shall register one device: type, serial number, secret code of up to 10 characters, UUID, and device UID (8 hex digits, not `00000000` or `FFFFFFFF`). All are required. |
-| F-REG-2 | Production shall register many devices from a CSV or .xlsx sheet with header `serial_number, secret_code, device_type, uuid, device_uid` (all required), with a per-row result. |
-| F-REG-3 | Cells an .xlsx stores as numbers in `serial_number`, `secret_code` or `device_uid` shall be flagged, not registered (the value may have changed, for example a lost leading zero). |
-| F-REG-4 | A row that repeats the serial number, UUID or device UID of an earlier row shall be flagged, not registered. |
+| F-REG-1 | Production shall give life to a blank device: choose the type, choose a device found by that type's default Bluetooth name, create its identity on the server and write it to the device. A failed write shall be repeated with the same identity. Demo data only until the types API and the Bluetooth command exist. |
+| F-REG-3 | After a device confirms, the app shall print its details on a 2-inch (58 mm) ESC/POS Bluetooth printer (Android). The app itself shall find and pair the printer. A printer error shall not affect the device. |
+| F-REG-4 | Production shall see every device completed on this phone, filtered by device type and by search, with all its details, and print it again. |
+| F-REG-2 | The app shall offer no manual entry and no sheet import of devices. |
 
 ### 3.9 Permissions
 
@@ -182,6 +182,15 @@ A `dealer_executive` has the same rights as a dealer, for the dealer's customers
 Defined in `UserRole` (`lib/data/models.dart`): `canRegisterDevices`, `canManageCustomers`, `isCustomer`, `canControlPumps`, `canEditSites`, `canManageFamily`.
 
 The Nearby tab is on every role's bar. Production sees Receivers there but cannot open them (`canControlPumps`); family members get pump control only. The server must still refuse `ble-command` for production and CONFIG for child_user.
+
+**Phone permissions.** Asked when first needed, not at start. After a refusal the app says why it needs the permission and offers **Open settings**.
+
+| Permission | Who | For |
+|---|---|---|
+| Nearby devices (Android 12+), Bluetooth (iPhone) | every role | Nearby scan |
+| Nearby devices (Android 12+), Bluetooth (iPhone) | dealer, executive, dealer_executive, parent_user, child_user | Receiver pump control |
+| Nearby devices (Android 12+) | production | Label printer |
+| Location (Android 11 and older only) | every role | Android needs it for a Bluetooth scan; the app does not read the location |
 
 ### 3.10 Result codes
 Server command results and Bluetooth AQRA results share one table: see [API.md](API.md#result-codes).

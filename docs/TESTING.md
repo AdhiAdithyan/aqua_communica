@@ -26,7 +26,7 @@ flutter analyze     # must show no errors or warnings (14 curly_braces infos are
 | `rx_frames_test.dart` | AQRS / AQRA parsing, server frame check, result matching |
 | `tx_scanner_test.dart` | Advert classification (0x2ED0, legacy 0x01D9, AQRX- names) |
 | `level_rules_test.dart`, `level_bands_test.dart` | Spec section 15 screen rules and bands |
-| `device_import_test.dart` | CSV / xlsx import, number-cell guard, import screen |
+| `give_life_test.dart` | Give Life To Device: choose, create, failed write, server refusal |
 
 Tests use the fakes (`FakeAuthRepository`, `FakeAquaApi`, `FakeStaffApi`) and in-memory token storage. Widget tests set `ProviderScope(retry: noRetry)` where retry behaviour matters, as `main.dart` does.
 
@@ -69,7 +69,7 @@ Run on a phone or emulator for each flavor before a release.
 
 ### Staff app
 - [ ] Dealer / executive: customer list and search, customer page, site set-up, alerts with customer names.
-- [ ] Production: register one device; import a CSV and an .xlsx sheet.
+- [ ] Production: Give Life To Device, also with a device that does not confirm.
 
 ### Real server and devices (not possible with demo data)
 - [ ] Weak network: turn on airplane mode while a tank is open → last reading stays with "No connection"; turn it off → it updates.

@@ -408,7 +408,7 @@ void main() {
   });
 
   group('Production', () {
-    testWidgets('register device: validation, success, duplicate', (t) async {
+    testWidgets('gives life to a device; no form and no import', (t) async {
       await boot(t, flavor: AppFlavor.staff);
       await login(t, 'production@x.in'); // password only, no OTP
       expect(find.text('Verify login'), findsNothing);
@@ -416,35 +416,13 @@ void main() {
       expect(find.text('Tanks'), findsNothing);
       expect(find.text('Alerts'), findsNothing);
 
-      await tapKey(t, const Key('registerSubmit'));
-      expect(find.text('This field is required.'), findsNWidgets(4));
-
-      final fields = find.byType(TextFormField);
-      await t.enterText(fields.at(0), 'SN-0001');
-      await t.enterText(fields.at(1), '1234567890');
-      await t.enterText(fields.at(2), 'not-a-uuid');
-      await t.enterText(fields.at(3), '00000000');
-      await tapKey(t, const Key('registerSubmit'));
-      expect(find.text('Provide a valid device UUID.'), findsOneWidget);
-      expect(find.text('Provide the UID as 8 hex digits.'), findsOneWidget);
-
-      await t.enterText(fields.at(2), '11111111-2222-4333-8444-555555555555');
-      await t.enterText(fields.at(3), '20000001');
-      await t.tap(find.text('Receiver').last); // product role chip
-      await t.pumpAndSettle();
-      await tapKey(t, const Key('registerSubmit'));
-      expect(find.text('Registered SN-0001'), findsOneWidget);
-      expect(find.text('Receiver · id 42'), findsOneWidget);
-
-      await t.enterText(fields.at(0), 'SN-0001');
-      await t.enterText(fields.at(1), 'abc');
-      await t.enterText(fields.at(2), '11111111-2222-4333-8444-555555555556');
-      await t.enterText(fields.at(3), '20000002');
-      await tapKey(t, const Key('registerSubmit'));
-      expect(
-        find.text('Device with this serial number already exists.'),
-        findsOneWidget,
-      );
+      // The server creates every identity: nothing to type in or import.
+      expect(find.byType(TextFormField), findsNothing);
+      expect(find.byTooltip('Import CSV / Excel'), findsNothing);
+      await tapKey(t, const Key('giveLife'));
+      await settle(t);
+      expect(find.text('1. Device type'), findsOneWidget);
+      expect(find.text('Gateway'), findsOneWidget);
       await done(t);
     });
   });

@@ -86,20 +86,10 @@ First step of mapping a device (Assign and Replace). Bearer token.
 - **200:** `data: {serial_number, device_type, encrypted_uuid}`: the device is free. The app passes `encrypted_uuid` to the device unread.
 - **409** already mapped, **404** not registered.
 
-### `POST /AQUACOMMUNICA/apk/register-device/` (production)
-```jsonc
-// request; "secert_code" is spelled this way by the server
-{"serial_number": "AQ-TX-2026-0001", "secert_code": "AB12CD34EF", "device_type": "transmitter",
- "uuid": "123e4567-e89b-12d3-a456-426614174000", "uid32": "10000003"}
+### `POST /AQUACOMMUNICA/apk/create-device/` (production)
+"Give Life To Device". Body: `device_type` (transmitter, repeater_l1, repeater_l2, gateway, receiver), `date_time` (ISO 8601, sent in UTC). `201` `data`: `id, device_type, sl_no, uid, secret_code, bt_name, validity_from, validity_to, licence_check_enable`. `400` field errors in `data`; `403` not production; `409` no UID left, or number clash. Every success uses up a number, so the app never repeats this call by itself.
 
-// response
-{"success": true, "data": {"id": 42, "serial_number": "AQ-TX-2026-0001", "device_type": "transmitter"}}
-```
-`device_type`: `transmitter`, `repeater_l1`, `repeater_l2`, `gateway`, `receiver`, `pump_controller`.
-
-- `uuid`: required and unique.
-- `uid32`: the UID the device uses on the air. Text of exactly 8 hex digits (a JSON number is refused), unique, not `00000000` or `FFFFFFFF`. The server accepts a device without it, but then refuses to add that device to a site (409 `device_uid_missing`), so the app requires it.
-- The response does not return `uid32` or `secert_code`.
+**Pending:** the endpoint that lists the device types with their default Bluetooth names (the scan filter), and the firmware's Bluetooth command that stores the identity. Until both exist this works with demo data only.
 
 ### AppUser
 ```jsonc

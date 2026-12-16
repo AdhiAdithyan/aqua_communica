@@ -119,7 +119,7 @@ Pending on the server: `check-device-serial/` answers 409 for every device that 
 | Receiver pump mode (CONFIG) | yes | 403 |
 | Pump START and STOP | yes | yes |
 
-Device registration (`apk/register-device/`) stays with `production`. The app hides what a role may not do, but the server must enforce this table itself.
+Device registration (`apk/create-device/`) stays with `production`. The app hides what a role may not do, but the server must enforce this table itself.
 
 ## Receiver pump mode over Bluetooth
 
