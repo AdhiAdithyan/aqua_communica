@@ -17,7 +17,7 @@ Tabs: **Register**, **Nearby**, **Account**.
 5. If the device does not confirm, tap **Send again**. The serial number stays the same.
 6. The app shows the details it read from the device. Tap **Print label**. If the details were changed, the label has the current and the previous ones. The first time, the **Printer** page opens: switch the printer on, tap it under **Found nearby** and enter its PIN if the phone asks. The printer icon on the **Register** tab opens the same page. If it does not print, check the printer and tap **Print label** again.
 
-**Completed devices** on the **Register** tab lists every device set up on this phone. Choose a device type or search to shorten the list. Tap a device for its details, or to print it again. The list is on this phone only: uninstalling the app deletes it.
+**Completed devices** on the **Register** tab lists every device set up on this phone. Choose a device type or search to shorten the list. Tap a device for its details, or to print it again. **Reset** means the serial number is not valid any more: the device was reset or its details were changed. **Replaced** means another device uses the number now. The list is on this phone only: uninstalling the app deletes it, and work done on another phone is not shown.
 
 ## 3. Reset a device
 Clears a device and unregisters it. This cannot be undone.

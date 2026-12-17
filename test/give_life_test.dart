@@ -375,6 +375,13 @@ void main() {
       paper.indexOf('10000001'),
       greaterThan(paper.indexOf('PREVIOUS DETAILS')),
     );
+    // Only the old serial number is marked.
+    await _tap(t, find.byType(BackButton));
+    await _tap(t, find.byKey(const Key('completedDevices')));
+    expect(find.text('Reset'), findsOneWidget);
+    await _tap(t, find.text('Reset'));
+    expect(find.textContaining('not valid any more'), findsOneWidget);
+    expect(find.text('10000001'), findsOneWidget);
   });
 
   group('reset and replace', () {
@@ -547,6 +554,45 @@ void main() {
       expect(repo.asked, hasLength(2));
     });
 
+    testWidgets('Completed devices marks replaced and reset devices', (
+      t,
+    ) async {
+      final (serial, _) = await start(
+        t,
+        _Repo(),
+        DummyActivationLink(),
+        'replaceDevice',
+      );
+      await _tap(t, find.textContaining('Medium signal'));
+      await _tap(t, run);
+      await _tap(t, find.byType(BackButton));
+      await _tap(t, find.byKey(const Key('completedDevices')));
+      expect(find.text(serial), findsNWidgets(2));
+      expect(find.text('Replaced'), findsOneWidget);
+      expect(find.text('Reset'), findsNothing);
+      // Newest first: the replacement is above and not marked.
+      expect(
+        t.getCenter(find.text('Replaced')).dy,
+        greaterThan(t.getCenter(find.text(serial).first).dy + 20),
+      );
+      await _tap(t, find.text('Replaced'));
+      expect(find.textContaining('Another device uses'), findsOneWidget);
+      expect(find.text('Replaced on'), findsOneWidget);
+      await _tap(t, find.byType(BackButton));
+      await _tap(t, find.byType(BackButton));
+
+      await _tap(t, find.byKey(const Key('resetDevice')));
+      await t.enterText(find.byKey(const Key('serialNumber')), serial);
+      await _tap(t, find.byKey(const Key('findDevice')));
+      await _tap(t, find.textContaining('· In use'));
+      await _tap(t, run);
+      await _tap(t, find.byKey(const Key('confirm')));
+      await _tap(t, find.byType(BackButton));
+      await _tap(t, find.byKey(const Key('completedDevices')));
+      expect(find.text('Replaced'), findsOneWidget);
+      expect(find.text('Reset'), findsOneWidget);
+    });
+
     testWidgets('resetting the new device clears the old one first', (t) async {
       final repo = _Repo();
       final link = _StuckDevice();
@@ -624,6 +670,12 @@ void main() {
         jsonDecode(jsonEncode(device(uuid: 'u').toJson())) as Map,
       );
       expect(deviceRows(copy), deviceRows(device(uuid: 'u')));
+      final ended = device().ended(GivenEnd.reset, DateTime(2026, 12, 17, 9));
+      final again = GivenDevice.fromJson(
+        jsonDecode(jsonEncode(ended.toJson())) as Map,
+      );
+      expect(again.end, GivenEnd.reset);
+      expect(lines(again), contains('Reset on        2026-12-17 09:00'));
     });
   });
 }

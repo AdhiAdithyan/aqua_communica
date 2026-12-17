@@ -8,7 +8,8 @@ import '../common/theme.dart';
 import '../common/widgets.dart';
 import 'print_label.dart';
 
-/// Production: every device set up on this phone, newest first.
+/// Production: every device set up on this phone, newest first. Those reset or
+/// replaced on this phone are marked.
 class GivenDevicesScreen extends ConsumerStatefulWidget {
   const GivenDevicesScreen({super.key});
 
@@ -143,6 +144,10 @@ class _GivenDevicesScreenState extends ConsumerState<GivenDevicesScreen> {
                     ],
                   ),
                 ),
+                if (g.end case final end?) ...[
+                  StatusPill(end.label, tone: _tone(end)),
+                  const SizedBox(width: 4),
+                ],
                 const Icon(Icons.chevron_right),
               ],
             ),
@@ -152,6 +157,11 @@ class _GivenDevicesScreenState extends ConsumerState<GivenDevicesScreen> {
     );
   }
 }
+
+Tone _tone(GivenEnd end) => switch (end) {
+  GivenEnd.reset => Tone.error,
+  GivenEnd.replaced => Tone.warning,
+};
 
 class _DetailScreen extends StatelessWidget {
   const _DetailScreen(this.device);
@@ -164,6 +174,21 @@ class _DetailScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
+          if (device.end case final end?) ...[
+            NoteBox(
+              switch (end) {
+                GivenEnd.reset =>
+                  'This device was reset. Its serial number is not valid any '
+                      'more.',
+                GivenEnd.replaced =>
+                  'This device was replaced. Another device uses its serial '
+                      'number now.',
+              },
+              icon: Icons.info_outline,
+              tone: _tone(end),
+            ),
+            const SizedBox(height: 16),
+          ],
           AquaCard(child: DeviceDetails(device)),
           const SizedBox(height: 16),
           PrintLabel(device),

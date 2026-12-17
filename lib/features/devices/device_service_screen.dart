@@ -69,7 +69,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   _Busy? _busy;
   String? _error;
 
-  /// Replace: the finished device could not be saved on this phone.
+  /// The finished work could not be saved in Completed devices.
   String? _saveProblem;
 
   bool get _reset => widget.action == DeviceAction.reset;
@@ -281,6 +281,15 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       if (!mounted) return;
       setState(() => _busy = _Busy.server);
       await ref.read(authRepositoryProvider).resetDevice(_cleared!);
+      try {
+        await ref
+            .read(givenDeviceStoreProvider)
+            .markEnded(details.serialNumber, GivenEnd.reset);
+      } catch (_) {
+        _saveProblem =
+            'The device is reset, but it could not be marked in Completed '
+            'devices on this phone.';
+      }
       if (mounted) setState(() => _resetDone = true);
     });
   }
@@ -317,7 +326,9 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     );
     String? problem;
     try {
-      await ref.read(givenDeviceStoreProvider).add(given);
+      final store = ref.read(givenDeviceStoreProvider);
+      await store.markEnded(details.serialNumber, GivenEnd.replaced);
+      await store.add(given);
     } catch (_) {
       problem =
           'The device is ready, but its details could not be saved on this '
