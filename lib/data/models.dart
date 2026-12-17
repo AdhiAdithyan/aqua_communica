@@ -63,6 +63,9 @@ enum UserRole {
 
   /// Add and remove family members (child_user): staff and the holder.
   bool get canManageFamily => canManageCustomers || this == parentUser;
+
+  /// Hand the own account's tanks and devices to a new owner.
+  bool get canTransferOwnership => this == parentUser;
 }
 
 class AppUser {

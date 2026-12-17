@@ -78,6 +78,25 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 | `PUT /sites/{siteId}/settings` | `SiteSettings` | `SiteSettings` | 400 if a value is out of range |
 | `POST /customers/{id}/users` | `{"email", "first_name", "last_name"}` | `CustomerUser` (201) | Creates a `child_user` and emails them a link to set a password |
 | `DELETE /customers/{id}/users/{userId}` | | 204 | 403 for the account holder (`parent_user`) |
+| `POST /customers/{id}/transfer-ownership` | New owner, see below | 204 | `parent_user`, own account only. Sends an `Idempotency-Key` |
+
+**Transfer ownership** (proposed by the app, pending on the server). The account holder hands all tanks and devices to a new owner.
+
+```jsonc
+// body: as apk/create-parent-user/, without password, confirm_password and client_type
+{"first_name": "Ravi", "last_name": "Menon", "email": "ravi@example.in", "phone_number": "9847022222",
+ "address": "2 Lake Road", "district": "Ernakulam", "state": "Kerala", "pincode": "682001", "gst_number": "…"}   // gst_number optional
+```
+
+The server does all of this in one transaction, or none of it:
+1. Creates a `parent_user` account for the new owner with a generated password. An email that already has an account returns 400 with the message on `email`, and nothing moves.
+2. Moves every site of the customer, with its devices, settings, history and alerts, and the dealer allocation.
+3. Removes the previous owner's `child_user` accounts from the sites. The previous owner keeps an account with no sites, and `GET /customers/me` still answers for it.
+4. From then on refuses pump commands and `ble-command` signing for these devices from the previous owner and their family.
+
+Then it emails the username (the email address) and password to the new owner. Make the password temporary and ask for a new one at the first sign-in, because email is not private. If the email fails, keep the transfer and let support send it again. Never return the password to the app or write it in a log.
+
+The same `Idempotency-Key` again returns the first result: the app resends after a lost answer. 400 when the customer has no sites.
 
 **Device assignment rules** (the app shows the server's message):
 - The serial number must belong to a device that production registered through `apk/register-device/`. Otherwise return 404: "No registered device has this serial number."
@@ -117,6 +136,7 @@ Pending on the server: `check-device-serial/` answers 409 for every device that 
 | Assign, replace and remove devices | yes | 403 |
 | `PUT /sites/{siteId}/settings` | yes | 403 |
 | Add and remove family members | yes | 403 |
+| Transfer ownership | yes | 403 |
 | Receiver pump mode (CONFIG) | yes | 403 |
 | Pump START and STOP | yes | yes |
 

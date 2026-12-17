@@ -122,6 +122,71 @@ void main() {
     );
   });
 
+  const newOwner = CustomerRegistration(
+    firstName: 'Ravi',
+    lastName: 'Menon',
+    email: 'Ravi@x.in',
+    phoneNumber: '9847022222',
+    address: '2 Lake Road',
+    district: 'Kochi',
+    state: 'Kerala',
+    pincode: '682001',
+    gstNumber: '',
+  );
+
+  test('a transfer sends the new owner, without a password', () async {
+    late RequestOptions sent;
+    final dio = Dio()
+      ..interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (o, h) {
+            sent = o;
+            h.resolve(Response(requestOptions: o, statusCode: 204));
+          },
+        ),
+      );
+    await HttpStaffApi(dio)
+        .transferOwnership('C1', newOwner, idempotencyKey: 'k1');
+    expect(sent.method, 'POST');
+    expect(sent.path, endsWith('/customers/C1/transfer-ownership'));
+    expect(sent.headers['Idempotency-Key'], 'k1');
+    expect(sent.data, {
+      'first_name': 'Ravi',
+      'last_name': 'Menon',
+      'email': 'ravi@x.in',
+      'state': 'Kerala',
+      'district': 'Kochi',
+      'phone_number': '9847022222',
+      'address': '2 Lake Road',
+      'pincode': '682001',
+    });
+  });
+
+  test('a transfer moves all sites once and drops the family', () async {
+    final created = <String>[];
+    final api = FakeStaffApi(
+      delay: Duration.zero,
+      onNewOwner: (o) async => created.add(o.email),
+    );
+    final before = (await api.customer('C1')).sites;
+    for (var i = 0; i < 2; i++) {
+      await api.transferOwnership('C1', newOwner, idempotencyKey: 'k1');
+    }
+    expect(created, ['Ravi@x.in']);
+    final old = await api.customer('C1');
+    expect(old.sites, isEmpty);
+    expect(old.users.map((u) => u.role), [UserRole.parentUser]);
+    final now = (await api.customers()).where((c) => c.email == 'ravi@x.in');
+    expect(now.single.sites, before);
+    // A known email is refused and nothing moves.
+    final other = (await api.customers())[1];
+    await expectLater(
+      api.transferOwnership(other.id, newOwner, idempotencyKey: 'k2'),
+      throwsA(isA<ApiError>()),
+    );
+    expect((await api.customer(other.id)).sites, other.sites);
+  });
+
   test('tank details are sent to the server and read back', () async {
     final sent = <Object?>[];
     final dio = Dio()
