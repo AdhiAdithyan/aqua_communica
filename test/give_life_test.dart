@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:aqua_communica/ble/device_activation.dart';
+import 'package:aqua_communica/ble/device_mapping.dart' show MappingException;
 import 'package:aqua_communica/core/api_error.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
 import 'package:aqua_communica/data/given_devices.dart';
@@ -15,7 +16,8 @@ import 'package:material_ui/material_ui.dart';
 class _Repo extends FakeAuthRepository {
   final asked = <String>[], reset = <String>[];
   final replaced = <String?>[];
-  ApiError? error, resetError;
+  final replacedAt = <String>[];
+  ApiError? error, resetError, replaceError;
 
   @override
   Future<CreatedDevice> createDevice(
@@ -26,6 +28,13 @@ class _Repo extends FakeAuthRepository {
     replaced.add(previous?.serialNumber);
     if (error != null) throw error!;
     return super.createDevice(deviceType, previous: previous);
+  }
+
+  @override
+  Future<void> deviceReplaced(CreatedDevice identity, String address) {
+    if (replaceError != null) throw replaceError!;
+    replacedAt.add(address);
+    return super.deviceReplaced(identity, address);
   }
 
   @override
@@ -92,6 +101,19 @@ class _WrongDevice extends DummyActivationLink {
   @override
   Future<void> clearIdentity(NearbyDevice device) {
     clears++;
+    return super.clearIdentity(device);
+  }
+}
+
+/// The device whose address ends with [stuck] cannot be cleared.
+class _StuckDevice extends DummyActivationLink {
+  String? stuck;
+
+  @override
+  Future<void> clearIdentity(NearbyDevice device) {
+    if (stuck != null && device.address.endsWith(stuck!)) {
+      throw const MappingException('No answer.');
+    }
     return super.clearIdentity(device);
   }
 }
@@ -438,6 +460,82 @@ void main() {
       expect(printer.sent, isEmpty);
       await _tap(t, find.byKey(const Key('printLabel')));
       expect(printer.sent.single.$2, contains(serial));
+    });
+
+    testWidgets('a replaced device is only cleared, the new one is reset', (
+      t,
+    ) async {
+      final repo = _Repo()..replaceError = ApiError('No connection.');
+      final link = DummyActivationLink();
+      final (serial, _) = await start(t, repo, link, 'replaceDevice');
+      await _tap(t, find.textContaining('Medium signal'));
+      await _tap(t, run);
+      // The new device is ready; only the server is asked again.
+      expect(find.text('No connection.'), findsOneWidget);
+      expect(find.text('3. Details on the new device'), findsOneWidget);
+      await _tap(t, find.byType(BackButton));
+      await _tap(t, find.text('Stay'));
+      repo.replaceError = null;
+      await _tap(t, find.text('Tell the server again'));
+      expect(repo.replacedAt.single, endsWith(':02'));
+      await _tap(t, find.byType(BackButton));
+
+      Future<void> look() async {
+        await t.enterText(find.byKey(const Key('serialNumber')), serial);
+        await _tap(t, find.byKey(const Key('findDevice')));
+      }
+
+      await _tap(t, find.byKey(const Key('resetDevice')));
+      await look();
+      await _tap(t, find.textContaining('· In use'));
+      await _tap(t, run);
+      expect(find.textContaining('replaced is cleared too'), findsOneWidget);
+      await _tap(t, find.text('Cancel'));
+
+      await _tap(t, find.textContaining('· Old device'));
+      await _tap(t, find.text('Clear old device'));
+      await _tap(t, find.byKey(const Key('confirm')));
+      expect(find.textContaining('The old device is cleared'), findsOneWidget);
+      expect(repo.reset, isEmpty);
+      final left = await t.runAsync(() => link.scan('SILBTGW0001'));
+      expect(left!.single.address, endsWith(':02'));
+
+      // The number is still registered, and its device can be reset.
+      await _tap(t, find.text('Next device'));
+      await look();
+      await _tap(t, find.text('Reset device'));
+      expect(find.textContaining('is not nearby'), findsOneWidget);
+      await _tap(t, find.byKey(const Key('confirm')));
+      expect(repo.reset, [serial]);
+      expect(find.textContaining('old device is cleared too'), findsNothing);
+    });
+
+    testWidgets('resetting the new device clears the old one first', (t) async {
+      final repo = _Repo();
+      final link = _StuckDevice();
+      final (serial, _) = await start(t, repo, link, 'replaceDevice');
+      await _tap(t, find.textContaining('Medium signal'));
+      await _tap(t, run);
+      await _tap(t, find.byType(BackButton));
+      await _tap(t, find.byKey(const Key('resetDevice')));
+      await t.enterText(find.byKey(const Key('serialNumber')), serial);
+      await _tap(t, find.byKey(const Key('findDevice')));
+      await _tap(t, find.textContaining('· In use'));
+
+      // The old device fails: the new one and the server are left alone.
+      link.stuck = ':01';
+      await _tap(t, run);
+      await _tap(t, find.byKey(const Key('confirm')));
+      expect(find.textContaining('new one was not reset'), findsOneWidget);
+      expect(await t.runAsync(() => link.scan('SILBTGW0001')), hasLength(2));
+      expect(repo.reset, isEmpty);
+
+      link.stuck = null;
+      await _tap(t, run);
+      await _tap(t, find.byKey(const Key('confirm')));
+      expect(find.textContaining('old device is cleared too'), findsOneWidget);
+      expect(await t.runAsync(() => link.scan('SILBTGW0001')), isEmpty);
+      expect(repo.reset, [serial]);
     });
 
     testWidgets('without a Bluetooth link nothing can be started', (t) async {

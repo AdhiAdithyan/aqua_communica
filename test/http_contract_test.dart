@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:aqua_communica/ble/device_activation.dart';
 import 'package:aqua_communica/core/api_client.dart';
 import 'package:aqua_communica/core/api_error.dart';
 import 'package:aqua_communica/core/config.dart';
@@ -573,7 +574,7 @@ void main() {
     });
 
     test(
-      'device-details, recreate-device, reset-device: what is sent',
+      'device-details, recreate-, reset-, replace-device: what is sent',
       () async {
         await tokens.save(access: 'A1', refresh: 'R1');
         Map<String, Object?> device(String serial) => {
@@ -586,7 +587,13 @@ void main() {
         };
         server.on('POST', '$apk/device-details/', (r) {
           expect(r.body, {'sl_no': 'OLD1'});
-          return (200, {'success': true, 'data': device('OLD1')});
+          return (
+            200,
+            {
+              'success': true,
+              'data': {...device('OLD1'), 'bt_address': 'AA:BB'},
+            },
+          );
         });
         server.on('POST', '$apk/recreate-device/', (r) {
           expect(r.body['device_type'], 'transmitter');
@@ -598,11 +605,21 @@ void main() {
           expect(r.body['device']['uid'], '10000001');
           return (200, {'success': true, 'data': null});
         });
-        final old = await auth.deviceDetails('OLD1');
+        server.on('POST', '$apk/replace-device/', (r) {
+          expect(r.body['device']['sl_no'], 'OLD1');
+          expect(r.body['bt_address'], 'CC:DD');
+          return (200, {'success': true, 'data': null});
+        });
+        final found = await auth.deviceDetails('OLD1');
+        expect(found.isReplaced('aa:bb'), isFalse);
+        expect(found.isReplaced('CC:DD'), isTrue);
+        expect(RegisteredDevice(found.identity).isReplaced('CC:DD'), isFalse);
+        final old = found.identity;
+        await auth.deviceReplaced(old, 'CC:DD');
         final now = await auth.createDevice('transmitter', previous: old);
         expect(now.serialNumber, 'NEW1');
         await auth.resetDevice(old);
-        expect(server.log, hasLength(3));
+        expect(server.log, hasLength(4));
       },
     );
 

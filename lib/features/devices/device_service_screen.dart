@@ -22,9 +22,12 @@ enum _Busy { find, scan, device, server }
 /// Production: work on a registered device, found by its serial number.
 ///
 /// - Reset: clears the device over Bluetooth, then the server removes it from
-///   its mapping and marks it unregistered.
+///   its mapping and marks it unregistered. A device that was replaced is only
+///   cleared: its serial number belongs to the replacement now. Resetting the
+///   replacement clears the replaced devices nearby first.
 /// - Replace: writes the details of a faulty device to another, blank device,
-///   which takes its place under the same serial number.
+///   which takes its place under the same serial number, and tells the server
+///   which device that is.
 class DeviceServiceScreen extends ConsumerStatefulWidget {
   const DeviceServiceScreen(this.action, {super.key});
   final DeviceAction action;
@@ -38,7 +41,8 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   final _serial = TextEditingController();
 
   /// What the server has registered under the serial number.
-  CreatedDevice? _details;
+  RegisteredDevice? _registered;
+  CreatedDevice? get _details => _registered?.identity;
 
   /// Bluetooth name to look for: the device's own (reset), or the one blank
   /// devices of its type show (replace).
@@ -51,17 +55,32 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   CreatedDevice? _cleared;
   bool _resetDone = false;
 
+  /// Reset: a replaced device was cleared along with the chosen one.
+  bool _oldCleared = false;
+
   /// Replace: a write to the chosen device was started, so it may already
   /// hold the details although it did not confirm.
   bool _sent = false;
   GivenDevice? _given;
 
+  /// Replace: the server knows which device took over.
+  bool _replaceDone = false;
+
   _Busy? _busy;
   String? _error;
 
+  /// Replace: the finished device could not be saved on this phone.
+  String? _saveProblem;
+
   bool get _reset => widget.action == DeviceAction.reset;
-  bool get _done => _resetDone || _given != null;
-  bool get _unreported => _cleared != null && !_resetDone;
+  bool get _done => _resetDone || _replaceDone;
+
+  /// The device is finished, but the server was not told yet.
+  bool get _unreported => !_done && (_cleared != null || _given != null);
+
+  /// Reset: the chosen device was replaced, so it is only cleared.
+  bool get _clearOnly =>
+      _device != null && (_registered?.isReplaced(_device!.address) ?? false);
   bool get _working => _busy == _Busy.device || _busy == _Busy.server;
 
   @override
@@ -88,11 +107,13 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
 
   void _startOver() => setState(() {
     _serial.clear();
-    _details = _cleared = null;
+    _registered = null;
+    _cleared = null;
     _found = null;
     _device = null;
     _given = null;
-    _resetDone = _sent = false;
+    _saveProblem = null;
+    _resetDone = _oldCleared = _replaceDone = _sent = false;
     _error = null;
   });
 
@@ -105,7 +126,8 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     FocusScope.of(context).unfocus();
     await _step(_Busy.find, () async {
       final repo = ref.read(authRepositoryProvider);
-      final details = await repo.deviceDetails(serial);
+      final registered = await repo.deviceDetails(serial);
+      final details = registered.identity;
       var name = details.bluetoothName;
       if (!_reset) {
         final types = await repo.activationTypes();
@@ -121,7 +143,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       }
       if (!mounted) return;
       setState(() {
-        _details = details;
+        _registered = registered;
         _name = name;
       });
     });
@@ -167,18 +189,74 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       ) ??
       false;
 
+  /// Replaced devices nearby that may still hold the same details.
+  List<NearbyDevice> get _oldDevices => [
+    for (final d in _found ?? const <NearbyDevice>[])
+      if (_registered!.isReplaced(d.address)) d,
+  ];
+
+  String _oldDeviceNote() => _registered!.currentAddress == null
+      ? ''
+      : _oldDevices.isNotEmpty
+      ? ' The old device it replaced is cleared too.'
+      : ' The old device it replaced is not nearby. If it still has its '
+            'details, cancel, switch it on and scan again: it cannot be found '
+            'by its serial number afterwards.';
+
+  /// Clears [device] and checks that it is blank.
+  Future<void> _clear(NearbyDevice device) async {
+    final link = ref.read(activationLinkProvider);
+    await link.clearIdentity(device);
+    if (await link.readIdentity(device) != null) {
+      throw const MappingException(
+        'The device still holds its data. Try again.',
+      );
+    }
+  }
+
+  /// Clears the replaced devices nearby, before their number is unregistered.
+  Future<void> _clearOldDevices(String serial) async {
+    final link = ref.read(activationLinkProvider);
+    for (final old in _oldDevices) {
+      try {
+        // Blank already, or it holds another number by now: leave it.
+        final held = await link.readIdentity(old);
+        if (held?.serialNumber != serial) continue;
+        await _clear(old);
+        _oldCleared = true;
+      } on MappingException catch (e) {
+        throw MappingException(
+          'The old device could not be cleared, so the new one was not reset. '
+          '${e.message} To reset only the new one, switch the old one off and '
+          'scan again.',
+        );
+      }
+    }
+  }
+
   Future<void> _runReset() async {
     final details = _details!, device = _device;
     if (_cleared == null) {
       if (device == null) return;
-      final yes = await _ask(
-        'Reset this device?',
-        'All data inside ${details.serialNumber} is cleared, and the server '
-            'removes it from its site and marks it unregistered. This cannot '
-            'be undone.',
-        'Reset',
-        'Cancel',
-      );
+      final serial = details.serialNumber;
+      final yes = _clearOnly
+          ? await _ask(
+              'Clear the old device?',
+              'This device was replaced. All data inside it is cleared. '
+                  '$serial stays registered for the device that replaced it. '
+                  'This cannot be undone.',
+              'Clear',
+              'Cancel',
+            )
+          : await _ask(
+              'Reset this device?',
+              'All data inside $serial is cleared, and the server removes it '
+                  'from its site and marks it unregistered. This cannot be '
+                  'undone.'
+                  '${_oldDeviceNote()}',
+              'Reset',
+              'Cancel',
+            );
       if (!yes || !mounted) return;
     }
     await _step(_Busy.device, () async {
@@ -186,19 +264,17 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
         final link = ref.read(activationLinkProvider);
         final held = await link.readIdentity(device!);
         // Null: an earlier clear arrived although its answer was lost.
-        if (held != null) {
-          if (held.serialNumber != details.serialNumber) {
-            throw MappingException(
-              'This device has serial number ${held.serialNumber}, not '
-              '${details.serialNumber}. Nothing was cleared.',
-            );
-          }
-          await link.clearIdentity(device);
-          if (await link.readIdentity(device) != null) {
-            throw const MappingException(
-              'The device still holds its data. Try again.',
-            );
-          }
+        if (held != null && held.serialNumber != details.serialNumber) {
+          throw MappingException(
+            'This device has serial number ${held.serialNumber}, not '
+            '${details.serialNumber}. Nothing was cleared.',
+          );
+        }
+        if (!_clearOnly) await _clearOldDevices(details.serialNumber);
+        if (held != null) await _clear(device);
+        if (_clearOnly) {
+          if (mounted) setState(() => _resetDone = true);
+          return;
         }
         _cleared = held ?? details;
       }
@@ -210,7 +286,20 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   }
 
   Future<void> _runReplace() => _step(_Busy.device, () async {
-    final details = _details!, device = _device!;
+    final device = _device!;
+    if (_given == null) await _writeReplacement(_details!, device);
+    if (!mounted) return;
+    setState(() => _busy = _Busy.server);
+    await ref
+        .read(authRepositoryProvider)
+        .deviceReplaced(_given!.identity, device.address);
+    if (mounted) setState(() => _replaceDone = true);
+  });
+
+  Future<void> _writeReplacement(
+    CreatedDevice details,
+    NearbyDevice device,
+  ) async {
     final link = ref.read(activationLinkProvider);
     if (!_sent) {
       final held = await link.readIdentity(device);
@@ -237,27 +326,38 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     if (mounted) {
       setState(() {
         _given = given;
-        _error = problem;
+        _saveProblem = problem;
       });
     }
-  });
+  }
 
   Future<void> _confirmLeave() async {
     if (_busy != null) return;
     final stay = await _ask(
       'Leave without telling the server?',
-      'The device is cleared, but the server still has '
-          '${_details!.serialNumber} as registered. If you leave, this app '
-          'cannot finish the reset.',
+      _reset
+          ? 'The device is cleared, but the server still has '
+                '${_details!.serialNumber} as registered. If you leave, this '
+                'app cannot finish the reset.'
+          : 'The new device is ready, but the server does not know that it '
+                'replaced the old one. If you leave, resetting the old device '
+                'would unregister ${_details!.serialNumber}.',
       'Stay',
       'Leave',
     );
     if (!stay && mounted) Navigator.pop(context);
   }
 
+  /// After a replacement both devices show the same name.
+  String _role(NearbyDevice d) => !_reset || _registered?.currentAddress == null
+      ? ''
+      : _registered!.isReplaced(d.address)
+      ? ' · Old device'
+      : ' · In use';
+
   List<Widget> _nearby() {
     final found = _found;
-    final locked = _working || _cleared != null || _done;
+    final locked = _working || _unreported || _done;
     return [
       SectionHeader(_reset ? '2. Nearby device' : '2. Blank device'),
       if (_busy == _Busy.scan) const Center(child: CircularProgressIndicator()),
@@ -271,7 +371,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
         if (!locked || d == _device)
           DeviceChoice(
             key: Key('device-${d.address}'),
-            title: '${d.name} · ${signalText(d.rssi)}',
+            title: '${d.name} · ${signalText(d.rssi)}${_role(d)}',
             subtitle: '${d.address} · ${d.rssi} dBm',
             selected: d == _device,
             onTap: locked
@@ -343,7 +443,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
                   ),
                 ] else ...[
                   AquaCard(child: IdentityDetails(details)),
-                  if (_busy == null && _cleared == null && !_done)
+                  if (_busy == null && !_unreported && !_done)
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
@@ -356,7 +456,14 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
                 if (_resetDone) ...[
                   const SizedBox(height: 16),
                   NoteBox(
-                    '${details!.serialNumber} is cleared and unregistered.',
+                    _clearOnly
+                        ? 'The old device is cleared. ${details!.serialNumber} '
+                              'stays registered for the device that replaced '
+                              'it.'
+                        : '${details!.serialNumber} is cleared and '
+                              'unregistered.'
+                              '${_oldCleared ? ' The old device is cleared '
+                                        'too.' : ''}',
                     icon: Icons.check_circle_outline,
                     tone: Tone.success,
                   ),
@@ -366,6 +473,14 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
                   AquaCard(child: DeviceDetails(given)),
                   const SizedBox(height: 16),
                   PrintLabel(given),
+                ],
+                if (_saveProblem != null) ...[
+                  const SizedBox(height: 16),
+                  NoteBox(
+                    _saveProblem!,
+                    icon: Icons.error_outline,
+                    tone: Tone.error,
+                  ),
                 ],
                 if (_error != null) ...[
                   const SizedBox(height: 16),
@@ -403,7 +518,8 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
                       _Busy.server => 'Telling the server…',
                       _ when _unreported => 'Tell the server again',
                       _ when _sent => 'Send again',
-                      _ => _reset ? 'Reset device' : 'Send details to device',
+                      _ when !_reset => 'Send details to device',
+                      _ => _clearOnly ? 'Clear old device' : 'Reset device',
                     }),
                   ),
               ],
