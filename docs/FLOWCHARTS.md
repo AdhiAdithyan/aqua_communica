@@ -200,7 +200,9 @@ flowchart LR
 flowchart TD
   A[Register tab] --> L[Give Life To Device] --> M[Choose type] --> N[Scan for its<br/>Bluetooth name] --> O[Choose device] --> X[Read the device<br/>over Bluetooth]
   X -- blank --> P[POST apk/create-device/]
-  X -- has details --> Y[Show them] --> Z{Reset and<br/>create new?}
+  X -- has details --> X2{Replaced?<br/>POST apk/device-details/}
+  X2 -- yes --> X3[Blocked: clear it<br/>with Reset Device]
+  X2 -- no --> Y[Show them] --> Z{Reset and<br/>create new?}
   Z -- Keep --> O
   Z -- yes --> W[POST apk/recreate-device/<br/>with the previous details]
   W -- 201 --> Q

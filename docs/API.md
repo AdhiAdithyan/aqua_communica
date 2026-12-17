@@ -108,7 +108,7 @@ Proposed by the app, not agreed with the server team yet. Bearer token, the usua
 - `reset-device/` and `replace-device/` must be safe to repeat: the app calls them again when the answer was lost.
 - After a replacement the old and the new device hold the same identity; only the Bluetooth address tells them apart. Reset Device compares it with `bt_address`: any other device is the old one, is only cleared, and `reset-device/` is not called. Resetting the current device first clears the old ones nearby, then calls `reset-device/` once.
 - iOS does not give apps the real Bluetooth address, so this comparison works on Android only. The firmware's read command should return a hardware id to use instead.
-- **To decide:** `recreate-device/` sent for an old, replaced device would delete the number the new device uses. The app does not check this yet.
+- Before `recreate-device/` the app calls `device-details/` and refuses a device that was replaced, because its number belongs to the new device. `404` means the number is free, and the app goes on; so `recreate-device/` must accept a `previous` that is not registered. Any other error stops the change.
 
 ### AppUser
 ```jsonc
