@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../ble/config_link.dart';
 import '../ble/device_activation.dart';
 import '../ble/device_mapping.dart';
 import '../core/api_client.dart';
@@ -86,6 +87,8 @@ final deviceLinkProvider = Provider<DeviceLink>(
 final activationLinkProvider = Provider<ActivationLink>(
   (ref) => AppConfig.useFakeData && AppConfig.useFakeAuth
       ? DummyActivationLink()
+      : AppConfig.bleConfig
+      ? ConfigLink()
       : const UnavailableActivationLink(),
 );
 

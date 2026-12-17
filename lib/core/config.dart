@@ -99,6 +99,12 @@ class AppConfig {
   /// for-profit company, so a commercial FlutterBluePlus licence must be bought.
   static const bleLicense = License.commercial;
 
+  /// Gives the identity to devices over Bluetooth (Give Life, Reset, Replace)
+  /// with the real server. Off by default: the server must send `enc_uid`,
+  /// a 16-character serial and a 9-character Bluetooth name first, or each
+  /// create uses up a number that cannot be sent.
+  static const bleConfig = bool.fromEnvironment('BLE_CONFIG');
+
   static const pollInterval = Duration(seconds: 30);
   static const staleAfterS = 600;
 }
