@@ -23,6 +23,7 @@ The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`).
 7. Customers, sites, devices, family, ownership (data API)
 8. Softland license server (staff app)
 9. Shared shapes and error handling
+10. Calls by user type
 
 ---
 
@@ -87,7 +88,7 @@ All paths are under `/AQUACOMMUNICA/apk`. These calls carry no token unless mark
 ### `POST /AQUACOMMUNICA/apk/create-parent-user/`
 **Use:** a new customer creates their own account (customer app, Create account). No token.
 
-| Parameter | Type | Required | Notes |
+| Parameter | Type  | Required  | Notes  |
 |---|---|---|---|
 | `first_name` | string | yes | 2–100 characters |
 | `last_name` | string | yes | 1–100 characters |
@@ -679,3 +680,102 @@ Base: QA `https://202.88.237.210:8093/LicenceMgmt/public/api/`, LIVE `https://li
 - **Empty lists** are `[]`, not `404`.
 - **Repeat-safe:** every call the app repeats by itself is either `GET`, or carries `Idempotency-Key`, or is one of the device calls marked safe to repeat in section 3.
 - **Demo:** `USE_FAKE_AUTH=true` and `USE_FAKE_DATA=true` replace these calls with in-memory fakes that keep the same shapes. Calls the fakes refuse: `ble-command` (501), the firmware Bluetooth commands, and the Softland license server in demo mode.
+
+---
+
+## 10. Calls by user type
+
+Which calls each role's screens make. The role decides the tabs (`lib/features/home/home_shell.dart`) and the controls (`UserRole` in `lib/data/models.dart`). Section numbers in brackets refer to the calls above. A role that is not listed makes no server call: `superadmin` and `technician` cannot use either app.
+
+### Every app user (both apps)
+
+| Call | When |
+|---|---|
+| `POST /AQUACOMMUNICA/apk/login/` [2] | Sign-in, step 1 |
+| `POST /AQUACOMMUNICA/apk/login/verify-otp/` [2] | Customers only: sign-in, step 2 |
+| `POST /AQUACOMMUNICA/apk/logout/` [2] | Account tab, log out |
+| `POST /AQUACOMMUNICA/web/core/token/refresh/` [2] | Automatic, when an access token is refused |
+
+### Account holder (`parent_user`), AQUA COMMUNICA
+
+Tabs: Tanks, Home, Alerts, Nearby, Account.
+
+| Tab or screen | Calls |
+|---|---|
+| Sign-in, new account | `POST apk/create-parent-user/` [2], before sign-in |
+| Tanks; live tank | `GET /sites` [4]; `GET /sites/{id}/level` every 30 s [4]; `GET /devices/{uid}` [4]; `GET /devices/{tx}/levels` (history) [4] |
+| Start pump, stop pump (internet) | `POST /devices/{rx}/commands` [5]; `GET /commands/{cmdId}` every 2 s [5] |
+| Alerts | `GET /alerts` every 30 s [4]; `POST /alerts/{id}/ack` [4] |
+| Home (own account) | `GET /customers/me` [7] |
+| Home: add or rename a site, tank details | `POST /customers/{id}/sites` [7]; `PATCH /sites/{siteId}` [7] |
+| Home: assign, replace, share, remove a device | `POST /AQUACOMMUNICA/apk/check-device-serial/` [3] (then Bluetooth step); `POST /sites/{id}/devices` [7]; `PUT /sites/{id}/devices/{uid}` [7]; `DELETE /sites/{id}/devices/{uid}` [7] |
+| Home: pump and alarm settings | `PUT /sites/{siteId}/settings` [7] |
+| Home: family members | `POST /customers/{id}/users` [7]; `DELETE /customers/{id}/users/{userId}` [7] |
+| Home: transfer ownership | `POST /customers/{id}/transfer-ownership` [7] |
+| Nearby: Receiver pump START/STOP | `POST /devices/{rx}/ble-command` (cmd 1, 2) [6] |
+| Nearby: Receiver pump mode | `POST /devices/{rx}/ble-command` (cmd 3, CONFIG) [6] |
+
+### Family member (`child_user`), AQUA COMMUNICA
+
+Tabs: Tanks, Home, Alerts, Nearby, Account. View only, except pump START and STOP.
+
+| Tab or screen | Calls |
+|---|---|
+| Sign-in | `apk/login/` and `verify-otp/` [2] |
+| Tanks; live tank; history | Same reads as the account holder [4] |
+| Start pump, stop pump (internet) | `POST /devices/{rx}/commands`, `GET /commands/{cmdId}` [5] |
+| Alerts | `GET /alerts` [4]. Acknowledge is shown (see the note below) |
+| Home (the account's own page, read only) | `GET /customers/me` [7] |
+| Nearby: Receiver pump START/STOP | `POST /devices/{rx}/ble-command` (cmd 1, 2) [6] |
+
+No call changes sites, devices, settings, family or ownership. The server must answer `403` for those.
+
+### Dealer, executive, dealer executive (`dealer`, `executive`, `dealer_executive`), AQUA Staff
+
+Tabs: Customers, Alerts, Nearby, Account. The Staff app first checks the Softland license (section 8), then signs in as below.
+
+| Tab or screen | Calls |
+|---|---|
+| License, before sign-in | Softland `ProductAuthentication`, `DeviceRegistration`, `CheckDeviceStatus` [8]; company registration `ProductRegistration` [8] |
+| Sign-in | `apk/login/` [2]. Staff get tokens with no OTP once the server skips it; until then the app shows the OTP screen |
+| Customers list | `GET /customers` [7] |
+| Customer page (contact, sites, family) | `GET /customers/{id}` [7] |
+| Open live tank; live tank; history | `GET /sites/{id}/level`, `GET /devices/{uid}`, `GET /devices/{tx}/levels` [4] |
+| Start pump, stop pump (internet) | `POST /devices/{rx}/commands`, `GET /commands/{cmdId}` [5] |
+| Add or edit a site, tank details | `POST /customers/{id}/sites`; `PATCH /sites/{siteId}` [7] |
+| Assign, replace, share, remove a device | `POST apk/check-device-serial/` [3] (then Bluetooth step); `POST`, `PUT`, `DELETE` on `/sites/{id}/devices` [7] |
+| Pump and alarm settings | `PUT /sites/{siteId}/settings` [7] |
+| Family members | `POST /customers/{id}/users`; `DELETE /customers/{id}/users/{userId}` [7] |
+| Alerts | `GET /alerts`; `POST /alerts/{id}/ack` [4] |
+| Nearby: Receiver pump START/STOP and pump mode | `POST /devices/{rx}/ble-command` (cmd 1, 2, 3) [6] |
+| Account: log out | `apk/logout/` [2] |
+
+Staff do not transfer ownership (`canTransferOwnership` is for the account holder only).
+
+### Production, AQUA Staff
+
+Tabs: Register, Nearby, Account. The Register tab has Give Life To Device, Reset Device, Replace device and Completed devices.
+
+| Tab or screen | Calls |
+|---|---|
+| License, sign-in | As for the other staff roles [8], [2] |
+| Give Life To Device: types | `GET apk/device-types/` [3] |
+| Give Life: check the held device | `POST apk/device-details/` [3] (pending on the server) |
+| Give Life: new number | `POST apk/create-device/` [3]; or `POST apk/recreate-device/` after a change is confirmed [3] (pending) |
+| Reset Device | `POST apk/device-details/` [3] (pending); `POST apk/reset-device/` [3] (pending) |
+| Replace device | `POST apk/device-details/` [3] (pending); `POST apk/replace-device/` [3] (pending) |
+| Completed devices, print label, export | No server call. Stored and printed on the phone |
+| Nearby | Bluetooth scan only. Production cannot open a Receiver, so no `ble-command` |
+| Account: log out | `apk/logout/` [2] |
+
+Production has no route to customers, sites, tanks, alerts or pump control.
+
+### Not in the apps
+
+`superadmin`, `technician`: no call from either app. The server must refuse them at sign-in.
+
+### Points to check
+
+- **Alerts acknowledge** has no role check in the app. A family member can acknowledge alerts, but the permission table in section 7 gives them no writes. Decide whether family members may acknowledge. If not, the app must hide the button and the server must answer `403`.
+- **Production device calls** marked *pending* only work with demo data. The real server does not have `device-details/`, `recreate-device/`, `reset-device/` or `replace-device/` yet.
+- **Check-device-serial** is called only from the customer page's assign and replace flows, not from production.
