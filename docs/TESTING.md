@@ -70,6 +70,7 @@ Run on a phone or emulator for each flavor before a release.
 
 ### Staff app
 - [ ] Dealer / executive: customer list and search, customer page, site set-up, alerts with customer names.
+- [ ] Production: Completed devices, Export with and without a filter; the file opens in Excel.
 - [ ] Production: Give Life To Device, also with a device that does not confirm, and again with a device that already has details (prints both).
 - [ ] Production: Reset Device and Replace device with the serial number of a device given life since the app was opened. After Replace, Reset clears the old device only.
 

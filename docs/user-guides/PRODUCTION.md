@@ -19,6 +19,8 @@ Tabs: **Register**, **Nearby**, **Account**.
 
 **Completed devices** on the **Register** tab lists every device set up on this phone. Choose a device type or search to shorten the list. Tap a device for its details, or to print it again. **Reset** means the serial number is not valid any more: the device was reset or its details were changed. **Replaced** means another device uses the number now. The list is on this phone only: uninstalling the app deletes it, and work done on another phone is not shown.
 
+**Export** in **Completed devices** makes a file for Excel (CSV) of the devices shown, so search or choose a type first to export only some. Then choose where to send it, for example email or Drive. The file does not hold the secret codes.
+
 ## 3. Reset a device
 Clears a device and unregisters it. This cannot be undone.
 1. **Register** tab → **Reset Device**. Enter the serial number and tap **Find device**.
