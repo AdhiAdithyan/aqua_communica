@@ -160,10 +160,16 @@ List<(String, String)> identityRows(CreatedDevice d) => [
   if (d.validTo != null) ('Valid until', d.validTo!),
 ];
 
-/// [identityRows] of the current identity, and when the device got it.
+/// [identityRows] of the current identity, when the device got it and, if it
+/// was reset or replaced since, when that was.
 List<(String, String)> deviceRows(GivenDevice g) => [
   ...identityRows(g.identity),
   ('Set on', DateFormat('yyyy-MM-dd HH:mm').format(g.at)),
+  if (g.end case final end?)
+    (
+      '${end.label} on',
+      DateFormat('yyyy-MM-dd HH:mm').format(g.endedAt ?? g.at),
+    ),
 ];
 
 /// Characters on one line of 58 mm paper in the printer's normal font.

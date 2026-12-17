@@ -6,9 +6,27 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../ble/device_activation.dart';
 import '../core/config.dart';
 
+/// Why a device no longer works under the identity it was given.
+enum GivenEnd {
+  /// Cleared, or given other details: the serial number is not valid any more.
+  reset('Reset'),
+
+  /// Another device took over the serial number.
+  replaced('Replaced');
+
+  const GivenEnd(this.label);
+  final String label;
+}
+
 /// A device that confirmed its identity (Give Life or Replace device).
 class GivenDevice {
-  const GivenDevice(this.identity, this.at, {this.previous});
+  const GivenDevice(
+    this.identity,
+    this.at, {
+    this.previous,
+    this.end,
+    this.endedAt,
+  });
   final CreatedDevice identity;
 
   /// What the device held before, when its details were changed.
@@ -17,10 +35,19 @@ class GivenDevice {
   /// When the device confirmed.
   final DateTime at;
 
+  /// Null while the device is in use, as far as this phone knows.
+  final GivenEnd? end;
+  final DateTime? endedAt;
+
+  GivenDevice ended(GivenEnd end, DateTime at) =>
+      GivenDevice(identity, this.at, previous: previous, end: end, endedAt: at);
+
   Map<String, dynamic> toJson() => {
     'identity': identity.toJson(),
     'at': at.toUtc().toIso8601String(),
     if (previous != null) 'previous': previous!.toJson(),
+    if (end != null) 'end': end!.name,
+    if (endedAt != null) 'endedAt': endedAt!.toUtc().toIso8601String(),
   };
 
   factory GivenDevice.fromJson(Map j) => GivenDevice(
@@ -30,6 +57,8 @@ class GivenDevice {
       final Map p => CreatedDevice.fromJson(p),
       _ => null,
     },
+    end: GivenEnd.values.asNameMap()[j['end']],
+    endedAt: DateTime.tryParse('${j['endedAt']}')?.toLocal(),
   );
 }
 
@@ -37,6 +66,10 @@ class GivenDevice {
 /// yet. In secure storage, because the records hold secret codes.
 abstract class GivenDeviceStore {
   Future<void> add(GivenDevice d);
+
+  /// Marks the device in use under [serial] as ended. One that was replaced
+  /// before stays so.
+  Future<void> markEnded(String serial, GivenEnd end);
 
   /// Newest first.
   Future<List<GivenDevice>> all();
@@ -58,6 +91,17 @@ class SecureGivenDeviceStore implements GivenDeviceStore {
   );
 
   @override
+  Future<void> markEnded(String serial, GivenEnd end) async {
+    final now = DateTime.now();
+    for (final d in await all()) {
+      // The same key: writes over the entry.
+      if (d.end == null && d.identity.serialNumber == serial) {
+        await add(d.ended(end, now));
+      }
+    }
+  }
+
+  @override
   Future<List<GivenDevice>> all() async => [
     for (final e in (await _s.readAll()).entries)
       if (e.key.startsWith(_prefix))
@@ -69,6 +113,15 @@ class MemoryGivenDeviceStore implements GivenDeviceStore {
   final _all = <GivenDevice>[];
   @override
   Future<void> add(GivenDevice d) async => _all.insert(0, d);
+  @override
+  Future<void> markEnded(String serial, GivenEnd end) async {
+    for (final (i, d) in _all.indexed) {
+      if (d.end == null && d.identity.serialNumber == serial) {
+        _all[i] = d.ended(end, DateTime.now());
+      }
+    }
+  }
+
   @override
   Future<List<GivenDevice>> all() async => [..._all];
 }

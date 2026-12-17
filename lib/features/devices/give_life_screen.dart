@@ -149,7 +149,11 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
       // it again.
       String? problem;
       try {
-        await ref.read(givenDeviceStoreProvider).add(given);
+        final store = ref.read(givenDeviceStoreProvider);
+        if (given.previous case final old?) {
+          await store.markEnded(old.serialNumber, GivenEnd.reset);
+        }
+        await store.add(given);
       } catch (_) {
         problem =
             'The device is ready, but its details could not be saved on this '
