@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ble/device_activation.dart' show CreatedDevice;
 import '../../data/given_devices.dart';
 import '../../data/label_printer.dart';
 import '../common/theme.dart';
@@ -13,9 +14,39 @@ class DeviceDetails extends StatelessWidget {
   final GivenDevice device;
 
   @override
+  Widget build(BuildContext context) {
+    final rows = _Rows(deviceRows(device));
+    final previous = device.previous;
+    if (previous == null) return rows;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader('Current details'),
+        rows,
+        const SectionHeader('Previous details'),
+        IdentityDetails(previous),
+      ],
+    );
+  }
+}
+
+/// The details of an identity that is not, or not yet, a finished device's.
+class IdentityDetails extends StatelessWidget {
+  const IdentityDetails(this.identity, {super.key});
+  final CreatedDevice identity;
+
+  @override
+  Widget build(BuildContext context) => _Rows(identityRows(identity));
+}
+
+class _Rows extends StatelessWidget {
+  const _Rows(this.rows);
+  final List<(String, String)> rows;
+
+  @override
   Widget build(BuildContext context) => Column(
     children: [
-      for (final (title, value) in deviceRows(device))
+      for (final (title, value) in rows)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(
@@ -38,11 +69,8 @@ class DeviceDetails extends StatelessWidget {
 
 /// Prints the 2-inch label of [device]; asks for the printer the first time.
 class PrintLabel extends ConsumerStatefulWidget {
-  const PrintLabel(this.device, {super.key, this.auto = false});
+  const PrintLabel(this.device, {super.key});
   final GivenDevice device;
-
-  /// Print at once, without a tap.
-  final bool auto;
 
   @override
   ConsumerState<PrintLabel> createState() => _PrintLabelState();
@@ -51,16 +79,6 @@ class PrintLabel extends ConsumerStatefulWidget {
 class _PrintLabelState extends ConsumerState<PrintLabel> {
   bool _busy = false;
   String? _sentTo, _error;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.auto && ref.read(labelPrinterProvider).supported) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _print();
-      });
-    }
-  }
 
   Future<void> _print({bool choose = false}) async {
     if (_busy) return;

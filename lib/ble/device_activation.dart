@@ -82,6 +82,13 @@ class CreatedDevice {
     );
   }
 
+  /// Whether [o] is the same identity, as far as a device must hold it.
+  bool matches(CreatedDevice o) =>
+      serialNumber == o.serialNumber &&
+      uid == o.uid &&
+      secretCode == o.secretCode &&
+      bluetoothName == o.bluetoothName;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'device_type': deviceType,
@@ -96,10 +103,10 @@ class CreatedDevice {
   };
 }
 
-/// A blank device seen over Bluetooth. Blank devices of one type share a
-/// name, so the address and signal tell them apart.
-class BlankDevice {
-  const BlankDevice({
+/// A device seen over Bluetooth, blank or not. Blank devices of one type share
+/// a name, so the address and signal tell them apart.
+class NearbyDevice {
+  const NearbyDevice({
     required this.address,
     required this.name,
     required this.rssi,
@@ -108,60 +115,112 @@ class BlankDevice {
   final int rssi;
 }
 
-/// The Bluetooth side of "Give Life To Device". Both calls throw
-/// [MappingException] with a message for the user.
+/// The Bluetooth side of production's device work: Give Life, Reset and
+/// Replace. All calls throw [MappingException] with a message for the user.
 ///
-/// The firmware command that stores the identity is not documented yet, so
-/// there is only [DummyActivationLink] (demo data) and
+/// The firmware commands that read, store and clear the identity are not
+/// documented yet, so there is only [DummyActivationLink] (demo data) and
 /// [UnavailableActivationLink].
 abstract class ActivationLink {
+  /// False when this version of the app cannot reach devices at all.
+  bool get available;
+
   /// True when no real device is involved; the screen says so.
   bool get simulated;
 
-  /// Devices whose Bluetooth name starts with [bluetoothName].
-  Future<List<BlankDevice>> scan(String bluetoothName);
+  /// Devices whose Bluetooth name starts with [bluetoothName]. A device with
+  /// an identity shows its own numbered name, which starts with its type's.
+  Future<List<NearbyDevice>> scan(String bluetoothName);
 
-  /// Writes [identity] to [device]; returns once the device confirms. Sending
-  /// the same identity again must be safe.
-  Future<void> writeIdentity(BlankDevice device, CreatedDevice identity);
+  /// The identity [device] holds now, or null when it is blank.
+  Future<CreatedDevice?> readIdentity(NearbyDevice device);
+
+  /// Writes [identity] to [device], over any identity it holds; returns once
+  /// the device confirms. Sending the same identity again must be safe.
+  Future<void> writeIdentity(NearbyDevice device, CreatedDevice identity);
+
+  /// Clears the data inside [device]; returns once the device confirms.
+  Future<void> clearIdentity(NearbyDevice device);
 }
 
-/// Demo: three blank devices of every type. The weakest one does not confirm
-/// the first time, to show "Send again".
+/// Writes [identity], then reads the device back. Returns what the device
+/// holds, so the screen and the label show the device's own answer.
+Future<CreatedDevice> writeAndReadBack(
+  ActivationLink link,
+  NearbyDevice device,
+  CreatedDevice identity,
+) async {
+  await link.writeIdentity(device, identity);
+  final now = await link.readIdentity(device);
+  if (now == null || !now.matches(identity)) {
+    throw const MappingException(
+      'The device does not show the details that were sent. Send again.',
+    );
+  }
+  return now;
+}
+
+/// Demo: three devices of every type, blank at first. The weakest one does
+/// not confirm the first time, to show "Send again". Devices keep their
+/// identity until the app closes.
 class DummyActivationLink implements ActivationLink {
   DummyActivationLink({this.delay = const Duration(seconds: 1)});
   final Duration delay;
-  final _alive = <String>{}, _failed = <String>{};
+  final _held = <String, CreatedDevice>{};
+  final _rssi = <String, int>{};
+  final _failed = <String>{};
 
+  @override
+  bool get available => true;
   @override
   bool get simulated => true;
 
   @override
-  Future<List<BlankDevice>> scan(String bluetoothName) async {
+  Future<List<NearbyDevice>> scan(String bluetoothName) async {
     await Future<void>.delayed(delay);
     final tag = (bluetoothName.hashCode & 0xFF)
         .toRadixString(16)
         .padLeft(2, '0')
         .toUpperCase();
+    // Only a type's own name, without a number, is a blank device's name.
+    if (!bluetoothName.contains(RegExp(r'\d'))) {
+      for (final (i, rssi) in const [(1, -48), (2, -63), (3, -81)]) {
+        _rssi['DE:MO:00:00:$tag:0$i'] = rssi;
+      }
+    }
     return [
-      for (final (i, rssi) in const [(1, -48), (2, -63), (3, -81)])
-        BlankDevice(
-          address: 'DE:MO:00:00:$tag:0$i',
-          name: bluetoothName,
-          rssi: rssi,
-        ),
-    ].where((d) => !_alive.contains(d.address)).toList();
+      for (final MapEntry(key: address, value: rssi) in _rssi.entries)
+        if (_held[address]?.bluetoothName ??
+                (address.contains(':$tag:') ? bluetoothName : null)
+            case final name? when name.startsWith(bluetoothName))
+          NearbyDevice(address: address, name: name, rssi: rssi),
+    ];
   }
 
   @override
-  Future<void> writeIdentity(BlankDevice device, CreatedDevice identity) async {
+  Future<CreatedDevice?> readIdentity(NearbyDevice device) async {
+    await Future<void>.delayed(delay);
+    return _held[device.address];
+  }
+
+  @override
+  Future<void> writeIdentity(
+    NearbyDevice device,
+    CreatedDevice identity,
+  ) async {
     await Future<void>.delayed(delay);
     if (device.rssi < -80 && _failed.add(device.address)) {
       throw const MappingException(
         'The device did not confirm. Stand closer to it and send again.',
       );
     }
-    _alive.add(device.address);
+    _held[device.address] = identity;
+  }
+
+  @override
+  Future<void> clearIdentity(NearbyDevice device) async {
+    await Future<void>.delayed(delay);
+    _held.remove(device.address);
   }
 }
 
@@ -169,15 +228,21 @@ class DummyActivationLink implements ActivationLink {
 class UnavailableActivationLink implements ActivationLink {
   const UnavailableActivationLink();
   static const _error = MappingException(
-    'Writing to a device over Bluetooth is not available in this version of '
-    'the app yet.',
+    'Connecting to a device over Bluetooth is not available in this version '
+    'of the app yet.',
   );
 
   @override
+  bool get available => false;
+  @override
   bool get simulated => false;
   @override
-  Future<List<BlankDevice>> scan(String bluetoothName) => throw _error;
+  Future<List<NearbyDevice>> scan(String bluetoothName) => throw _error;
   @override
-  Future<void> writeIdentity(BlankDevice device, CreatedDevice identity) =>
+  Future<CreatedDevice?> readIdentity(NearbyDevice device) => throw _error;
+  @override
+  Future<void> writeIdentity(NearbyDevice device, CreatedDevice identity) =>
       throw _error;
+  @override
+  Future<void> clearIdentity(NearbyDevice device) => throw _error;
 }

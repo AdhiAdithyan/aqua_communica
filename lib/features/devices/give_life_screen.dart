@@ -2,17 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ble/device_activation.dart';
-import '../../ble/device_mapping.dart' show MappingException;
 import '../../core/api_error.dart';
 import '../../data/given_devices.dart';
 import '../../data/providers.dart';
-import '../common/theme.dart';
 import '../common/widgets.dart';
+import 'device_choice.dart';
 import 'print_label.dart';
 
-/// Production: gives a blank device its identity. Choose the type, choose the
-/// device found over Bluetooth, then the server creates the serial number and
-/// the app writes it to the device.
+/// Production: gives a device its identity. Choose the type, choose the device
+/// found over Bluetooth, then the app reads the device. A blank one gets a new
+/// serial number from the server. One that holds details already shows them,
+/// and gets new ones only after the user confirms.
 class GiveLifeScreen extends ConsumerStatefulWidget {
   const GiveLifeScreen({super.key});
 
@@ -20,15 +20,18 @@ class GiveLifeScreen extends ConsumerStatefulWidget {
   ConsumerState<GiveLifeScreen> createState() => _GiveLifeScreenState();
 }
 
-enum _Busy { types, scan, create, write }
+enum _Busy { types, scan, read, create, write }
 
 class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   List<ActivationType> _types = const [];
   ActivationType? _type;
 
   /// Null until a scan has finished.
-  List<BlankDevice>? _found;
-  BlankDevice? _device;
+  List<NearbyDevice>? _found;
+  NearbyDevice? _device;
+
+  /// What the chosen device already holds, shown before it is changed.
+  CreatedDevice? _previous;
 
   /// Set once the server has used up a number: from then on only writing is
   /// tried again, never creating.
@@ -40,23 +43,17 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   String? _error;
 
   bool get _unsent => _created != null && _given == null;
-  bool get _locked =>
-      _created != null || _busy == _Busy.create || _busy == _Busy.write;
+  bool get _working => switch (_busy) {
+    _Busy.read || _Busy.create || _Busy.write => true,
+    _ => false,
+  };
+  bool get _locked => _created != null || _working;
 
   @override
   void initState() {
     super.initState();
     _loadTypes();
   }
-
-  static String _text(Object e) => switch (e) {
-    ApiError(:final fieldErrors, :final message) =>
-      fieldErrors.isEmpty
-          ? message
-          : fieldErrors.values.expand((m) => m).join(' '),
-    MappingException(:final message) => message,
-    _ => 'Something went wrong. Please try again.',
-  };
 
   Future<void> _loadTypes() async {
     setState(() {
@@ -67,7 +64,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
       final types = await ref.read(authRepositoryProvider).activationTypes();
       if (mounted) setState(() => _types = types);
     } catch (e) {
-      if (mounted) setState(() => _error = _text(e));
+      if (mounted) setState(() => _error = deviceErrorText(e));
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -78,18 +75,19 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
       _type = type;
       _found = null;
       _device = null;
+      _previous = null;
       _created = null;
       _given = null;
       _busy = _Busy.scan;
       _error = null;
     });
-    List<BlankDevice>? found;
+    List<NearbyDevice>? found;
     String? error;
     try {
       found = await ref.read(activationLinkProvider).scan(type.bluetoothName);
       found = [...found]..sort((a, b) => b.rssi.compareTo(a.rssi));
     } catch (e) {
-      error = _text(e);
+      error = deviceErrorText(e);
     }
     // Another type was chosen meanwhile: its own scan reports.
     if (!mounted || _type != type) return;
@@ -103,21 +101,45 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   Future<void> _create() async {
     final type = _type, device = _device;
     if (_busy != null || type == null || device == null) return;
+    final link = ref.read(activationLinkProvider);
+    if (_previous != null && _created == null && !await _confirmChange()) {
+      return;
+    }
+    if (!mounted) return;
     setState(() {
-      _busy = _Busy.create;
+      _busy = _created == null ? _Busy.read : _Busy.write;
       _error = null;
     });
     try {
+      if (_created == null) {
+        final held = await link.readIdentity(device);
+        if (!mounted) return;
+        // Not the details the user has seen and confirmed: show them first.
+        final seen = _previous;
+        if (held != null && (seen == null || !held.matches(seen))) {
+          setState(() => _previous = held);
+          return;
+        }
+        setState(() {
+          _previous = held;
+          _busy = _Busy.create;
+        });
+      }
       final created =
           _created ??
-          await ref.read(authRepositoryProvider).createDevice(type.deviceType);
+          await ref
+              .read(authRepositoryProvider)
+              .createDevice(type.deviceType, previous: _previous);
       if (!mounted) return;
       setState(() {
         _created = created;
         _busy = _Busy.write;
       });
-      await ref.read(activationLinkProvider).writeIdentity(device, created);
-      final given = GivenDevice(created, DateTime.now());
+      final given = GivenDevice(
+        await writeAndReadBack(link, device, created),
+        DateTime.now(),
+        previous: _previous,
+      );
       // The device has its number now: a failed save must not offer to send
       // it again.
       String? problem;
@@ -140,12 +162,36 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         () => _error = e is ApiError && e.offline
             ? '${e.message} The server may still have created a number; '
                   'trying again creates another one.'
-            : _text(e),
+            : deviceErrorText(e),
       );
     } finally {
       if (mounted) setState(() => _busy = null);
     }
   }
+
+  Future<bool> _confirmChange() async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Reset the current details?'),
+          content: Text(
+            'Serial number ${_previous!.serialNumber} is deleted from the '
+            'server and the device gets a new one. This cannot be undone.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Keep'),
+            ),
+            FilledButton(
+              key: const Key('confirmChange'),
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Reset and create new'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
 
   Future<void> _confirmLeave() async {
     if (_busy != null) return;
@@ -154,8 +200,8 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
       builder: (c) => AlertDialog(
         title: const Text('Leave without sending?'),
         content: Text(
-          'Serial number ${_created!.serialNumber} is created but not on the '
-          'device. If you leave, this app cannot send it any more.',
+          'Serial number ${_created!.serialNumber} is created, but the '
+          'device has not confirmed it. If you leave, this app cannot send it any more.',
         ),
         actions: [
           TextButton(
@@ -171,50 +217,6 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
     );
     if (leave == true && mounted) Navigator.pop(context);
   }
-
-  static String _signal(int rssi) => rssi >= -60
-      ? 'Strong signal'
-      : rssi >= -75
-      ? 'Medium signal'
-      : 'Weak signal';
-
-  Widget _choice({
-    required Key key,
-    required String title,
-    required String subtitle,
-    required bool selected,
-    required VoidCallback? onTap,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Semantics(
-      selected: selected,
-      child: AquaCard(
-        key: key,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        onTap: onTap,
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: Theme.of(context).textTheme.titleSmall),
-                  Text(
-                    subtitle,
-                    style: Aqua.monoSm.copyWith(color: Aqua.onSurfaceVariant),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              selected ? Icons.check_circle : Icons.circle_outlined,
-              color: selected ? Aqua.primary : Aqua.outlineVariant,
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 
   Widget _details(CreatedDevice d) {
     final given = _given;
@@ -246,9 +248,8 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   @override
   Widget build(BuildContext context) {
     final type = _type, found = _found, created = _created;
-    final creating = _busy == _Busy.create || _busy == _Busy.write;
     return PopScope(
-      canPop: !creating && !_unsent,
+      canPop: !_working && !_unsent,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) _confirmLeave();
       },
@@ -276,7 +277,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
                 // devices in view.
                 for (final x in _types)
                   if (type == null || x == type)
-                    _choice(
+                    DeviceChoice(
                       key: Key('type-${x.deviceType}'),
                       title: x.label,
                       subtitle: x.bluetoothName,
@@ -291,6 +292,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
                         _type = null;
                         _found = null;
                         _device = null;
+                        _previous = null;
                         _busy = null;
                         _error = null;
                       }),
@@ -322,16 +324,20 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
                       'on, stand close to it and scan again.',
                       icon: Icons.bluetooth_searching,
                     ),
-                  for (final d in found ?? const <BlankDevice>[])
+                  for (final d in found ?? const <NearbyDevice>[])
                     if (!_locked || d == _device)
-                      _choice(
+                      DeviceChoice(
                         key: Key('device-${d.address}'),
-                        title: '${d.name} · ${_signal(d.rssi)}',
+                        title: '${d.name} · ${signalText(d.rssi)}',
                         subtitle: '${d.address} · ${d.rssi} dBm',
                         selected: d == _device,
                         onTap: _locked
                             ? null
-                            : () => setState(() => _device = d),
+                            : () => setState(() {
+                                _device = d;
+                                _previous = null;
+                                _error = null;
+                              }),
                       ),
                   if (!_locked && _busy == null)
                     Align(
@@ -341,6 +347,17 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
                         child: const Text('Scan again'),
                       ),
                     ),
+                ],
+                if ((_previous, created) case (final held?, null)) ...[
+                  const SectionHeader('3. Details on the device'),
+                  const NoteBox(
+                    'This device already has details. Check them. Change them '
+                    'only if the device must get a new serial number.',
+                    icon: Icons.info_outline,
+                    tone: Tone.warning,
+                  ),
+                  const SizedBox(height: 8),
+                  AquaCard(child: IdentityDetails(held)),
                 ],
                 if (created != null) ...[
                   const SectionHeader('3. New device'),
@@ -352,12 +369,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
                 ],
                 if (_given case final given?) ...[
                   const SizedBox(height: 16),
-                  // A label goes with every finished device.
-                  PrintLabel(
-                    given,
-                    key: ValueKey(given.identity.serialNumber),
-                    auto: true,
-                  ),
+                  PrintLabel(given, key: ValueKey(given.identity.serialNumber)),
                 ],
                 const SizedBox(height: 16),
                 if (_types.isEmpty && _busy == null)
@@ -377,9 +389,12 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
                         ? null
                         : _create,
                     child: Text(switch (_busy) {
+                      _Busy.read => 'Reading the device…',
                       _Busy.create => 'Creating…',
                       _Busy.write => 'Sending to the device…',
-                      _ => _unsent ? 'Send again' : 'Create new device',
+                      _ when _unsent => 'Send again',
+                      _ when _previous != null => 'Change details',
+                      _ => 'Create new device',
                     }),
                   ),
               ],
