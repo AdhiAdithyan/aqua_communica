@@ -1,6 +1,6 @@
 # Code tree
 
-The app is about 9,100 lines of Dart in `lib/` and 17 test files in `test/`. It depends on `../aqua_kit` (path dependency `aqua_codec`), which must be cloned next to this folder.
+The app is about 14,100 lines of Dart in `lib/` and 23 test files in `test/`. It depends on `../aqua_kit` (path dependency `aqua_codec`), which must be cloned next to this folder.
 
 ## Layers
 
@@ -31,7 +31,8 @@ aqua_communica/
 │   │   ├── api_client.dart           buildDio: AuthInterceptor (single-flight token refresh), RetryInterceptor
 │   │   ├── api_error.dart            ApiError: one error type for the UI; reads every server envelope; offline flag
 │   │   ├── token_store.dart          Access and refresh tokens in secure storage (Keychain / Keystore)
-│   │   └── result_texts.dart         Result codes 0–11 to user text (server commands and Bluetooth AQRA)
+│   │   ├── result_texts.dart         Result codes 0–11 to user text (server commands and Bluetooth AQRA)
+│   │   └── app_settings.dart         Opens the phone's settings page when a permission was refused
 │   │
 │   ├── data/
 │   │   ├── models.dart               AppUser, UserRole (permissions), Site, TankLevel, PumpState, alerts, commands
@@ -72,16 +73,22 @@ aqua_communica/
 │       ├── customers/
 │       │   ├── customers_screen.dart      Staff: allocated customers, search
 │       │   ├── my_home_screen.dart        Customers: Home tab (own account)
-│       │   ├── customer_detail_screen.dart  One account: contact, sites, family users
+│       │   ├── customer_detail_screen.dart  One account: contact, sites, family users; Transfer ownership on Home
 │       │   ├── site_config_screen.dart    One site: details, devices, pump and alarm settings
 │       │   ├── tank_fields.dart           Tank type, height, capacity, sensors (Add and Edit site)
 │       │   └── receiver_config_screen.dart  Receiver pump mode over Bluetooth (CONFIG 0x03)
 │       ├── devices/
-│       │   ├── register_device_screen.dart  Production: register one device
+│       │   ├── register_device_screen.dart  Production: Register tab, three buttons and the device list
 │       │   ├── give_life_screen.dart   Read, create or change, write, read back
 │       │   ├── device_service_screen.dart   Reset Device and Replace device
-│       │   ├── device_choice.dart      Choice row, signal and error texts
-│       ├── license/               Staff app: license screen, company registration, Account card
+│       │   ├── given_devices_screen.dart   Completed devices: search, type filter, Export (CSV), Reset and Replaced marks
+│       │   ├── print_label.dart        Details of a finished device, as on its printout
+│       │   ├── printer_screen.dart     Finds, pairs and chooses the 2-inch printer
+│       │   └── device_choice.dart      Choice row, signal and error texts
+│       ├── license/
+│       │   ├── license_screen.dart     Staff app, before sign-in: Customer ID, and company registration tab
+│       │   ├── license_register_form.dart  Company registration form
+│       │   └── license_card.dart       License details on the Account tab (staff only)
 │       ├── account/account_screen.dart    Profile, role, server, license (staff), demo note, log out
 │       └── common/
 │           ├── theme.dart            AQUA design system: colours, type, component themes
@@ -106,6 +113,8 @@ aqua_communica/
 | `flutter_blue_plus` 2 | Bluetooth Low Energy: scan, connect, read, write, notify |
 | `fl_chart` | Level history chart |
 | `uuid` | Idempotency keys, install id |
+| `share_plus` | Share sheet for the Completed devices CSV export |
+| `sil_license` (`packages/`) | Staff license client, copied from SIL WhatsApp |
 | `material_ui` | Material widgets |
 | `aqua_codec` (`../aqua_kit`) | Shared AQUA frame codec |
 
@@ -119,6 +128,8 @@ aqua_communica/
 | Demo data | `lib/data/fake_aqua_api.dart`, `FakeStaffApi` in `lib/data/customers.dart`, `FakeAuthRepository` |
 | Retry and timeout behaviour | `RetryInterceptor` and `AuthInterceptor` in `lib/core/api_client.dart` |
 | Level display rules | `lib/data/level_rules.dart` |
+| CSV export columns or the safety rules for them | `lib/data/device_export.dart` |
+| Printed label layout | `lib/data/label_printer.dart` |
 | Result code texts | `lib/core/result_texts.dart` |
 | Error and Bluetooth messages | `lib/features/common/widgets.dart` |
 | Colours and fonts | `lib/features/common/theme.dart` |

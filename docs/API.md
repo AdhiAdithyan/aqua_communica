@@ -1,39 +1,57 @@
-# Server API used by the app
+# Server API reference
 
-Every server call the app makes, with request and response shapes as the app reads them. The code is in `lib/data/auth_repository.dart`, `lib/data/aqua_api.dart` and `lib/data/customers.dart`.
+Every server call the AQUA COMMUNICA and AQUA Staff apps make. For each call: what it is for, who uses it, the parameters the app sends, what it answers and the errors the app handles. Code: `lib/data/auth_repository.dart` (sign-in, devices), `lib/data/aqua_api.dart` (tanks, alerts, pump), `lib/data/customers.dart` (customers, sites, family), `lib/ble/device_activation.dart` and `lib/ble/device_mapping.dart` (device shapes), `packages/sil_license` (license).
 
 | Group | Base path | Status |
 |---|---|---|
-| Sign-in and devices | `/AQUACOMMUNICA/apk` | Live on the server |
+| Sign-in and devices | `/AQUACOMMUNICA/apk` | Live on the server, except the device calls marked *pending* |
 | Token refresh | `/AQUACOMMUNICA/web/core/token/refresh/` | Live |
-| Tanks, alerts, pump commands | `DATA_API_PATH` (default `/api/v1`) | Spec v1.1 section 12. Pending on the server; `FakeAquaApi` serves the same shapes, except `ble-command`, which it refuses (501): Bluetooth control needs the real server |
-| Customers, sites, family | `DATA_API_PATH` | Pending; full contract in [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md); `FakeStaffApi` serves it |
+| Tanks, alerts, pump commands | `DATA_API_PATH` (default `/api/v1`) | Spec v1.1 section 12. Pending on the server. `FakeAquaApi` serves the same shapes, except `ble-command`, which it refuses (501) |
+| Customers, sites, family, ownership | `DATA_API_PATH` | Pending. Full contract for the server team: [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md). `FakeStaffApi` serves it |
+| Softland license | `https://licencemanagement.softlandindia.net/public/api/` (LIVE) or `https://202.88.237.210:8093/LicenceMgmt/public/api/` (QA) | Softland's server, not AQUA's |
 
-The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`).
+The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`). The data path is `DATA_API_PATH`.
 
-## Common rules
+## Contents
+
+1. Common rules
+2. Sign-in and account (APK API)
+3. Devices: Give Life, Reset, Replace (production, APK API)
+4. Tanks, levels, history, alerts (data API)
+5. Pump commands over the internet
+6. Bluetooth frame signing
+7. Customers, sites, devices, family, ownership (data API)
+8. Softland license server (staff app)
+9. Shared shapes and error handling
+
+---
+
+## 1. Common rules
 
 ### Authentication
-- After sign-in every request sends `Authorization: Bearer <access>`.
-- On `401` the app refreshes the token once (one refresh at a time for all parallel requests) and repeats the request.
-- Refresh: `POST /AQUACOMMUNICA/web/core/token/refresh/` with `{"refresh": "<token>"}` → `{"access": "...", "refresh": "..."}`. The server rotates refresh tokens, so the app always stores the new one.
-- The refresh answer is handled by one rule:
+- After sign-in every call sends `Authorization: Bearer <access>`, except the calls marked *no token*.
+- On `401` the app refreshes the access token once (one refresh at a time for parallel requests) and repeats the call.
+- Refresh: `POST /AQUACOMMUNICA/web/core/token/refresh/` with `{"refresh": "<token>"}` returns `{"access": "...", "refresh": "..."}`. The server rotates refresh tokens, so the app always stores the new one.
+- The answer to a refresh:
   - **A token:** saved; the session goes on.
-  - **The server refusing the token:** signed out at once and the tokens cleared. That is a `401` with a JSON body, or a `400` or `403` whose JSON names `token_not_valid` or the `refresh` field anywhere (SimpleJWT, or inside the server's `{success, message, …}` envelope).
-  - **The refresh token's own expiry (`exp`) has passed:** signed out without asking the server, which would refuse it.
-  - **Anything else:** the session is kept and the next request tries again. That covers no answer, a timeout, a bad certificate, an HTML page or redirect (a captive portal on hotel Wi-Fi), `404`, `407`, `408`, `429`, 5xx, a gateway's JSON block page, and JSON without a token. The refresh token's expiry bounds how long the app can stay on "No connection".
+  - **The server refusing the token:** signed out at once. That is a `401` with a JSON body, or a `400` or `403` whose JSON names `token_not_valid` or the `refresh` field, also inside a `{success, message, ...}` envelope.
+  - **The refresh token's own expiry (`exp`) has passed:** signed out without asking the server.
+  - **Anything else** (no answer, timeout, bad certificate, HTML page or redirect from a captive portal, `404`, `407`, `408`, `429`, 5xx, JSON without a token): the session is kept and the next call tries again.
 
 ### Retries on a weak connection
-- `GET` and `HEAD` requests, and any request with an `Idempotency-Key` header, are sent again after 1 s and then 3 s when there is no answer, a timeout, or `502`/`503`/`504`.
-- Other `POST`, `PUT`, `PATCH` and `DELETE` requests are not repeated, because the server might have done them already.
-- A cancelled request or a bad TLS certificate is not retried.
-- A request whose token refresh got no answer is not resent: the refresh may have reached the server and rotated the token, so the next user action refreshes once more instead.
+- `GET`, `HEAD`, and any call with an `Idempotency-Key` header are sent again after 1 s and then 3 s on no answer, a timeout, or `502`/`503`/`504`.
+- Other `POST`, `PUT`, `PATCH` and `DELETE` calls are not repeated automatically. The user taps again, or the screen repeats the call with the same key where the call supports it.
+- A cancelled call and a bad TLS certificate are not retried.
 
 ### Idempotency
-- `POST /devices/{rx}/commands` and `POST /devices/{rx}/ble-command` carry `Idempotency-Key: <uuid>`. One key per button press; an HTTP retry reuses it, so the server runs the command once. For `ble-command`, the single re-sign after a moved challenge (result 4 or 5) is a new request with a new key.
+Calls that change something on the server and can be sent twice carry `Idempotency-Key: <uuid>`:
+- `POST /devices/{rxUid}/commands` and `POST /devices/{rxUid}/ble-command`: one key per button press. An HTTP retry reuses it. A moved Bluetooth challenge (result 4 or 5) sends a new request with a new key.
+- `POST /customers/{id}/transfer-ownership`: one key per set of details. The app resends the same key after a lost answer.
+
+Calls without a key that the app repeats by hand must be safe to repeat: `reset-device/` and `replace-device/` are (see section 3).
 
 ### Errors
-The app reads these error bodies and shows the message as it is:
+The app reads these bodies and shows `message` as it is:
 
 ```jsonc
 {"success": false, "message": "…", "errors": {"field": ["…"]}, "code": "…"}   // APK API
@@ -42,98 +60,281 @@ The app reads these error bodies and shows the message as it is:
 {"email": ["A user with this email already exists."]}                          // DRF field errors
 ```
 
-### Lists
-List endpoints may return a bare array or `{"items": [...]}`.
+Field errors show on the matching form field. A message no field can show is shown above the form. Status codes the app treats specially:
 
-## Sign-in and devices (APK API)
+| Status | Meaning in the app |
+|---|---|
+| `401` | Refresh, then retry; refused refresh signs out |
+| `403` | Not allowed for this role; shown as the server's message |
+| `404` | Not found; for device calls it can mean "number is free" (see section 3) |
+| `409` | Conflict: already mapped, session on another phone (`code: session_active`), or a device used elsewhere (`code: device_assigned`, `class_taken`) |
+| `400` | Validation; field messages in `errors` or `data` |
+| `502`, `503`, `504` | Retried (see above); if still failing, shown as "No connection" |
+
+### Lists
+List endpoints may return a bare array or `{"items": [...]}`. The app accepts both.
+
+### Date and time
+- Request timestamps (`date_time`) are UTC, whole seconds, ISO 8601, ending in `Z`: `2026-12-16T10:30:00Z`.
+- Response timestamps are ISO 8601 with `Z` or an offset. Dates for validity are `YYYY-MM-DD`.
+
+---
+
+## 2. Sign-in and account (APK API)
+
+All paths are under `/AQUACOMMUNICA/apk`. These calls carry no token unless marked.
 
 ### `POST /AQUACOMMUNICA/apk/create-parent-user/`
-A new customer creates their own account. No token. Customer app only.
+**Use:** a new customer creates their own account (customer app, Create account). No token.
 
-- **Body:** `first_name`, `last_name`, `email`, `state`, `district`, `phone_number`, `address`, `pincode`, `password` (min 6), `confirm_password`: all required. `gst_number` is optional in the app and left out when the customer has none. **Pending on the server:** it still requires `gst_number`, so until it makes the field optional, a registration without one is refused. `client_type` is `dealer` or `direct`; the app always sends `direct`.
-- **201:** `{success, message, data: {user, profile}}`, without tokens. The app returns to sign-in with the email filled in; the customer signs in with the same password, then the OTP.
-- **Errors:** field messages in `errors` or `data` show on the matching field. A repeated email is refused.
+| Parameter | Type | Required | Notes |
+|---|---|---|---|
+| `first_name` | string | yes | 2–100 characters |
+| `last_name` | string | yes | 1–100 characters |
+| `email` | string | yes | Sent lower-case; becomes the sign-in name |
+| `phone_number` | string | yes | 10–15 digits; spaces, dashes and a leading `+` are allowed |
+| `address` | string | yes | 5–250 characters |
+| `district` | string | yes | 2–100 characters |
+| `state` | string | yes | 2–100 characters |
+| `pincode` | string | yes | 6 digits, first digit 1–9 |
+| `gst_number` | string | no | 15 letters and digits, upper-case. Left out when empty. **Pending on the server:** the server currently requires it |
+| `password` | string | yes | 6–128 characters; spaces count |
+| `confirm_password` | string | yes | Must equal `password` |
+| `client_type` | string | yes | Always `direct` from the app (`dealer` or `direct` on the server) |
+
+**201:** `{"success": true, "message": "…", "data": {"user": {...}, "profile": {...}}}`, no tokens. The app goes back to sign-in with the email filled in.
+**Errors:** `400` with field messages (repeated email, invalid values).
 
 ### `POST /AQUACOMMUNICA/apk/login/`
-No token.
+**Use:** first sign-in step, for every role. Staff with OTP skipped get tokens at once; customers get an OTP. No token.
 
+| Parameter | Type | Required | Notes |
+|---|---|---|---|
+| `email` | string | yes | Trimmed |
+| `password` | string | yes | |
+| `uid` | string | yes | Install id: a random id kept on the phone (see `_installId`) |
+| `force` | bool | yes | `false` first. `true` after the user agrees to sign out the other phone |
+
+**Answers:**
 ```jsonc
-// request
-{"email": "anil.k@example.in", "password": "…", "uid": "<install id>", "force": false}
-
-// response, signed in (staff, when the server skips OTP)
+// signed in (staff, when the server skips the OTP)
 {"success": true, "data": {"user": AppUser, "tokens": {"access": "…", "refresh": "…"}}}
 
-// response, OTP sent (customers; today every role)
+// OTP sent (customers; today every role)
 {"success": true, "message": "OTP sent", "data": {"role": "parent_user"}}   // role optional, also data.user.role
 ```
-
-- `force: true` signs out the session on another phone; the app asks first when the server answers `409` or `code: "session_active"`.
-- If the OTP-pending response names a role the flavor does not allow, the app turns the account away before the OTP step.
+- If the OTP answer names a role the flavor does not allow, the app turns the account away before the OTP screen.
+- **Errors:** `401` wrong email or password; `409` or `code: "session_active"`: the account is signed in on another phone. The app asks before sending `force: true`, which signs the other phone out.
 
 ### `POST /AQUACOMMUNICA/apk/login/verify-otp/`
-```jsonc
-{"email": "…", "otp": "1234"}       // → {"data": {"user": AppUser, "tokens": {...}}}
-```
+**Use:** second sign-in step for customers, after the emailed code. No token.
+
+| Parameter | Type | Required | Notes |
+|---|---|---|---|
+| `email` | string | yes | The same email as `login/` |
+| `otp` | string | yes | 4 digits |
+
+**200:** `{"data": {"user": AppUser, "tokens": {...}}}`.
+**Errors:** `401` invalid or expired code. The screen offers a new code after the timer.
 
 ### `POST /AQUACOMMUNICA/apk/logout/`
-`{"refresh": "<token>"}`. Best effort: tokens are deleted on the phone whatever the answer.
+**Use:** the Account tab's log out, after the user confirms. Sends the Bearer token and the refresh token in the body.
 
-### `POST /AQUACOMMUNICA/apk/check-device-serial/`
-First step of mapping a device (Assign and Replace). Bearer token.
+| Parameter | Type | Required | Notes |
+|---|---|---|---|
+| `refresh` | string | yes | The refresh token to blacklist |
 
-- **Body:** `serial_number`.
-- **200:** `data: {serial_number, device_type, encrypted_uuid}`: the device is free. The app passes `encrypted_uuid` to the device unread.
-- **409** already mapped, **404** not registered.
+Best effort: the phone deletes its tokens whatever the answer.
 
-### `GET /AQUACOMMUNICA/apk/device-types/`
-The types for "Give Life To Device". Bearer token, no parameters. `200` `data`: list of `{device_type, label, default_bt_name}`. `default_bt_name` is a prefix (`SILBTTX`) and filters the Bluetooth scan; `create-device` makes the numbered name. Both repeater types share `SILBTRP`, so the app asks the user to check the device. Items without a name are left out. `403` inactive or expired licence profile.
+### `POST /AQUACOMMUNICA/web/core/token/refresh/`
+**Use:** automatic, when an access token is refused. No token.
 
-### `POST /AQUACOMMUNICA/apk/create-device/` (production)
-"Give Life To Device". Body: `device_type` (transmitter, repeater_l1, repeater_l2, gateway, receiver), `date_time` (ISO 8601, sent in UTC). `201` `data`: `id, device_type, sl_no, uid, secret_code, bt_name, validity_from, validity_to, licence_check_enable`. `400` field errors in `data`; `403` not production; `409` no UID left, or number clash. Every success uses up a number, so the app never repeats this call by itself.
+| Parameter | Type | Required | Notes |
+|---|---|---|---|
+| `refresh` | string | yes | The current refresh token |
 
-**Pending:** the firmware's Bluetooth commands that read, store and clear the identity. Until they exist, the real server's types are listed but the app stops at the scan, before a number is used up; Give Life, Reset and Replace work with demo data only.
-
-### Pending on the server: change, reset and replace a device (production)
-Proposed by the app, not agreed with the server team yet. Bearer token, the usual `{success, message, data}` envelope, `403` when the role is not production. A **device** below is the `data` of `create-device/`.
-
-| Call | Body | Answer |
-|---|---|---|
-| `POST /AQUACOMMUNICA/apk/device-details/` | `sl_no` | `200` `data`: device, plus `bt_address`: the address last sent to `replace-device/`, `null` if never replaced. `404` not registered |
-| `POST /AQUACOMMUNICA/apk/recreate-device/` | `device_type`, `date_time`, `previous`: the device as read over Bluetooth | `201` `data`: the new device. In one transaction the server deletes `previous` and creates the new identity |
-| `POST /AQUACOMMUNICA/apk/reset-device/` | `date_time`, `device`: the device as read before it was cleared | `200`. The server removes the device from its mapping and marks it unregistered (dead) |
-| `POST /AQUACOMMUNICA/apk/replace-device/` | `date_time`, `device`, `bt_address`: Bluetooth address of the device that now holds these details | `200`. The server stores `bt_address` for this serial number. The mapping stays as it is |
-
-- `recreate-device/`: if the answer is lost, the user may send the same `previous` again. It is deleted by then, and that must not be an error.
-- `reset-device/` and `replace-device/` must be safe to repeat: the app calls them again when the answer was lost.
-- After a replacement the old and the new device hold the same identity; only the Bluetooth address tells them apart. Reset Device compares it with `bt_address`: any other device is the old one, is only cleared, and `reset-device/` is not called. Resetting the current device first clears the old ones nearby, then calls `reset-device/` once.
-- iOS does not give apps the real Bluetooth address, so this comparison works on Android only. The firmware's read command should return a hardware id to use instead.
-- Before `recreate-device/` the app calls `device-details/` and refuses a device that was replaced, because its number belongs to the new device. `404` means the number is free, and the app goes on; so `recreate-device/` must accept a `previous` that is not registered. Any other error stops the change.
+**200:** `{"access": "…", "refresh": "…"}`. The new refresh token replaces the old one at once.
 
 ### AppUser
 ```jsonc
 {"id": 7, "email": "anil.k@example.in", "first_name": "Anil", "last_name": "Kumar", "role": "parent_user"}
 ```
-`role`: `superadmin` (cannot use the app), `executive`, `dealer`, `dealer_executive` (same rights as a dealer, see SRS 3.9), `production`, `parent_user`, `child_user`, `technician` (cannot use the app: the server gives this role no customer data).
+`role` values:
 
-## Tanks and alerts (spec v1.1 section 12)
-
-| Method and path | Used by | Response |
+| Role | App | Notes |
 |---|---|---|
-| `GET /sites` | Tanks tab | `[Site]` |
-| `GET /sites/{siteId}/level` | Tanks card, live tank (every 30 s) | `TankLevel` |
-| `GET /devices/{uid}` | Live tank, device strip | `DeviceInfo` |
-| `GET /devices/{txUid}/levels?from=&to=&bucket=` | History | `[LevelPoint]` |
-| `GET /alerts` | Alerts tab (every 30 s) | `[Alert]` |
-| `POST /alerts/{id}/ack` | Alerts, Ack | `{"note": "…"}` optional |
+| `parent_user` | AQUA COMMUNICA | Account holder |
+| `child_user` | AQUA COMMUNICA | Family member: view and start/stop only |
+| `executive`, `dealer`, `dealer_executive` | AQUA Staff | Dealer rights; `dealer_executive` for the dealer's customers in their district |
+| `production` | AQUA Staff | Device registration only |
+| `superadmin` | neither | Cannot use the apps |
+| `technician` | neither | Server gives no customer data |
 
-Customers see only their own account's sites and alerts; staff see their allocated customers'.
+---
 
+## 3. Devices: Give Life, Reset, Replace (production)
+
+Production uses these in the Register tab. The Bluetooth steps of these flows are pending in the firmware; until they exist, the app runs them with demo data only (see the notes).
+
+### `GET /AQUACOMMUNICA/apk/device-types/`
+**Use:** Give Life To Device, the type list (`ActivationType`). Bearer token. No parameters.
+
+**200:** `{"data": [{"device_type": "transmitter", "label": "Transmitter (TX)", "default_bt_name": "SILBTTX"}, ...]}`
+
+| Field | Notes |
+|---|---|
+| `device_type` | `transmitter`, `repeater_l1`, `repeater_l2`, `gateway`, `receiver`, `pump_controller` |
+| `label` | Text shown to the user |
+| `default_bt_name` | Prefix used as the Bluetooth scan filter. Items without one are left out. `SILBTRP` is shared by both repeater types, so the app asks the user to check the device |
+
+**403:** inactive or expired licence profile.
+
+### `POST /AQUACOMMUNICA/apk/check-device-serial/`
+**Use:** step 1 of mapping a device (Assign device and Replace device in the customer page). Checks the serial number is free. Bearer token.
+
+| Parameter | Type | Required | Notes |
+|---|---|---|---|
+| `serial_number` | string | yes | As typed; the server matches it |
+
+**200:** `{"data": {"serial_number": "…", "device_type": "…", "encrypted_uuid": "…"}}`. The device is free. The app passes `encrypted_uuid` to the device over Bluetooth without reading it.
+**409:** already mapped. **404:** not registered.
+
+### `POST /AQUACOMMUNICA/apk/create-device/`
+**Use:** Give Life To Device: makes a new serial number, UID and secret code for a blank device. Bearer token, production only.
+
+| Parameter | Type | Required | Notes |
+|---|---|---|---|
+| `device_type` | string | yes | One of the six type values above |
+| `date_time` | string | yes | UTC, see section 1 |
+
+**201:** `{"data": {"id", "device_type", "sl_no", "uid", "secret_code", "bt_name", "validity_from", "validity_to", "licence_check_enable", "uuid"}}`. `uuid` is optional and shown when the server sends it.
+**400:** field errors in `data`. **403:** not production. **409:** no UID left, or a number clash.
+
+Every success uses up a number. The app never repeats this call by itself; a retry after a lost answer would make a second device.
+
+### `POST /AQUACOMMUNICA/apk/recreate-device/` *(pending on the server)*
+**Use:** Give Life To Device, "change details" on a device that already has details. The user confirms. The server deletes the old identity and creates a new one. Bearer token, production only.
+
+| Parameter | Type | Required | Notes |
+|---|---|---|---|
+| `device_type` | string | yes | |
+| `date_time` | string | yes | |
+| `previous` | object | yes | The device as read over Bluetooth (same fields as the device below) |
+
+**201:** the new device (same `data` shape as `create-device/`).
+**Rules:** if the answer is lost, the app may send the same `previous` again. It is deleted by then, which must not be an error. The app refuses to call this for a device that was replaced, because its number belongs to the new device.
+
+### `POST /AQUACOMMUNICA/apk/device-details/` *(pending on the server)*
+**Use:** Give Life To Device reads the details the server has for a serial number, before writing them. Used before Reset and Replace too. Bearer token, production only.
+
+| Parameter | Type | Required | Notes |
+|---|---|---|---|
+| `sl_no` | string | yes | The serial number |
+
+**200:** `{"data": {device fields, "bt_address": "…" or null}}`. `bt_address` is the address last sent to `replace-device/`, `null` if never replaced.
+**404:** not registered. In Give Life a 404 means the number is free and the app goes on; for other errors the change stops.
+
+### `POST /AQUACOMMUNICA/apk/reset-device/` *(pending on the server)*
+**Use:** Reset Device, after the device is cleared over Bluetooth. The server removes it from its mapping and marks the number unregistered (dead). Bearer token, production only.
+
+| Parameter | Type | Required | Notes |
+|---|---|---|---|
+| `date_time` | string | yes | |
+| `device` | object | yes | The device as read before it was cleared |
+
+**200.** Safe to repeat: the app calls it again when the answer was lost.
+
+### `POST /AQUACOMMUNICA/apk/replace-device/` *(pending on the server)*
+**Use:** Replace device, after the new blank device received the old identity over Bluetooth. Stores the new device's Bluetooth address for this serial number; the mapping stays. Bearer token, production only.
+
+| Parameter | Type | Required | Notes |
+|---|---|---|---|
+| `date_time` | string | yes | |
+| `device` | object | yes | The identity written to the new device |
+| `bt_address` | string | yes | Bluetooth address of the device that now holds these details |
+
+**200.** Safe to repeat.
+
+### Device object
+The `device` fields used by the calls above (from `create-device/`):
+
+| Field | Type | Notes |
+|---|---|---|
+| `device_type` | string | |
+| `sl_no` | string | Serial number, e.g. `RXDEC1720260001` |
+| `uid` | string | Device UID |
+| `secret_code` | string | Shown on the label; not exported to CSV |
+| `bt_name` | string | Bluetooth name the device advertises |
+| `uuid` | string | Optional |
+| `validity_from`, `validity_to` | string | `YYYY-MM-DD` |
+| `id`, `licence_check_enable` | int | Server ids |
+
+**Replaced devices.** After a replacement the old and the new device hold the same identity. Only the Bluetooth address tells them apart. Reset Device compares the address with `bt_address`: any other device is the old one and is only cleared, with no `reset-device/` call. Resetting the current device clears the old ones nearby first, then calls `reset-device/` once. iOS does not give apps the Bluetooth address, so this comparison works on Android only. The firmware's read command should return a hardware id for iOS.
+
+**Recovery.** Before `recreate-device/`, the app calls `device-details/` and refuses a device that was replaced, because its number belongs to the new device. A 404 means the number is free, and the app goes on, so `recreate-device/` must accept a `previous` that is not registered.
+
+---
+
+## 4. Tanks, levels, history, alerts (data API)
+
+Base `DATA_API_PATH`, default `/api/v1`. Spec v1.1 section 12. Customers see their own account's sites and alerts; staff see their allocated customers'.
+
+### `GET /sites`
+**Use:** Tanks tab: one card per site. No parameters.
+**Answer:** `[Site]`.
+
+### `GET /sites/{siteId}/level`
+**Use:** Tank card and live tank screen. Polled every 30 s after each answer.
+
+| Parameter | In | Notes |
+|---|---|---|
+| `siteId` | path | From `Site.siteId` |
+
+**Answer:** `TankLevel`. A level is shown only when `ageS` ≤ 600 and `state` is not a no-data state (spec section 15, `lib/data/level_rules.dart`).
+
+### `GET /devices/{uid}`
+**Use:** live tank device strip; device details (firmware, online state).
+
+| Parameter | In | Notes |
+|---|---|---|
+| `uid` | path | Device UID |
+
+**Answer:** `DeviceInfo`.
+
+### `GET /devices/{txUid}/levels`
+**Use:** Level history screen (24 hours or 7 days).
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `txUid` | path | string | yes | Transmitter UID |
+| `from` | query | ISO 8601 UTC | yes | Start of the range |
+| `to` | query | ISO 8601 UTC | yes | End of the range |
+| `bucket` | query | string | yes | `5m` for 24 hours, `1h` for 7 days |
+
+**Answer:** `[LevelPoint]`.
+
+### `GET /alerts`
+**Use:** Alerts tab. Polled every 30 s. No parameters.
+**Answer:** `[Alert]`. The app shows active alerts first, then newest.
+
+### `POST /alerts/{id}/ack`
+**Use:** Alerts tab, Acknowledge.
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string | yes | Alert id |
+| `note` | body | string | no | Sent only when not empty, e.g. "Gateway power checked" |
+
+**Answer:** any `2xx`.
+
+### Shapes
 ```jsonc
 // Site
 {"siteId": "S1", "name": "Home – overhead tank", "location": "Thrissur",
  "devices": [{"uid": "10000001", "cls": "TX", "type": "transmitter", "name": "SN-TX-1001"}],
- "tank": {"type": "overhead", "typeName": null, "heightCm": 150, "capacityL": 1000, "sensorCount": 4}}   // shown in the tank list; may be missing on older sites
+ "settings": SiteSettings,
+ "tank": {"type": "overhead", "typeName": null, "heightCm": 150, "capacityL": 1000, "sensorCount": 4}}
+// tank may be missing on older sites
 
 // TankLevel
 {"tx": "10000001", "lvl": 50, "flow": false, "patFault": false, "lowAlarm": false,
@@ -144,7 +345,7 @@ Customers see only their own account's sites and alerts; staff see their allocat
 // DeviceInfo
 {"uid": "50000001", "cls": "RX", "fw": "1.2.0", "online": true, "lastSeen": "2026-12-14T08:00:00Z"}
 
-// LevelPoint; from and to are UTC ISO 8601; bucket is "5m" (24 h) or "1h" (7 days)
+// LevelPoint
 {"t": "2026-12-14T08:00:00Z", "lvl": 50, "flow": false}
 
 // Alert
@@ -153,23 +354,39 @@ Customers see only their own account's sites and alerts; staff see their allocat
  "raisedAt": "…", "clearedAt": null, "ackAt": null, "ackBy": null, "note": null}
 ```
 
-Level freshness: the app shows a level only when `ageS` ≤ 600 and `state` is not a no-data state (spec section 15, `lib/data/level_rules.dart`).
+`cls`: `TX` (transmitter), `GW` (gateway), `RX` (receiver), `FR` (repeater), `PC` (pump controller).
 
-## Pump commands over the internet
+---
+
+## 5. Pump commands over the internet
+
+Used by the tank screen's Start pump and Stop pump, for staff and customers (`canControlPumps`). The app polls the status until a result or the deadline.
 
 ### `POST /devices/{rxUid}/commands`
-Header `Idempotency-Key: <uuid>`.
-```jsonc
-{"cmd": "PUMP_START", "args": {}}      // or PUMP_STOP  → 202 {"cmdId": "c-123"}
-```
+**Use:** start or stop the pump through the Receiver, over the internet.
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `rxUid` | path | string | yes | Receiver UID |
+| `Idempotency-Key` | header | uuid | yes | One per button press |
+| `cmd` | body | string | yes | `PUMP_START` or `PUMP_STOP` |
+| `args` | body | object | yes | Always `{}` from the app |
+
+**202:** `{"cmdId": "c-123"}`.
 
 ### `GET /commands/{cmdId}`
-Polled every 2 s until the result or a 70 s deadline.
+**Use:** polled every 2 s after the command until a result or a 70 s deadline.
+
+| Parameter | In | Notes |
+|---|---|---|
+| `cmdId` | path | From the POST answer |
+
+**Answer:**
 ```jsonc
-{"cmdId": "c-123", "state": "SENT", "res": null, "leftS": null}   // SENT, DONE, EXPIRED
-{"cmdId": "c-123", "state": "DONE", "res": 0, "code": "OK", "leftS": 600}   // code: optional result name
+{"cmdId": "c-123", "state": "SENT", "res": null, "leftS": null}            // SENT, DONE, EXPIRED
+{"cmdId": "c-123", "state": "DONE", "res": 0, "code": "OK", "leftS": 600}  // code optional
 ```
-- No answer, or `502`/`503`/`504`, while polling does not fail the command: the app keeps asking until the deadline.
+- No answer, or `502`/`503`/`504`, while polling does not fail the command. The app keeps asking until the deadline.
 - `EXPIRED` shows result 11.
 
 ### Result codes
@@ -189,46 +406,276 @@ Shared with the Bluetooth AQRA frame (`lib/core/result_texts.dart`):
 | 10 | Could not save |
 | 11 | Command expired |
 
-## Bluetooth frame signing
+---
+
+## 6. Bluetooth frame signing
+
+The phone holds no key. For every Bluetooth command it asks the server to sign a frame for the Receiver's current challenge. Bluetooth control therefore needs the internet for each command.
 
 ### `POST /devices/{rxUid}/ble-command`
-The phone holds no key. For every Bluetooth command it asks the server to sign a frame for the Receiver's current challenge. Header `Idempotency-Key: <uuid>`.
-```jsonc
-// request; challenge is the 8 bytes from AQRS [24–31], hex
-{"cmd": 1, "arg1": 0, "arg2": 0, "challenge": "0011223344556677"}
-// response: the 32-byte AQRC frame, 64 hex characters
-{"frame": "4151524301…"}
-```
-`cmd`: `1` pump start, `2` pump stop, `3` CONFIG (arg1 = mode bits, arg2 = starter pulse 1–10 s).
+**Use:** Receiver pump START and STOP, and the Receiver pump mode (CONFIG), over Bluetooth (Nearby and the Receiver control screen).
 
-Who may ask: staff for allocated customers' Receivers; parent_user for their own Receivers (all commands); child_user START and STOP only; production none. The app does not let production open a Receiver from Nearby, but the server must still refuse whatever a role may not do. See [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md#customer-access).
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `rxUid` | path | string | yes | Receiver UID |
+| `Idempotency-Key` | header | uuid | yes | One per command; a re-sign after a moved challenge uses a new key |
+| `cmd` | body | int | yes | `1` pump start, `2` pump stop, `3` CONFIG |
+| `arg1` | body | int | yes | For CONFIG: mode bits (b0 START_HOLD, b1 STOP_UNTIL_START); otherwise `0` |
+| `arg2` | body | int | yes | For CONFIG: starter pulse, 1–10 s; otherwise `0` |
+| `challenge` | body | hex string | yes | The 8 bytes at AQRS [24–31] of the Receiver's status, as 16 hex characters |
 
-## Customers, sites and family
+**200:** `{"frame": "4151524301…"}`: the 32-byte AQRC frame, 64 hex characters, to write to the Receiver.
 
-Summary; shapes and rules are in [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md).
+**Who may ask:** staff for allocated customers' Receivers; parent_user for their own Receivers (all commands); child_user START and STOP only; production none. The app does not offer production a Receiver, but the server must still refuse what a role may not do. See [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md#customer-access).
 
-| Method and path | App action | Allowed |
+The app checks the Receiver's AQRA read-back (mode [10], pulse [11]) against what it sent.
+
+---
+
+## 7. Customers, sites, devices, family, ownership (data API)
+
+Pending on the server. The contract is in [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md) with shapes and rules; this section lists every call the app makes, what it is for and its parameters. `FakeStaffApi` serves the same shapes.
+
+### `GET /customers`
+**Use:** Customers tab (staff): the allocated customers, searched in the app. No parameters.
+**Answer:** `{"items": [Customer]}` or `[Customer]`. Staff only; `403` for family members and the account holder.
+
+### `GET /customers/{id}`
+**Use:** Customer page (staff) and the account holder's own page.
+
+| Parameter | In | Notes |
 |---|---|---|
-| `GET /customers` | Staff customer list | dealer, executive, dealer_executive |
-| `GET /customers/{id}` | Customer page | staff (allocated), the account's own users |
-| `GET /customers/me` | Home tab | parent_user, child_user |
-| `POST /customers/{id}/sites` | Add site | staff, parent_user |
-| `PATCH /sites/{siteId}` | Rename site | staff, parent_user |
-| `POST /sites/{siteId}/devices` | Assign device by serial | staff, parent_user |
-| `PUT /sites/{siteId}/devices/{uid}` | Replace device with a new one, by serial | staff, parent_user |
-| `DELETE /sites/{siteId}/devices/{uid}` | Remove device | staff, parent_user |
-| `PUT /sites/{siteId}/settings` | Pump and alarm settings | staff, parent_user |
-| `POST /customers/{id}/users` | Add family member | staff, parent_user |
-| `DELETE /customers/{id}/users/{userId}` | Remove family member | staff, parent_user |
+| `id` | path | Customer id |
 
-child_user must get `403` on every write. The app hides the controls, but the server must enforce the rule.
+**Answer:** `Customer`: `id, name, email, phone, address, sites[], users[]`.
 
-## Softland license server (staff app)
-Client: `packages/sil_license`, copied from the SIL WhatsApp app. Separate from the AQUA server: no AQUA password or token is sent there, and the `BaseUrl` it returns is not used. Base: QA `https://202.88.237.210:8093/LicenceMgmt/public/api/`, LIVE `https://licencemanagement.softlandindia.net/public/api/`. HTTPS is tried first, then HTTP, also when the certificate is not valid; on an untrusted network the license answer can therefore be read or changed.
+### `GET /customers/me`
+**Use:** Home tab, for the customer. For a family member, the account they belong to.
+**Answer:** `Customer`.
 
-| Call | Use |
+### `POST /customers/{id}/sites`
+**Use:** Add site (staff and the account holder); "Add tank" on a place adds to that place.
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string | yes | Customer id |
+| `name` | body | string | yes | Tank or site name |
+| `location` | body | string | no | Place; omitted when empty |
+| `tank` | body | object | no | `{type, typeName, heightCm, capacityL, sensorCount}`; omitted when empty |
+
+`tank.type`: `overhead`, `underground`, `ground`, `other`. For `other`, `typeName` is the user's own words (1–40 characters). `heightCm` 10–3000 (optional), `capacityL` 1–1000000 (required when a tank is given), `sensorCount` 1–4 (required).
+
+**201:** `CustomerSite`. **400:** name missing, or a tank value missing or out of range.
+
+### `PATCH /sites/{siteId}`
+**Use:** Edit site: rename, change place and tank details.
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `siteId` | path | string | yes | |
+| `name` | body | string | yes | |
+| `location` | body | string or null | yes | `null` clears the place |
+| `tank` | body | object | yes | Same fields as above; a `null` field clears that field |
+
+**200:** `CustomerSite`. **400:** as above.
+
+### `PUT /sites/{siteId}/settings`
+**Use:** Pump and alarm settings on a site (staff and the account holder).
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `siteId` | path | string | yes | |
+| `pumpMaxRunMin` | body | int | yes | Pump run limit, 5–120 min |
+| `lowAlarmPct` | body | int | yes | `0` (off), `25` or `50` % |
+| `offlineAlertMin` | body | int | yes | Device-offline alert after this many minutes, 10–120 |
+
+**200:** `SiteSettings`. **400:** a value out of range.
+
+### `POST /sites/{siteId}/devices` (by serial number)
+**Use:** Assign device (customer page, site): attach a registered TX, GW, RX, repeater or pump controller to a site.
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `siteId` | path | string | yes | |
+| `serial_number` | body | string | yes | Must be a registered device from production |
+| `device_type` | body | string | yes | Must match the registered type |
+
+**201:** `SiteDevice`. **404:** "No registered device has this serial number." **400:** type mismatch. **409** `device_assigned`: a TX, RX or PC already on another site, or any device on another customer's site. **409** `class_taken`: the site already has that class of device.
+
+The app runs the check first (`check-device-serial/`, then the Bluetooth step) before calling this.
+
+### `POST /sites/{siteId}/devices` (share)
+**Use:** Share a Gateway or repeater already on another of the same customer's sites.
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `siteId` | path | string | yes | |
+| `uid` | body | string | yes | Device UID of the shared device |
+
+**201:** `SiteDevice` with the same `uid` as on the other site. **404:** the customer has no such device.
+
+### `PUT /sites/{siteId}/devices/{uid}`
+**Use:** Replace device on a site: a new registered device takes the place of `uid`.
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `siteId` | path | string | yes | |
+| `uid` | path | string | yes | The device being replaced |
+| `serial_number` | body | string | yes | The new device's serial number |
+| `device_type` | body | string | yes | Same class as the old device |
+
+**200:** `SiteDevice`. Rules as for Assign. The replaced device is unlinked from the site and keeps its registration.
+
+### `DELETE /sites/{siteId}/devices/{uid}`
+**Use:** Remove device from a site (confirmed by the user).
+
+| Parameter | In | Notes |
+|---|---|---|
+| `siteId` | path | |
+| `uid` | path | |
+
+**204.** Unlinks the device from this site only. Other sites sharing it keep it.
+
+### `POST /customers/{id}/users`
+**Use:** Add family member (staff and the account holder). The server emails the new user a link to set a password.
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string | yes | Customer id |
+| `email` | body | string | yes | Must not already be used by any AQUA user |
+| `first_name` | body | string | yes | |
+| `last_name` | body | string | no | Sent as `""` when empty |
+
+**201:** `CustomerUser` with role `child_user`. **400:** `email` already exists, or invalid.
+
+### `DELETE /customers/{id}/users/{userId}`
+**Use:** Remove family member (confirmed by the user).
+
+| Parameter | In | Notes |
+|---|---|---|
+| `id` | path | Customer id |
+| `userId` | path | The family member's user id |
+
+**204.** **403:** the account holder cannot be removed.
+
+### `POST /customers/{id}/transfer-ownership`
+**Use:** Transfer ownership (account holder, Home tab). All sites with their devices, settings and history move to a new owner. The server creates the new owner's account and emails the username and password. The previous owner keeps an account with no sites; their family members lose access. Only the account holder, for their own account.
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string | yes | The account holder's customer id |
+| `Idempotency-Key` | header | uuid | yes | One per set of details; the same key again returns the first result |
+| `first_name` | body | string | yes | As create-parent-user |
+| `last_name` | body | string | yes | |
+| `email` | body | string | yes | The new owner's email; must not be an existing AQUA user |
+| `phone_number` | body | string | yes | |
+| `address` | body | string | yes | |
+| `district` | body | string | yes | |
+| `state` | body | string | yes | |
+| `pincode` | body | string | yes | 6 digits |
+| `gst_number` | body | string | no | Omitted when empty |
+
+No password is sent: the server creates one and emails it. The server should make it temporary, so the new owner must choose a new one at first sign-in, because email is not private.
+
+**204.** **400:** the email already has an account (field error on `email`), or the customer has no sites. Nothing moves on any error.
+
+### Customer and site shapes
+
+```jsonc
+// Customer
+{"id": "C1", "name": "Anil Kumar", "email": "anil.k@example.in", "phone": "+91 98470 11111",
+ "address": "Thrissur, Kerala", "sites": [CustomerSite], "users": [CustomerUser]}
+
+// CustomerSite
+{"siteId": "S1", "name": "Home – overhead tank", "location": "Thrissur",
+ "devices": [SiteDevice], "settings": SiteSettings,
+ "tank": {"type": "overhead", "typeName": null, "heightCm": 150, "capacityL": 1000, "sensorCount": 4}}
+
+// SiteDevice
+{"uid": "10000001", "cls": "TX", "type": "transmitter", "name": "SN-TX-1001"}   // name optional
+
+// SiteSettings
+{"pumpMaxRunMin": 30, "lowAlarmPct": 25, "offlineAlertMin": 15}
+
+// CustomerUser
+{"id": 12, "email": "devi.k@example.in", "name": "Devi Kumar", "role": "child_user"}
+```
+
+### Who may call what
+
+| Call | Staff (dealer, executive, dealer_executive) | Account holder (parent_user) | Family (child_user) | Production |
+|---|---|---|---|---|
+| `GET /customers` | yes | no | no | no |
+| `GET /customers/{id}` | allocated only | own account | own account | no |
+| `GET /customers/me` | no | yes | yes | no |
+| Add or edit sites, settings | yes | yes | 403 | no |
+| Assign, share, replace, remove devices | yes | yes | 403 | no |
+| Family add and remove | yes | yes | 403 | no |
+| Transfer ownership | no | yes | 403 | no |
+| Pump START and STOP | yes | yes | yes | no |
+
+Production registers devices (section 3) and nothing else here. The app hides the controls a role may not use, but the server must enforce this table itself.
+
+---
+
+## 8. Softland license server (staff app)
+
+Used by the staff app before sign-in, on each start and each new day (`lib/data/license.dart`). Client: `packages/sil_license`, copied from the SIL WhatsApp app. It is separate from the AQUA server: no AQUA password or token is sent there. The `BaseUrl` the license server returns is not used.
+
+Base: QA `https://202.88.237.210:8093/LicenceMgmt/public/api/`, LIVE `https://licencemanagement.softlandindia.net/public/api/` (selected by `LICENSE_LIVE=true`). HTTPS is tried first, then HTTP, also when the certificate is not valid. On an untrusted network the license answer can therefore be read or changed.
+
+### `POST ProductRegistration`
+**Use:** Staff app, Register tab: register a company and get its Customer ID.
+
+| Parameter | Required | Notes |
+|---|---|---|
+| `CustomerName`, `CustomerContactPerson`, `CustomerAddress`, `CustomerCity`, `CustomerState`, `CustomerZip`, `CustomerContact`, `CustomerEmail`, `PhoneNumber`, `GSTNumber` | yes (from the form) | Company details |
+| `DeviceModel`, `DeviceType` (3, mobile), `Version` (app version), `ProjectName` (`LICENSE_PROJECT`, default `Aqua_communica`) | sent by the app | |
+| `DeviceIdentifier2`–`5`, `CustomerURL`, `UniqueIDentifier`, `CustomerCityId` | sent empty | |
+
+**Answer:** `status` `success` and `CustomerId`.
+
+### `POST ProductAuthentication`
+**Use:** Staff app, sign-in step 1: is this Customer ID approved for this phone?
+
+| Parameter | Notes |
 |---|---|
-| `POST ProductRegistration` | Register a company, returns `CustomerId` |
-| `POST ProductAuthentication` | Customer ID approved? |
-| `POST DeviceRegistration` | Bind this phone (`DeviceType` 3) |
-| `POST CheckDeviceStatus` | Status 1 or 3 valid, 7 expired; `LicenceActiveTo` |
+| `UniqueIDentifier` | This phone's identifier |
+| `CustomerId` | The Customer ID the user typed |
+
+**Answer:** `Authenticationstatus` `approve` when approved; `ProductRegistrationId`, `ProjectCode`, `QMS` (message on refusal).
+
+### `POST DeviceRegistration`
+**Use:** Staff app, sign-in step 2: bind this phone to the approved product.
+
+| Parameter | Notes |
+|---|---|
+| `DeviceModel` | `ANDROID` (or `IOS`) |
+| `UniqueIDentifier` | This phone's identifier |
+| `ProductRegistrationId` | From step 1 |
+| `DeviceIdentifier1` | This phone's identifier |
+| `DeviceType` | 3 |
+| `CreatedBy` | 1 |
+
+**Answer:** `status` `Success`, `Block` (awaiting approval, shown as a message), or other (failed). `DeviceRegistrationId`, `ProjectName`.
+
+### `POST CheckDeviceStatus`
+**Use:** Staff app, each start, resume and new day: is the license still valid?
+
+| Parameter | Notes |
+|---|---|
+| `UniqueIDentifier` | This phone's identifier |
+| `ProductRegistrationId` | |
+| `DeviceRegistrationId` | |
+
+**Answer:** `status` `1` or `3` = valid, `7` = expired. `LicenceActiveTo` gives the expiry date, shown on the Account tab.
+
+---
+
+## 9. Shared shapes and error handling
+
+- **Envelope:** APK calls answer `{success, message, data}`; the app reads `data`. Data API calls answer the bare object or list.
+- **Errors:** see section 1.
+- **Empty lists** are `[]`, not `404`.
+- **Repeat-safe:** every call the app repeats by itself is either `GET`, or carries `Idempotency-Key`, or is one of the device calls marked safe to repeat in section 3.
+- **Demo:** `USE_FAKE_AUTH=true` and `USE_FAKE_DATA=true` replace these calls with in-memory fakes that keep the same shapes. Calls the fakes refuse: `ble-command` (501), the firmware Bluetooth commands, and the Softland license server in demo mode.

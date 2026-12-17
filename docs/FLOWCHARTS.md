@@ -212,6 +212,7 @@ flowchart TD
   Q -- no confirmation --> R[Send again, same number] --> Q
   Q -- confirmed --> V2[Read the device again] --> S[Save on the phone, show current<br/>and previous details] -- Print label --> T[Print 2-inch label]
   A --> U[Completed devices] --> V[Details] --> T
+  U --> E[Export N devices CSV] --> F[Share sheet<br/>no secret codes]
 ```
 
 Reset Device and Replace device (`device_service_screen.dart`):
