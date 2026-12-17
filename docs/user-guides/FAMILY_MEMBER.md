@@ -8,13 +8,13 @@ For family members added by the account holder (role `child_user`). You can see 
 
 ## 2. What you can do
 
-| You can | You cannot |
-|---|---|
-| See tank levels, history and alerts | Add or rename sites |
-| Start and stop the pump (internet or Bluetooth) | Add or remove devices |
-| Acknowledge alerts | Change pump and alarm settings |
-| See the account's sites, devices and family | Change the Receiver pump mode |
-| | Add or remove family members |
+| You can                                         | You cannot                     |
+|-------------------------------------------------|--------------------------------|
+| See tank levels, history and alerts             | Add or rename sites            |
+| Start and stop the pump (internet or Bluetooth) | Add or remove devices          |
+| Acknowledge alerts                              | Change pump and alarm settings |
+| See the account's sites, devices and family     | Change the Receiver pump mode  |
+|                                                 | Add or remove family members   |
 
 On the **Home** tab you see the account with a lock note: "You can see this account. Only the account holder can add sites, change devices and settings, or add family members." Settings show greyed out.
 

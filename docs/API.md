@@ -3,12 +3,12 @@
 Every server call the AQUA COMMUNICA and AQUA Staff apps make. For each call: what it is for, who uses it, the parameters the app sends, what it answers and the errors the app handles. Code: `lib/data/auth_repository.dart` (sign-in, devices), `lib/data/aqua_api.dart` (tanks, alerts, pump), `lib/data/customers.dart` (customers, sites, family), `lib/ble/device_activation.dart` and `lib/ble/device_mapping.dart` (device shapes), `packages/sil_license` (license).
 
 | Group | Base path | Status |
-|---|---|---|
-| Sign-in and devices | `/AQUACOMMUNICA/apk` | Live on the server, except the device calls marked *pending* |
-| Token refresh | `/AQUACOMMUNICA/web/core/token/refresh/` | Live |
-| Tanks, alerts, pump commands | `DATA_API_PATH` (default `/api/v1`) | Spec v1.1 section 12. Pending on the server. `FakeAquaApi` serves the same shapes, except `ble-command`, which it refuses (501) |
+|-------------------------------------|---|---|
+| Sign-in and devices                 | `/AQUACOMMUNICA/apk` | Live on the server, except the device calls marked *pending* |
+| Token refresh                       | `/AQUACOMMUNICA/web/core/token/refresh/` | Live |
+| Tanks, alerts, pump commands        | `DATA_API_PATH` (default `/api/v1`) | Spec v1.1 section 12. Pending on the server. `FakeAquaApi` serves the same shapes, except `ble-command`, which it refuses (501) |
 | Customers, sites, family, ownership | `DATA_API_PATH` | Pending. Full contract for the server team: [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md). `FakeStaffApi` serves it |
-| Softland license | `https://licencemanagement.softlandindia.net/public/api/` (LIVE) or `https://202.88.237.210:8093/LicenceMgmt/public/api/` (QA) | Softland's server, not AQUA's |
+| Softland license                    | `https://licencemanagement.softlandindia.net/public/api/` (LIVE) or `https://202.88.237.210:8093/LicenceMgmt/public/api/` (QA) | Softland's server, not AQUA's |
 
 The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`). The data path is `DATA_API_PATH`.
 
@@ -719,14 +719,14 @@ Tabs: Tanks, Home, Alerts, Nearby, Account.
 
 Tabs: Tanks, Home, Alerts, Nearby, Account. View only, except pump START and STOP.
 
-| Tab or screen | Calls |
-|---|---|
-| Sign-in | `apk/login/` and `verify-otp/` [2] |
-| Tanks; live tank; history | Same reads as the account holder [4] |
-| Start pump, stop pump (internet) | `POST /devices/{rx}/commands`, `GET /commands/{cmdId}` [5] |
-| Alerts | `GET /alerts` [4]. Acknowledge is shown (see the note below) |
-| Home (the account's own page, read only) | `GET /customers/me` [7] |
-| Nearby: Receiver pump START/STOP | `POST /devices/{rx}/ble-command` (cmd 1, 2) [6] |
+| Tab or screen                            | Calls                                                        |
+|------------------------------------------|--------------------------------------------------------------|
+| Sign-in                                  | `apk/login/` and `verify-otp/` [2]                           |
+| Tanks; live tank; history                | Same reads as the account holder [4]                         |
+| Start pump, stop pump (internet)         | `POST /devices/{rx}/commands`, `GET /commands/{cmdId}` [5]   |
+| Alerts                                   | `GET /alerts` [4]. Acknowledge is shown (see the note below) |
+| Home (the account's own page, read only) | `GET /customers/me` [7]                                      |
+| Nearby: Receiver pump START/STOP         | `POST /devices/{rx}/ble-command` (cmd 1, 2) [6]              |
 
 No call changes sites, devices, settings, family or ownership. The server must answer `403` for those.
 

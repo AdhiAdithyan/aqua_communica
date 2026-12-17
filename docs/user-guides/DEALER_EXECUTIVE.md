@@ -14,12 +14,12 @@ A customer account is turned away with "This is a customer account. Please use t
 
 ## 2. The tabs
 
-| Tab | What it is for |
-|---|---|
+| Tab       | What it is for                                                           |
+|-----------|--------------------------------------------------------------------------|
 | Customers | Customers allocated to you (screen title "My customers"); search; set-up |
-| Alerts | Alerts of all your customers, with the customer name |
-| Nearby | Bluetooth: transmitters and Receivers near you |
-| Account | Profile, role and Log out |
+| Alerts    | Alerts of all your customers, with the customer name                     |
+| Nearby    | Bluetooth: transmitters and Receivers near you                           |
+| Account   | Profile, role and Log out                                                |
 
 ## 3. Find a customer
 - The **Customers** tab lists everyone allocated to you, with site and device counts. **Set-up pending** marks a customer with an unfinished site; **Ready** means all sites are complete.
