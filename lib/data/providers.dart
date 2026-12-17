@@ -48,6 +48,10 @@ final _fakeStaffProvider = Provider<FakeStaffApi>(
           ? repo.registrationOf(ref.read(currentUserProvider)?.email)
           : null;
     },
+    onNewOwner: (owner) async {
+      final repo = ref.read(authRepositoryProvider);
+      if (repo is FakeAuthRepository) await repo.registerCustomer(owner);
+    },
   ),
 );
 

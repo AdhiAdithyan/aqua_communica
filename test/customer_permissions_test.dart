@@ -21,8 +21,37 @@ class FlakyStaffApi extends FakeStaffApi {
       : super.customer(id);
 }
 
+/// The first transfer gets no answer.
+class FlakyTransferApi extends FakeStaffApi {
+  final keys = <String>[];
+
+  @override
+  Future<void> transferOwnership(
+    String customerId,
+    CustomerRegistration owner, {
+    required String idempotencyKey,
+  }) {
+    keys.add(idempotencyKey);
+    if (keys.length == 1) {
+      throw ApiError('No connection to the server.', offline: true);
+    }
+    return super.transferOwnership(
+      customerId,
+      owner,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+}
+
 void main() {
   test('who may do what', () {
+    expect(
+      [
+        for (final r in UserRole.values)
+          if (r.canTransferOwnership) r,
+      ],
+      [UserRole.parentUser],
+    );
     // Production registers devices; nobody else does.
     expect(
       [
@@ -333,6 +362,56 @@ void main() {
       await tap(t, find.byKey(const Key('dialogSave')));
       final tank = staff.demoAccountSites.last.tank;
       expect((tank.type, tank.typeName), ('overhead', null));
+      await done(t);
+    });
+
+    testWidgets('the account holder transfers ownership', (t) async {
+      final staff = FlakyTransferApi();
+      await boot(t, 'customer@x.in', staffApi: staff);
+      await tap(t, find.byKey(const Key('transferOwnership')));
+      expect(find.byKey(const Key('reg-password')), findsNothing);
+      for (final e in const {
+        'first_name': 'Ravi',
+        'last_name': 'Menon',
+        'email': 'customer@x.in',
+        'phone_number': '9847022222',
+        'address': '2 Lake Road',
+        'district': 'Kochi',
+        'state': 'Kerala',
+        'pincode': '682001',
+      }.entries) {
+        await t.enterText(find.byKey(Key('reg-${e.key}')), e.value);
+      }
+      final send = find.byKey(const Key('register'));
+      await tap(t, send);
+      expect(find.textContaining('not your own'), findsOneWidget);
+      final email = find.byKey(const Key('reg-email'));
+      await t.enterText(email, 'ravi@x.in');
+
+      // Cancel sends nothing.
+      await tap(t, send);
+      expect(find.textContaining('You cannot undo this'), findsOneWidget);
+      await tap(t, find.text('Cancel'));
+      expect(staff.keys, isEmpty);
+
+      // No answer: sending the same details again reuses the key.
+      for (var i = 0; i < 2; i++) {
+        await tap(t, send);
+        await tap(t, find.byKey(const Key('confirmTransfer')));
+      }
+      expect(staff.keys, hasLength(2));
+      expect(staff.keys.toSet(), hasLength(1));
+      expect(find.text('Ownership transferred'), findsOneWidget);
+      await tap(t, find.text('OK'));
+      expect(find.text('0 sites'), findsOneWidget);
+      expect(find.byKey(const Key('transferOwnership')), findsNothing);
+      await done(t);
+    });
+
+    testWidgets('a family member cannot transfer ownership', (t) async {
+      await boot(t, 'family@x.in');
+      expect(find.text('App users'), findsOneWidget);
+      expect(find.byKey(const Key('transferOwnership')), findsNothing);
       await done(t);
     });
 

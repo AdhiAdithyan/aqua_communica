@@ -307,6 +307,15 @@ abstract class StaffApi {
     String lastName = '',
   });
   Future<void> removeUser(String customerId, int userId);
+
+  /// Moves every site with its devices and settings from [customerId] to a
+  /// new account for [owner]; the server emails them the username and
+  /// password. [idempotencyKey]: reused when the same transfer is sent again.
+  Future<void> transferOwnership(
+    String customerId,
+    CustomerRegistration owner, {
+    required String idempotencyKey,
+  });
 }
 
 class HttpStaffApi implements StaffApi {
@@ -448,6 +457,20 @@ class HttpStaffApi implements StaffApi {
     () => _dio.delete('$_p/customers/$customerId/users/$userId'),
     (_) {},
   );
+
+  @override
+  Future<void> transferOwnership(
+    String customerId,
+    CustomerRegistration owner, {
+    required String idempotencyKey,
+  }) => _call(
+    () => _dio.post(
+      '$_p/customers/$customerId/transfer-ownership',
+      data: owner.toJson(),
+      options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+    ),
+    (_) {},
+  );
 }
 
 /// In-memory customers for the demo and tests. Sites S1–S3 match
@@ -457,10 +480,12 @@ class HttpStaffApi implements StaffApi {
 /// not registered (404); a site takes one TX, one GW and one RX.
 class FakeStaffApi implements StaffApi {
   /// [registration]: the signed-in customer's own registration when they
-  /// created their account in the demo, else null.
+  /// created their account in the demo, else null. [onNewOwner]: creates the
+  /// sign-in of a transfer's new owner.
   FakeStaffApi({
     this.delay = const Duration(milliseconds: 250),
     this.registration,
+    this.onNewOwner,
   }) {
     _data = [
       _c(
@@ -585,6 +610,8 @@ class FakeStaffApi implements StaffApi {
 
   final Duration delay;
   final CustomerRegistration? Function()? registration;
+  final Future<void> Function(CustomerRegistration owner)? onNewOwner;
+  final _transfers = <String>{};
   late final List<_FakeCustomer> _data;
   int _nextSite = 5, _nextUser = 100, _nextUid = 0x60000001;
 
@@ -656,6 +683,14 @@ class FakeStaffApi implements StaffApi {
     final email = r.email.trim().toLowerCase();
     final known = _data.where((c) => c.email == email).firstOrNull;
     if (known != null) return known;
+    return _add(r);
+  }
+
+  _FakeCustomer _add(
+    CustomerRegistration r, [
+    List<CustomerSite> sites = const [],
+  ]) {
+    final email = r.email.trim().toLowerCase();
     final name = '${r.firstName} ${r.lastName}';
     final c = _c(
       'C${_data.length + 1}',
@@ -663,7 +698,7 @@ class FakeStaffApi implements StaffApi {
       email,
       r.phoneNumber,
       '${r.address}, ${r.district}, ${r.state} ${r.pincode}',
-      [],
+      [...sites],
       [
         CustomerUser(
           id: _nextUser++,
@@ -996,6 +1031,39 @@ class FakeStaffApi implements StaffApi {
       throw ApiError('The account holder cannot be removed.', status: 403);
     }
     c.users.remove(u);
+  }
+
+  @override
+  Future<void> transferOwnership(
+    String customerId,
+    CustomerRegistration owner, {
+    required String idempotencyKey,
+  }) async {
+    await _wait();
+    if (!_transfers.add(idempotencyKey)) return; // already done
+    try {
+      final old = _find(customerId);
+      if (old.sites.isEmpty) {
+        throw ApiError('There are no sites to transfer.', status: 400);
+      }
+      final e = owner.email.trim().toLowerCase();
+      if (_data.any((x) => x.users.any((u) => u.email.toLowerCase() == e))) {
+        throw ApiError(
+          'A user with this email already exists.',
+          status: 400,
+          fieldErrors: {
+            'email': ['A user with this email already exists.'],
+          },
+        );
+      }
+      await onNewOwner?.call(owner);
+      _add(owner, old.sites);
+      old.sites.clear();
+      old.users.removeWhere((u) => u.role == UserRole.childUser);
+    } catch (_) {
+      _transfers.remove(idempotencyKey);
+      rethrow;
+    }
   }
 }
 

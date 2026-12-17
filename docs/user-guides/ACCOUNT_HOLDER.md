@@ -90,6 +90,15 @@ Family members can see your account and start or stop the pump. They cannot chan
 - **Add**: **Home** → **Add family member** → first name, last name (optional) and email address → **Add**. They get an email to set their password, then sign in to AQUA COMMUNICA with the OTP like you.
 - **Remove**: the remove-person icon next to their name (tooltip "Remove <name>") → **Remove**.
 
+### Transfer ownership
+Use this when someone else takes over your tanks, for example when you sell the house.
+
+1. **Home** → **Transfer ownership**.
+2. Enter the new owner's details. Use an email address that has no AQUA account yet.
+3. Tap **Transfer ownership**, check the email address, then tap **Transfer**.
+
+All your tanks and devices move to the new owner, who gets the username and password by email. You and your family members can no longer see or control them. You cannot undo this.
+
 ## 7. Alerts
 - **Alerts** shows open alerts first.
 - Tap **Ack** to acknowledge one, with a note if you like (for example "Gateway power checked").

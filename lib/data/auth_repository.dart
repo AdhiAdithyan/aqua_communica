@@ -72,7 +72,8 @@ abstract class AuthRepository {
 }
 
 /// A new customer's details. Only the GST number may be empty: not every
-/// customer has one.
+/// customer has one. Without a password it is the new owner of a transfer:
+/// the server creates the password and emails it.
 class CustomerRegistration {
   const CustomerRegistration({
     required this.firstName,
@@ -84,12 +85,12 @@ class CustomerRegistration {
     required this.state,
     required this.pincode,
     required this.gstNumber,
-    required this.password,
-    required this.confirmPassword,
+    this.password,
+    this.confirmPassword,
   });
   final String firstName, lastName, email, phoneNumber, address;
   final String district, state, pincode, gstNumber;
-  final String password, confirmPassword;
+  final String? password, confirmPassword;
 
   Map<String, dynamic> toJson() => {
     'first_name': firstName,
@@ -101,10 +102,12 @@ class CustomerRegistration {
     'address': address,
     'pincode': pincode,
     if (gstNumber.isNotEmpty) 'gst_number': gstNumber,
-    'password': password,
-    'confirm_password': confirmPassword,
-    // Customers who register themselves are not a dealer's.
-    'client_type': 'direct',
+    if (password != null) ...{
+      'password': password,
+      'confirm_password': confirmPassword,
+      // Customers who register themselves are not a dealer's.
+      'client_type': 'direct',
+    },
   };
 
   factory CustomerRegistration.fromJson(Map j) => CustomerRegistration(
@@ -117,8 +120,8 @@ class CustomerRegistration {
     state: '${j['state']}',
     pincode: '${j['pincode']}',
     gstNumber: '${j['gst_number'] ?? ''}',
-    password: '${j['password']}',
-    confirmPassword: '${j['confirm_password']}',
+    password: j['password'] as String?,
+    confirmPassword: j['confirm_password'] as String?,
   );
 }
 
@@ -417,7 +420,8 @@ class FakeAuthRepository implements AuthRepository {
     await _loadAccounts();
     final account = registrationOf(email);
     if (password == 'wrong' ||
-        (account != null && account.password != password)) {
+        // A new owner's password was only "emailed": any password works.
+        (account?.password != null && account!.password != password)) {
       throw ApiError(
         'Invalid email or password.',
         status: 401,

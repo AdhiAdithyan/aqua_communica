@@ -29,6 +29,7 @@ superadmin (cannot log in to the app), executive, dealer, dealer_executive, prod
 - Permissions (`UserRole` in `lib/data/models.dart`):
   - production registers devices (`canRegisterDevices`).
   - Staff (dealer, executive, dealer_executive: `canManageCustomers`) for their allocated customers, and parent_user for their own account (`canEditSites`, `canManageFamily`): add and rename sites, assign, replace and remove devices, pump and alarm settings, Receiver pump mode over Bluetooth, add and remove family members.
+  - parent_user transfers all sites to a new owner (`canTransferOwnership`, Home tab, `RegisterScreen(transferFrom:)`, `POST /customers/{id}/transfer-ownership`, pending on the server).
   - child_user views the Home tab only: no device or settings changes, no device add or remove, no family changes. Pump start/stop stays allowed.
   - Pump start/stop (internet and Bluetooth) is for staff and customers (`canControlPumps`); production sees Receivers in Nearby but cannot open them.
 

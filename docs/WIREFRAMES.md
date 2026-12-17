@@ -271,6 +271,8 @@ Register tab: company name, contact person, contact phone, email, phone, GST num
 │  Devi Kumar                   [👤−]│
 │  Family member · devi.k@…          │
 │ [ + Add family member ]            │
+│ Ownership                          │
+│ [ ⇄ Transfer ownership ]           │
 └────────────────────────────────────┘
 ```
 - `[👤−]` is the remove-person button (tooltip "Remove Devi Kumar"). The account holder has none.
@@ -278,6 +280,7 @@ Register tab: company name, contact person, contact phone, email, phone, GST num
 - **Add site dialog:** "Tank or site name", "Place (optional)", "Tank type" (required; Other adds "Enter the tank type", required), "Tank height (optional)" (cm), "Capacity" (litres, required), "Number of sensors" (1–4, required), [Cancel] [Add].
 - **Locations:** sites are grouped under their place ("Thrissur · 2 tanks"); those without one come last under "No place set". With edit rights, **Add tank** on a place opens the same dialog with the place filled in.
 - **Add family member dialog:** "First name", "Last name (optional)", "Email address", [Cancel] [Add].
+- **Transfer ownership** (account holder with at least one site): opens the Create account form without the passwords, titled "Transfer ownership". The button asks "Transfer ownership?" with the new owner's name, email and phone, [Cancel] [Transfer]; then "Ownership transferred" [OK] on Home, which now has no sites.
 - **Staff:** they open the same page from the Customers tab. It is titled with the customer's name, subtitle "Customer".
 
 ## 9. Home tab, family member

@@ -6,6 +6,7 @@ import '../../data/customers.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../common/theme.dart';
+import '../auth/register_screen.dart';
 import '../common/widgets.dart';
 import 'site_config_screen.dart';
 import 'tank_fields.dart';
@@ -31,6 +32,33 @@ class CustomerDetailScreen extends ConsumerWidget {
     c.invalidate(customersProvider);
     c.invalidate(myAccountProvider);
     c.invalidate(sitesProvider);
+  }
+
+  Future<void> _transfer(BuildContext context, Customer c) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final email = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => RegisterScreen(transferFrom: c)),
+    );
+    if (email == null) return;
+    _changed(container);
+    container.invalidate(alertsProvider);
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ownership transferred'),
+        content: Text(
+          'The tanks and devices now belong to $email. '
+          'The username and password are sent to that email address.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -148,6 +176,18 @@ class CustomerDetailScreen extends ConsumerWidget {
                   icon: const Icon(Icons.person_add_alt),
                   label: const Text('Add family member'),
                 ),
+              if (own &&
+                  (role?.canTransferOwnership ?? false) &&
+                  c.sites.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                const SectionHeader('Ownership'),
+                OutlinedButton.icon(
+                  key: const Key('transferOwnership'),
+                  onPressed: () => _transfer(context, c),
+                  icon: const Icon(Icons.swap_horiz),
+                  label: const Text('Transfer ownership'),
+                ),
+              ],
             ],
           ),
         ),

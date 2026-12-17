@@ -65,6 +65,7 @@ Run on a phone or emulator for each flavor before a release.
 - [ ] History: 24 h and 7 days.
 - [ ] Alerts: only own tanks; Ack with note.
 - [ ] Add and remove a family member; the holder has no remove button.
+- [ ] Transfer ownership: own email refused; after the transfer Home has no sites, and the new owner signs in and sees them all.
 - [ ] Family member: Home read-only (note, greyed controls, no Add buttons); Start / Stop works.
 
 ### Staff app
