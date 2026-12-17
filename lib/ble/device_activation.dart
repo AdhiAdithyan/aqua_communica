@@ -103,6 +103,22 @@ class CreatedDevice {
   };
 }
 
+/// What the server has registered under a serial number.
+class RegisteredDevice {
+  const RegisteredDevice(this.identity, {this.currentAddress});
+  final CreatedDevice identity;
+
+  /// Bluetooth address of the device that took the number over in a
+  /// replacement; null when it was never replaced. A replaced device still
+  /// holds the same identity, so only the address tells the two apart.
+  final String? currentAddress;
+
+  /// Whether the device at [address] was replaced by another one.
+  bool isReplaced(String address) =>
+      currentAddress != null &&
+      currentAddress!.toUpperCase() != address.toUpperCase();
+}
+
 /// A device seen over Bluetooth, blank or not. Blank devices of one type share
 /// a name, so the address and signal tell them apart.
 class NearbyDevice {

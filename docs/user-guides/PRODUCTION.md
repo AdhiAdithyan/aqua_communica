@@ -26,11 +26,17 @@ Clears a device and unregisters it. This cannot be undone.
 3. Tap **Reset device**, then **Reset**.
 4. If the device is cleared but the server did not answer, tap **Tell the server again**. Do not leave the page before that.
 
+If the device was replaced, two devices have the same serial number. The list marks them **Old device** and **In use**. Choose **Old device** and tap **Clear old device**: it is cleared, and the serial number stays registered for the new one.
+
+If you reset the **In use** device instead, the app clears the old one too. Both must be switched on and near the phone. If the old one is not nearby, the app says so before you confirm.
+
 ## 4. Replace a faulty device
 Another device takes over the serial number and details of the faulty one.
 1. **Register** tab → **Replace device**. Enter the serial number of the faulty device and tap **Find device**.
 2. Choose a blank device of the same type and tap **Send details to device**.
-3. Tap **Print label**.
+3. If the server did not answer, tap **Tell the server again**.
+4. Tap **Print label**.
+5. Clear the faulty device: see section 3.
 
 Reset and Replace work with demo data only for now.
 

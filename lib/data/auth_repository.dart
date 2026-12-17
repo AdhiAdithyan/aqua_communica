@@ -23,6 +23,7 @@ import 'models.dart';
 /// - POST /AQUACOMMUNICA/apk/device-details/
 /// - POST /AQUACOMMUNICA/apk/recreate-device/
 /// - POST /AQUACOMMUNICA/apk/reset-device/
+/// - POST /AQUACOMMUNICA/apk/replace-device/
 abstract class AuthRepository {
   /// Creates a customer account (parent_user) without signing in. Returns the
   /// email to sign in with, as the server stored it.
@@ -58,8 +59,12 @@ abstract class AuthRepository {
     CreatedDevice? previous,
   });
 
-  /// The identity registered under [serialNumber].
-  Future<CreatedDevice> deviceDetails(String serialNumber);
+  /// What is registered under [serialNumber].
+  Future<RegisteredDevice> deviceDetails(String serialNumber);
+
+  /// Tells the server that the device at Bluetooth [address] now holds
+  /// [identity], in place of the one before. Safe to repeat.
+  Future<void> deviceReplaced(CreatedDevice identity, String address);
 
   /// Tells the server that the device holding [identity] was cleared: it
   /// leaves its mapping and becomes unregistered (dead). Safe to repeat.
@@ -286,10 +291,10 @@ class HttpAuthRepository implements AuthRepository {
   static String _now() =>
       '${DateTime.now().toUtc().toIso8601String().substring(0, 19)}Z';
 
-  Future<CreatedDevice> _postForDevice(String path, Object body) async {
+  Future<Map> _postForDevice(String path, Object body) async {
     final d = (await _post('${AppConfig.apkPrefix}/$path/', body))['data'];
     if (d is! Map) throw ApiError('The server sent no device details.');
-    return CreatedDevice.fromJson(d);
+    return d;
   }
 
   /// A path of its own for [previous]: a server without it answers 404,
@@ -298,15 +303,32 @@ class HttpAuthRepository implements AuthRepository {
   Future<CreatedDevice> createDevice(
     String deviceType, {
     CreatedDevice? previous,
-  }) => _postForDevice(previous == null ? 'create-device' : 'recreate-device', {
-    'device_type': deviceType,
-    'date_time': _now(),
-    if (previous != null) 'previous': previous.toJson(),
-  });
+  }) async => CreatedDevice.fromJson(
+    await _postForDevice(
+      previous == null ? 'create-device' : 'recreate-device',
+      {
+        'device_type': deviceType,
+        'date_time': _now(),
+        if (previous != null) 'previous': previous.toJson(),
+      },
+    ),
+  );
 
   @override
-  Future<CreatedDevice> deviceDetails(String serialNumber) =>
-      _postForDevice('device-details', {'sl_no': serialNumber});
+  Future<RegisteredDevice> deviceDetails(String serialNumber) async {
+    final d = await _postForDevice('device-details', {'sl_no': serialNumber});
+    final address = '${d['bt_address'] ?? ''}'.trim();
+    return RegisteredDevice(
+      CreatedDevice.fromJson(d),
+      currentAddress: address.isEmpty ? null : address,
+    );
+  }
+
+  @override
+  Future<void> deviceReplaced(CreatedDevice identity, String address) => _post(
+    '${AppConfig.apkPrefix}/replace-device/',
+    {'date_time': _now(), 'bt_address': address, 'device': identity.toJson()},
+  );
 
   @override
   Future<void> resetDevice(CreatedDevice identity) => _post(
@@ -500,14 +522,26 @@ class FakeAuthRepository implements AuthRepository {
   /// Registered devices of the demo, by serial number, until the app closes.
   final _devices = <String, CreatedDevice>{};
 
+  /// Bluetooth addresses of replacements, by serial number.
+  final _addresses = <String, String>{};
+
   @override
-  Future<CreatedDevice> deviceDetails(String serialNumber) async {
+  Future<RegisteredDevice> deviceDetails(String serialNumber) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    return _devices[serialNumber.toUpperCase()] ??
-        (throw ApiError(
-          'No device is registered with this serial number.',
-          status: 404,
-        ));
+    final d = _devices[serialNumber.toUpperCase()];
+    if (d == null) {
+      throw ApiError(
+        'No device is registered with this serial number.',
+        status: 404,
+      );
+    }
+    return RegisteredDevice(d, currentAddress: _addresses[d.serialNumber]);
+  }
+
+  @override
+  Future<void> deviceReplaced(CreatedDevice identity, String address) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    _addresses[identity.serialNumber] = address;
   }
 
   @override

@@ -219,10 +219,14 @@ flowchart TD
   A[Enter serial number] --> B[POST apk/device-details/]
   B -- Reset Device --> C[Scan for the device's<br/>own Bluetooth name] --> D[Confirm] --> E[Read it: same serial number?]
   E -- no --> F[Stop, nothing cleared]
-  E -- yes --> G[Clear it, read it again] --> H[POST apk/reset-device/]
+  E -- yes --> R{Was it replaced?<br/>address is not bt_address}
+  R -- yes --> T[Clear it, read it again:<br/>number stays registered]
+  R -- no --> G0[Clear the old devices nearby,<br/>if it replaced any]
+  G0 -- error --> F2[Stop, new device not cleared]
+  G0 --> G[Clear it, read it again] --> H[POST apk/reset-device/]
   H -- error --> I[Tell the server again] --> H
   H -- 200 --> J[Cleared and unregistered]
   B -- Replace device --> K[Scan for the type's<br/>default Bluetooth name] --> L[Choose another device,<br/>read it: blank?]
   L -- no --> M[Refused: choose a blank one]
-  L -- yes --> N[Write the same details,<br/>read it again] --> O[Save on the phone,<br/>show details] -- Print label --> P[Print 2-inch label]
+  L -- yes --> N[Write the same details,<br/>read it again] --> O[Save on the phone, show details,<br/>POST apk/replace-device/] -- Print label --> P[Print 2-inch label]
 ```

@@ -99,14 +99,16 @@ Proposed by the app, not agreed with the server team yet. Bearer token, the usua
 
 | Call | Body | Answer |
 |---|---|---|
-| `POST /AQUACOMMUNICA/apk/device-details/` | `sl_no` | `200` `data`: device. `404` not registered |
+| `POST /AQUACOMMUNICA/apk/device-details/` | `sl_no` | `200` `data`: device, plus `bt_address`: the address last sent to `replace-device/`, `null` if never replaced. `404` not registered |
 | `POST /AQUACOMMUNICA/apk/recreate-device/` | `device_type`, `date_time`, `previous`: the device as read over Bluetooth | `201` `data`: the new device. In one transaction the server deletes `previous` and creates the new identity |
 | `POST /AQUACOMMUNICA/apk/reset-device/` | `date_time`, `device`: the device as read before it was cleared | `200`. The server removes the device from its mapping and marks it unregistered (dead) |
+| `POST /AQUACOMMUNICA/apk/replace-device/` | `date_time`, `device`, `bt_address`: Bluetooth address of the device that now holds these details | `200`. The server stores `bt_address` for this serial number. The mapping stays as it is |
 
 - `recreate-device/`: if the answer is lost, the user may send the same `previous` again. It is deleted by then, and that must not be an error.
-- `reset-device/` must be safe to repeat: the app calls it again when the answer was lost.
-- Replace device only calls `device-details/`. The other device gets the same identity, so the mapping stays as it is and the server is not told.
-- **To decide:** after a replacement, the faulty device and the new one hold the same serial number. Resetting the faulty one would unregister the number the new one uses.
+- `reset-device/` and `replace-device/` must be safe to repeat: the app calls them again when the answer was lost.
+- After a replacement the old and the new device hold the same identity; only the Bluetooth address tells them apart. Reset Device compares it with `bt_address`: any other device is the old one, is only cleared, and `reset-device/` is not called. Resetting the current device first clears the old ones nearby, then calls `reset-device/` once.
+- iOS does not give apps the real Bluetooth address, so this comparison works on Android only. The firmware's read command should return a hardware id to use instead.
+- **To decide:** `recreate-device/` sent for an old, replaced device would delete the number the new device uses. The app does not check this yet.
 
 ### AppUser
 ```jsonc
