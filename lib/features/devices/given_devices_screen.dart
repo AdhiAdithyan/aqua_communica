@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/auth_repository.dart' show deviceTypes;
+import '../../data/device_export.dart';
 import '../../data/given_devices.dart';
 import '../common/theme.dart';
 import '../common/widgets.dart';
@@ -22,6 +23,27 @@ class _GivenDevicesScreenState extends ConsumerState<GivenDevicesScreen> {
 
   /// Null: every type.
   String? _type;
+  bool _exporting = false;
+
+  Future<void> _export(BuildContext button, List<GivenDevice> devices) async {
+    final box = button.findRenderObject() as RenderBox?;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _exporting = true);
+    try {
+      await ref.read(shareCsvProvider)(
+        'completed-devices-'
+        '${DateFormat('yyyyMMdd-HHmm').format(DateTime.now())}.csv',
+        devicesCsv(devices),
+        box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('The list could not be exported.')),
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
 
   bool _matches(GivenDevice g) => [
     g.identity.serialNumber,
@@ -116,7 +138,22 @@ class _GivenDevicesScreenState extends ConsumerState<GivenDevicesScreen> {
                 ],
               ),
               SectionHeader('On this phone', trailing: '${shown.length}'),
-              if (shown.isEmpty) const Text('No matching device.'),
+              if (shown.isEmpty)
+                const Text('No matching device.')
+              else ...[
+                Builder(
+                  builder: (button) => OutlinedButton.icon(
+                    key: const Key('exportDevices'),
+                    onPressed: _exporting ? null : () => _export(button, shown),
+                    icon: const Icon(Icons.ios_share),
+                    label: Text(
+                      'Export ${shown.length} '
+                      '${shown.length == 1 ? 'device' : 'devices'} (CSV)',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
             ],
           );
         }

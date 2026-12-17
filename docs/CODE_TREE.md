@@ -37,6 +37,7 @@ aqua_communica/
 │   │   ├── models.dart               AppUser, UserRole (permissions), Site, TankLevel, PumpState, alerts, commands
 │   │   ├── providers.dart            All Riverpod providers: auth state, APIs, polled level and alerts, accounts
 │   │   ├── license.dart              Staff license: gateway, store, state (client: packages/sil_license)
+│   │   ├── device_export.dart        Completed devices as a CSV file, share sheet
 │   │   ├── given_devices.dart        Devices completed on this phone (secure storage)
 │   │   ├── label_printer.dart        2-inch ESC/POS label, Bluetooth printer (Android)
 │   │   ├── auth_repository.dart      Sign-in, OTP, logout, restore, device registration (live APK API) + fake
