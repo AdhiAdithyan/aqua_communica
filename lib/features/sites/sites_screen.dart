@@ -104,6 +104,11 @@ class _SiteCard extends ConsumerWidget {
                       ),
                     ],
                   ),
+                if (site.tank.summary case final tank?)
+                  Text(
+                    tank,
+                    style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
+                  ),
                 const SizedBox(height: 6),
                 level.when(
                   skipError: true,

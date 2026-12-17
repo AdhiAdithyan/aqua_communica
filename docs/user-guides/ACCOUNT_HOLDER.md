@@ -16,7 +16,7 @@ You stay signed in until you log out. If the app says "This account is for AQUA 
 
 | Tab | What it is for |
 |---|---|
-| Tanks | Your tanks: level, pump, live view |
+| Tanks | Your tanks: type, height, capacity, sensors, level, pump, live view |
 | Home | Your account: sites, devices, settings, family |
 | Alerts | Low water, offline devices, low battery |
 | Nearby | Bluetooth: find transmitters and Receivers near you |
@@ -42,7 +42,7 @@ If the result does not come in time, check the pump state before pressing again.
 ### Add a site
 1. **Home** → **Add site**.
 2. Enter a tank or site name (for example "Garden tank") and a place (optional).
-3. If you know them, enter the tank type, height (cm), capacity (litres) and number of sensors (1–4). Then tap **Add**.
+3. Choose the tank type, enter the capacity in litres and choose the number of sensors (1–4). All three are required. If you know it, also enter the height (cm). Then tap **Add**.
 
 For another tank at the same place, tap **Add tank** next to the place name. Each tank needs its own Transmitter and Receiver. Tanks can share a Gateway or repeater: open the second tank and tap **Use another tank's device**.
 

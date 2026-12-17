@@ -98,7 +98,7 @@ void main() {
       String email, {
       FakeStaffApi? staffApi,
     }) async {
-      t.view.physicalSize = const Size(1080, 2400);
+      t.view.physicalSize = const Size(1080, 3000);
       t.view.devicePixelRatio = 3;
       addTearDown(t.view.reset);
       final staff = staffApi ?? FakeStaffApi();
@@ -165,6 +165,11 @@ void main() {
 
       await tap(t, find.byKey(const Key('addTank-Thrissur')));
       await t.enterText(find.byKey(const Key('siteName')), 'Garden sump');
+      // All but the height are required.
+      await tap(t, find.byKey(const Key('dialogSave')));
+      expect(find.text('Choose the tank type.'), findsOneWidget);
+      expect(find.text('Enter the capacity.'), findsOneWidget);
+      expect(find.text('Choose the number of sensors.'), findsOneWidget);
       await tap(t, find.byKey(const Key('tankType')));
       await tap(t, find.text('Underground tank / sump').last);
       await t.enterText(find.byKey(const Key('tankHeight')), '5');
@@ -187,8 +192,12 @@ void main() {
         findsOneWidget,
       );
 
-      // Edit keeps the other values and can clear one.
+      // Edit keeps the other values and can clear an optional one.
       await tap(t, find.byKey(const Key('editSite')));
+      await t.enterText(find.byKey(const Key('tankCapacity')), '');
+      await tap(t, find.byKey(const Key('dialogSave')));
+      expect(find.text('Enter the capacity.'), findsOneWidget);
+      await t.enterText(find.byKey(const Key('tankCapacity')), '5000');
       await t.enterText(find.byKey(const Key('tankHeight')), '');
       await tap(t, find.byKey(const Key('dialogSave')));
       expect(
@@ -285,6 +294,28 @@ void main() {
       expect(slider.onChanged, isNull);
       // The tank itself still opens.
       expect(find.byKey(const Key('openTank')), findsOneWidget);
+      await done(t);
+    });
+
+    testWidgets('both tank lists show the tank details that are set', (
+      t,
+    ) async {
+      final staff = FakeStaffApi();
+      await t.runAsync(
+        () => staff.addSite(
+          'C1',
+          name: 'Roof',
+          tank: const TankInfo(type: 'other', capacityL: 500),
+        ),
+      );
+      await boot(t, 'customer@x.in', staffApi: staff);
+      const full = 'Overhead tank · 150 cm high · 1000 litres · 4 sensors';
+      expect(find.text(full), findsOneWidget);
+      expect(find.text('Other · 500 litres'), findsOneWidget);
+      await tap(t, find.text('Tanks'));
+      expect(find.text('My tanks'), findsOneWidget);
+      expect(find.text(full), findsOneWidget);
+      expect(find.text('Other · 500 litres'), findsOneWidget);
       await done(t);
     });
 

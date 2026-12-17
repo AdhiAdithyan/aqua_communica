@@ -68,78 +68,6 @@ class SiteSettings {
   };
 }
 
-/// The physical tank at a site. Information only: levels and alerts do not
-/// depend on it. Every field is optional.
-class TankInfo {
-  const TankInfo({this.type, this.heightCm, this.capacityL, this.sensorCount});
-
-  /// A key of [types].
-  final String? type;
-  final int? heightCm, capacityL;
-
-  /// Level probes fitted in the tank, 1–4 (R1–R4).
-  final int? sensorCount;
-
-  static const types = {
-    'overhead': 'Overhead tank',
-    'underground': 'Underground tank / sump',
-    'ground': 'Ground-level tank',
-    'other': 'Other',
-  };
-  static const maxSensors = 4;
-
-  bool get isEmpty =>
-      type == null &&
-      heightCm == null &&
-      capacityL == null &&
-      sensorCount == null;
-
-  static String? heightError(int? cm) => cm != null && (cm < 10 || cm > 3000)
-      ? 'Tank height must be 10–3000 cm.'
-      : null;
-
-  static String? capacityError(int? l) => l != null && (l < 1 || l > 1000000)
-      ? 'Capacity must be 1–1000000 litres.'
-      : null;
-
-  /// First problem, or null when the values are in range.
-  String? validate() {
-    if (type != null && !types.containsKey(type)) return 'Unknown tank type.';
-    final n = sensorCount;
-    if (n != null && (n < 1 || n > maxSensors)) {
-      return 'Number of sensors must be 1–$maxSensors.';
-    }
-    return heightError(heightCm) ?? capacityError(capacityL);
-  }
-
-  /// One line for the site page, or null when nothing is set.
-  String? get summary => isEmpty
-      ? null
-      : [
-          if (type != null) types[type] ?? type!,
-          if (heightCm != null) '$heightCm cm high',
-          if (capacityL != null) '$capacityL litres',
-          if (sensorCount != null)
-            '$sensorCount ${sensorCount == 1 ? 'sensor' : 'sensors'}',
-        ].join(' · ');
-
-  factory TankInfo.fromJson(Map? j) => j == null
-      ? const TankInfo()
-      : TankInfo(
-          type: j['type'] as String?,
-          heightCm: (j['heightCm'] as num?)?.toInt(),
-          capacityL: (j['capacityL'] as num?)?.toInt(),
-          sensorCount: (j['sensorCount'] as num?)?.toInt(),
-        );
-
-  Map<String, dynamic> toJson() => {
-    'type': type,
-    'heightCm': heightCm,
-    'capacityL': capacityL,
-    'sensorCount': sensorCount,
-  };
-}
-
 class CustomerSite {
   CustomerSite({
     required this.siteId,
@@ -156,8 +84,13 @@ class CustomerSite {
   final TankInfo tank;
 
   /// For the tank screens, which take a [Site].
-  Site get asSite =>
-      Site(siteId: siteId, name: name, location: location, devices: devices);
+  Site get asSite => Site(
+    siteId: siteId,
+    name: name,
+    location: location,
+    devices: devices,
+    tank: tank,
+  );
 
   /// Classes a working tank needs. The Gateway is optional: a Receiver can
   /// take the TX directly and upload itself (Receiver profile path 1, phone
@@ -546,6 +479,12 @@ class FakeStaffApi implements StaffApi {
               SiteDevice(uid: '30000001', cls: 'GW'),
               SiteDevice(uid: '50000001', cls: 'RX'),
             ],
+            tank: const TankInfo(
+              type: 'overhead',
+              heightCm: 150,
+              capacityL: 1000,
+              sensorCount: 4,
+            ),
           ),
         ],
         [
@@ -580,6 +519,12 @@ class FakeStaffApi implements StaffApi {
               SiteDevice(uid: '20000002', cls: 'GW'),
               SiteDevice(uid: '50000002', cls: 'RX'),
             ],
+            tank: const TankInfo(
+              type: 'underground',
+              heightCm: 250,
+              capacityL: 10000,
+              sensorCount: 4,
+            ),
             settings: const SiteSettings(pumpMaxRunMin: 45),
           ),
         ],

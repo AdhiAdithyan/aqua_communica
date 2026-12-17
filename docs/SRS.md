@@ -105,7 +105,7 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 
 | Id | Requirement |
 |---|---|
-| F-TANK-1 | The Tanks tab shall list each site the user may see, with its level band and pump state. Customers see only their own account's sites. |
+| F-TANK-1 | The Tanks tab shall list each site the user may see, with its tank type, height, capacity and number of sensors (those that are set), level band and pump state. Customers see only their own account's sites. |
 | F-TANK-2 | The live tank screen shall show the reported level band (0 %, 25 %, 50 %, 75 %, 100 % steps), inflow, battery, data age and the uploading device. |
 | F-TANK-3 | A level older than 600 s, or in state `COMM_LOSS` or `WAIT_FRESH`, shall show grey "No data". A sensor fault shall show as such. |
 | F-TANK-4 | Level and alerts shall refresh every 30 s after the previous answer. |
@@ -135,7 +135,7 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 |---|---|
 | F-SITE-1 | Staff shall list and search their allocated customers. |
 | F-SITE-2 | The customer page (staff) and the Home tab (customers) shall show contact details, sites with device completeness, and app users. |
-| F-SITE-3 | Users with edit rights shall add and rename sites, and record the tank type, height (cm), capacity (litres) and number of sensors (1–4), all optional. One site is one tank; a location may have several tanks, and the customer page and Home tab shall group sites by location. |
+| F-SITE-3 | Users with edit rights shall add and rename sites, and record the tank type, capacity (litres) and number of sensors (1–4), all required, and the height (cm), optional. One site is one tank; a location may have several tanks, and the customer page and Home tab shall group sites by location. |
 | F-SITE-4 | Users with edit rights shall assign a registered device to a site by serial number and type, replace it with a new registered device of the same class that is on no site (on every tank that shares it), and remove it. A site takes at most one TX, one GW and one RX; repeaters and pump controllers are not limited. Sites of one customer may share a Gateway or a repeater; a TX, RX or pump controller belongs to one site. A site is complete, and its live tank opens, once it has a TX and an RX. |
 | F-SITE-5 | Users with edit rights shall set the pump run limit (5–120 min), the low-water alert (off, 25 %, 50 %) and the offline alert delay (10–120 min). Out-of-range stored values shall be flagged. |
 | F-SITE-6 | Users with family rights shall add a family member by name and email and remove family members. The account holder cannot be removed. |
