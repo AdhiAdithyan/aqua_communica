@@ -42,7 +42,7 @@ If the result does not come in time, check the pump state before pressing again.
 ### Add a site
 1. **Home** → **Add site**.
 2. Enter a tank or site name (for example "Garden tank") and a place (optional).
-3. Choose the tank type, enter the capacity in litres and choose the number of sensors (1–4). All three are required. If you know it, also enter the height (cm). Then tap **Add**.
+3. Choose the tank type (for **Other**, type what kind of tank it is), enter the capacity in litres and choose the number of sensors (1–4). All three are required. If you know it, also enter the height (cm). Then tap **Add**.
 
 For another tank at the same place, tap **Add tank** next to the place name. Each tank needs its own Transmitter and Receiver. Tanks can share a Gateway or repeater: open the second tank and tap **Use another tank's device**.
 

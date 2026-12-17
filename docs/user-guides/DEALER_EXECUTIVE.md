@@ -29,7 +29,7 @@ A customer account is turned away with "This is a customer account. Please use t
 ## 4. Set up a customer at their place
 
 ### 4.1 Add the site
-Customer → **Add site** → tank or site name, place (optional), tank type, capacity (litres), number of sensors (1–4) and height (cm, optional) → **Add**.
+Customer → **Add site** → tank or site name, place (optional), tank type (for **Other**, type what kind of tank it is), capacity (litres), number of sensors (1–4) and height (cm, optional) → **Add**.
 
 For another tank at the same place, tap **Add tank** next to the place name. Each tank needs its own Transmitter and Receiver. Tanks can share a Gateway or repeater: open the second tank and tap **Use another tank's device**.
 
