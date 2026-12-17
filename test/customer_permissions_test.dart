@@ -297,6 +297,45 @@ void main() {
       await done(t);
     });
 
+    testWidgets('Other asks for the tank type in own words', (t) async {
+      final staff = FakeStaffApi();
+      await boot(t, 'customer@x.in', staffApi: staff);
+      final own = find.byKey(const Key('tankTypeName'));
+      Future<void> choose(String type) async {
+        await tap(t, find.byKey(const Key('tankType')));
+        await tap(t, find.text(type).last);
+      }
+
+      await tap(t, find.byKey(const Key('addSite')));
+      await t.enterText(find.byKey(const Key('siteName')), 'Roof');
+      await tap(t, find.byKey(const Key('dialogSave')));
+      expect(find.text('Choose the tank type.'), findsOneWidget);
+      expect(own, findsNothing);
+      await choose('Other');
+      expect(find.text('Choose the tank type.'), findsNothing);
+      await t.enterText(find.byKey(const Key('tankCapacity')), '500');
+      await tap(t, find.byKey(const Key('tankSensors')));
+      await tap(t, find.text('2').last);
+      await t.enterText(own, '  ');
+      await tap(t, find.byKey(const Key('dialogSave')));
+      expect(find.text('Enter the tank type.'), findsOneWidget);
+      await t.enterText(own, ' Fibre tank ');
+      await tap(t, find.byKey(const Key('dialogSave')));
+      const line = 'Fibre tank · 500 litres · 2 sensors';
+      expect(find.text(line), findsOneWidget);
+
+      // Edit starts with the words; a listed type drops them.
+      await tap(t, find.text('Roof'));
+      await tap(t, find.byKey(const Key('editSite')));
+      expect(t.widget<TextFormField>(own).controller!.text, 'Fibre tank');
+      await choose('Overhead tank');
+      expect(own, findsNothing);
+      await tap(t, find.byKey(const Key('dialogSave')));
+      final tank = staff.demoAccountSites.last.tank;
+      expect((tank.type, tank.typeName), ('overhead', null));
+      await done(t);
+    });
+
     testWidgets('both tank lists show the tank details that are set', (
       t,
     ) async {

@@ -125,10 +125,19 @@ class SiteDevice {
 /// depend on it. The Add and Edit site forms require all but the
 /// height; sites saved before that may lack the others.
 class TankInfo {
-  const TankInfo({this.type, this.heightCm, this.capacityL, this.sensorCount});
+  const TankInfo({
+    this.type,
+    this.typeName,
+    this.heightCm,
+    this.capacityL,
+    this.sensorCount,
+  });
 
   /// A key of [types].
   final String? type;
+
+  /// The user's own words for a tank of type `other`.
+  final String? typeName;
   final int? heightCm, capacityL;
 
   /// Level probes fitted in the tank, 1–4 (R1–R4).
@@ -140,6 +149,8 @@ class TankInfo {
     'ground': 'Ground-level tank',
     'other': 'Other',
   };
+  static const otherType = 'other';
+  static const maxTypeName = 40;
   static const maxSensors = 4;
 
   bool get isEmpty =>
@@ -159,6 +170,9 @@ class TankInfo {
   /// First problem, or null when the values are in range.
   String? validate() {
     if (type != null && !types.containsKey(type)) return 'Unknown tank type.';
+    if ((typeName?.length ?? 0) > maxTypeName) {
+      return 'The tank type must be $maxTypeName characters or less.';
+    }
     final n = sensorCount;
     if (n != null && (n < 1 || n > maxSensors)) {
       return 'Number of sensors must be 1–$maxSensors.';
@@ -170,7 +184,7 @@ class TankInfo {
   String? get summary => isEmpty
       ? null
       : [
-          if (type != null) types[type] ?? type!,
+          if (type != null) typeName ?? types[type] ?? type!,
           if (heightCm != null) '$heightCm cm high',
           if (capacityL != null) '$capacityL litres',
           if (sensorCount != null)
@@ -181,13 +195,20 @@ class TankInfo {
       ? const TankInfo()
       : TankInfo(
           type: j['type'] as String?,
+          typeName: j['type'] == otherType ? _text(j['typeName']) : null,
           heightCm: (j['heightCm'] as num?)?.toInt(),
           capacityL: (j['capacityL'] as num?)?.toInt(),
           sensorCount: (j['sensorCount'] as num?)?.toInt(),
         );
 
+  static String? _text(Object? v) {
+    final s = '${v ?? ''}'.trim();
+    return s.isEmpty ? null : s;
+  }
+
   Map<String, dynamic> toJson() => {
     'type': type,
+    'typeName': typeName,
     'heightCm': heightCm,
     'capacityL': capacityL,
     'sensorCount': sensorCount,

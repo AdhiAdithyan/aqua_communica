@@ -43,6 +43,7 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 // TankInfo: information only; type, capacityL and sensorCount are required when a site is added or edited; heightCm may be null
 {
   "type": "overhead",    // overhead, underground, ground or other
+  "typeName": null,      // the user's own words, up to 40 characters; required when type is "other", else null
   "heightCm": 150,       // 10–3000
   "capacityL": 1000,     // 1–1000000
   "sensorCount": 4       // 1–4 level probes (R1–R4)
@@ -68,8 +69,8 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 | `GET /customers` | | `{"items": [Customer]}` or `[Customer]` | Only the caller's allocated customers |
 | `GET /customers/{id}` | | `Customer` | |
 | `GET /customers/me` | | `Customer` | Customers only: the caller's own account. For a `child_user`, the account they belong to |
-| `POST /customers/{id}/sites` | `{"name", "location"?, "tank"}` | `CustomerSite` (201) | Name is required. 400 if the tank type, capacity or number of sensors is missing, or a tank value is out of range. One site is one tank: a location with several tanks has several sites with the same `location` |
-| `PATCH /sites/{siteId}` | `{"name", "location", "tank"}` | `CustomerSite` | `location: null` clears it; a null field in `tank` clears that field. 400 if the tank type, capacity or number of sensors is missing, or a tank value is out of range |
+| `POST /customers/{id}/sites` | `{"name", "location"?, "tank"}` | `CustomerSite` (201) | Name is required. 400 if the tank type (or `typeName` for `other`), capacity or number of sensors is missing, or a tank value is out of range. One site is one tank: a location with several tanks has several sites with the same `location` |
+| `PATCH /sites/{siteId}` | `{"name", "location", "tank"}` | `CustomerSite` | `location: null` clears it; a null field in `tank` clears that field. 400 if the tank type (or `typeName` for `other`), capacity or number of sensors is missing, or a tank value is out of range |
 | `POST /sites/{siteId}/devices` | `{"serial_number", "device_type"}` | `SiteDevice` (201) | See the device rules below |
 | `POST /sites/{siteId}/devices` | `{"uid"}` | `SiteDevice` (201) | Shares a Gateway or repeater already on another of the same customer's sites. 404 if the customer has no such device |
 | `PUT /sites/{siteId}/devices/{uid}` | `{"serial_number", "device_type"}` | `SiteDevice` (200) | Replaces device `uid` with a new one, see the replacement rules below |

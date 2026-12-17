@@ -143,10 +143,14 @@ void main() {
     const tank = TankInfo(type: 'overhead', heightCm: 150, capacityL: 1000);
     final site = await api.addSite('C1', name: 'A', tank: tank);
     expect(site.tank.toJson(), tank.toJson());
+    const own = TankInfo(type: 'other', typeName: 'Fibre tank');
+    expect(TankInfo.fromJson(own.toJson()).summary, 'Fibre tank');
+    expect(const TankInfo(type: 'other').summary, 'Other');
     await api.addSite('C1', name: 'B');
     await api.updateSite('S1', name: 'A', tank: const TankInfo());
     const none = {
       'type': null,
+      'typeName': null,
       'heightCm': null,
       'capacityL': null,
       'sensorCount': null,
@@ -157,6 +161,7 @@ void main() {
         'tank': {
           ...none,
           'type': 'overhead',
+          'typeName': null,
           'heightCm': 150,
           'capacityL': 1000,
         },
