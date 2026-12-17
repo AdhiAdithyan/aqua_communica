@@ -17,7 +17,7 @@ class _Repo extends FakeAuthRepository {
   final asked = <String>[], reset = <String>[];
   final replaced = <String?>[];
   final replacedAt = <String>[];
-  ApiError? error, resetError, replaceError;
+  ApiError? error, resetError, replaceError, detailsError;
 
   @override
   Future<CreatedDevice> createDevice(
@@ -28,6 +28,12 @@ class _Repo extends FakeAuthRepository {
     replaced.add(previous?.serialNumber);
     if (error != null) throw error!;
     return super.createDevice(deviceType, previous: previous);
+  }
+
+  @override
+  Future<RegisteredDevice> deviceDetails(String serialNumber) {
+    if (detailsError != null) throw detailsError!;
+    return super.deviceDetails(serialNumber);
   }
 
   @override
@@ -508,6 +514,37 @@ void main() {
       await _tap(t, find.byKey(const Key('confirm')));
       expect(repo.reset, [serial]);
       expect(find.textContaining('old device is cleared too'), findsNothing);
+    });
+
+    testWidgets('a replaced device cannot get its details changed', (t) async {
+      final repo = _Repo();
+      await start(t, repo, DummyActivationLink(), 'replaceDevice');
+      await _tap(t, find.textContaining('Medium signal'));
+      await _tap(t, run);
+      await _tap(t, find.byType(BackButton));
+      await _tap(t, find.byKey(const Key('giveLife')));
+      await _tap(t, find.byKey(const Key('type-gateway')));
+
+      await _tap(t, find.textContaining('Strong signal')); // the old one
+      await _tap(t, create);
+      expect(find.textContaining('This device was replaced'), findsOneWidget);
+      expect(enabled(t), isFalse);
+
+      // The device in use can be changed, but not while the server is silent.
+      await _tap(t, find.textContaining('Medium signal'));
+      await _tap(t, create);
+      expect(find.textContaining('This device was replaced'), findsNothing);
+      repo.detailsError = ApiError('No connection.');
+      await _tap(t, find.text('Change details'));
+      await _tap(t, find.byKey(const Key('confirmChange')));
+      expect(find.text('No connection.'), findsOneWidget);
+      expect(repo.asked, hasLength(1));
+
+      // A number that is not registered any more is free to go.
+      repo.detailsError = ApiError('Not registered.', status: 404);
+      await _tap(t, find.text('Change details'));
+      await _tap(t, find.byKey(const Key('confirmChange')));
+      expect(repo.asked, hasLength(2));
     });
 
     testWidgets('resetting the new device clears the old one first', (t) async {

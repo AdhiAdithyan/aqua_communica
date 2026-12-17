@@ -33,6 +33,10 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   /// What the chosen device already holds, shown before it is changed.
   CreatedDevice? _previous;
 
+  /// The chosen device was replaced: its number belongs to another device now,
+  /// so changing its details would delete the number of that one.
+  bool _replaced = false;
+
   /// Set once the server has used up a number: from then on only writing is
   /// tried again, never creating.
   CreatedDevice? _created;
@@ -76,6 +80,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
       _found = null;
       _device = null;
       _previous = null;
+      _replaced = false;
       _created = null;
       _given = null;
       _busy = _Busy.scan;
@@ -116,14 +121,14 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         if (!mounted) return;
         // Not the details the user has seen and confirmed: show them first.
         final seen = _previous;
-        if (held != null && (seen == null || !held.matches(seen))) {
-          setState(() => _previous = held);
-          return;
+        setState(() => _previous = held);
+        if (held != null) {
+          final replaced = await _wasReplaced(held, device);
+          if (!mounted) return;
+          setState(() => _replaced = replaced);
+          if (replaced || seen == null || !held.matches(seen)) return;
         }
-        setState(() {
-          _previous = held;
-          _busy = _Busy.create;
-        });
+        setState(() => _busy = _Busy.create);
       }
       final created =
           _created ??
@@ -166,6 +171,21 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
       );
     } finally {
       if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  /// Asks the server whether another device took over the number [held] by
+  /// [device]. Fails when the server cannot say: then nothing is changed.
+  Future<bool> _wasReplaced(CreatedDevice held, NearbyDevice device) async {
+    try {
+      final registered = await ref
+          .read(authRepositoryProvider)
+          .deviceDetails(held.serialNumber);
+      return registered.isReplaced(device.address);
+    } on ApiError catch (e) {
+      // Not registered any more: no other device uses the number.
+      if (e.status == 404) return false;
+      rethrow;
     }
   }
 
@@ -293,6 +313,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
                         _found = null;
                         _device = null;
                         _previous = null;
+                        _replaced = false;
                         _busy = null;
                         _error = null;
                       }),
@@ -336,6 +357,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
                             : () => setState(() {
                                 _device = d;
                                 _previous = null;
+                                _replaced = false;
                                 _error = null;
                               }),
                       ),
@@ -350,12 +372,22 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
                 ],
                 if ((_previous, created) case (final held?, null)) ...[
                   const SectionHeader('3. Details on the device'),
-                  const NoteBox(
-                    'This device already has details. Check them. Change them '
-                    'only if the device must get a new serial number.',
-                    icon: Icons.info_outline,
-                    tone: Tone.warning,
-                  ),
+                  if (_replaced)
+                    NoteBox(
+                      'This device was replaced. Serial number '
+                      '${held.serialNumber} belongs to another device now, so '
+                      'the details cannot be changed here. Clear this device '
+                      'with Reset Device first, then give it life.',
+                      icon: Icons.block,
+                      tone: Tone.error,
+                    )
+                  else
+                    const NoteBox(
+                      'This device already has details. Check them. Change '
+                      'them only if the device must get a new serial number.',
+                      icon: Icons.info_outline,
+                      tone: Tone.warning,
+                    ),
                   const SizedBox(height: 8),
                   AquaCard(child: IdentityDetails(held)),
                 ],
@@ -385,7 +417,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
                 else if (type != null)
                   FilledButton(
                     key: const Key('createDevice'),
-                    onPressed: _device == null || _busy != null
+                    onPressed: _device == null || _busy != null || _replaced
                         ? null
                         : _create,
                     child: Text(switch (_busy) {
