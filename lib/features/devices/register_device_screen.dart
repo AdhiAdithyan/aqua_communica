@@ -5,6 +5,7 @@ import '../../data/label_printer.dart';
 import '../../data/providers.dart';
 import '../common/theme.dart';
 import '../common/widgets.dart';
+import 'device_service_screen.dart';
 import 'give_life_screen.dart';
 import 'given_devices_screen.dart';
 import 'printer_screen.dart';
@@ -57,6 +58,22 @@ class RegisterDeviceScreen extends ConsumerWidget {
                 MaterialPageRoute<void>(builder: (_) => const GiveLifeScreen()),
               ),
             ),
+            for (final (action, icon) in const [
+              (DeviceAction.reset, Icons.restart_alt),
+              (DeviceAction.replace, Icons.swap_horiz),
+            ]) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: Key('${action.name}Device'),
+                icon: Icon(icon),
+                label: Text(action.title),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => DeviceServiceScreen(action),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             OutlinedButton.icon(
               key: const Key('completedDevices'),

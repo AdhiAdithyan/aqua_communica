@@ -6,10 +6,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../ble/device_activation.dart';
 import '../core/config.dart';
 
-/// A device that confirmed its identity ("Give Life To Device").
+/// A device that confirmed its identity (Give Life or Replace device).
 class GivenDevice {
-  const GivenDevice(this.identity, this.at);
+  const GivenDevice(this.identity, this.at, {this.previous});
   final CreatedDevice identity;
+
+  /// What the device held before, when its details were changed.
+  final CreatedDevice? previous;
 
   /// When the device confirmed.
   final DateTime at;
@@ -17,11 +20,16 @@ class GivenDevice {
   Map<String, dynamic> toJson() => {
     'identity': identity.toJson(),
     'at': at.toUtc().toIso8601String(),
+    if (previous != null) 'previous': previous!.toJson(),
   };
 
   factory GivenDevice.fromJson(Map j) => GivenDevice(
     CreatedDevice.fromJson(j['identity'] as Map),
     DateTime.parse(j['at'] as String).toLocal(),
+    previous: switch (j['previous']) {
+      final Map p => CreatedDevice.fromJson(p),
+      _ => null,
+    },
   );
 }
 

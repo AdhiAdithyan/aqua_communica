@@ -77,6 +77,9 @@ aqua_communica/
 │       │   └── receiver_config_screen.dart  Receiver pump mode over Bluetooth (CONFIG 0x03)
 │       ├── devices/
 │       │   ├── register_device_screen.dart  Production: register one device
+│       │   ├── give_life_screen.dart   Read, create or change, write, read back
+│       │   ├── device_service_screen.dart   Reset Device and Replace device
+│       │   ├── device_choice.dart      Choice row, signal and error texts
 │       ├── license/               Staff app: license screen, company registration, Account card
 │       ├── account/account_screen.dart    Profile, role, server, license (staff), demo note, log out
 │       └── common/

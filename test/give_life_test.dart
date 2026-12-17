@@ -13,14 +13,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Repo extends FakeAuthRepository {
-  final asked = <String>[];
-  ApiError? error;
+  final asked = <String>[], reset = <String>[];
+  final replaced = <String?>[];
+  ApiError? error, resetError;
 
   @override
-  Future<CreatedDevice> createDevice(String deviceType) {
+  Future<CreatedDevice> createDevice(
+    String deviceType, {
+    CreatedDevice? previous,
+  }) {
     asked.add(deviceType);
+    replaced.add(previous?.serialNumber);
     if (error != null) throw error!;
-    return super.createDevice(deviceType);
+    return super.createDevice(deviceType, previous: previous);
+  }
+
+  @override
+  Future<void> resetDevice(CreatedDevice identity) {
+    if (resetError != null) throw resetError!;
+    reset.add(identity.serialNumber);
+    return super.resetDevice(identity);
   }
 }
 
@@ -64,6 +76,26 @@ class _Printer implements LabelPrinter {
   }
 }
 
+/// Answers with another device's details once [wrong] is set.
+class _WrongDevice extends DummyActivationLink {
+  bool wrong = false;
+  int clears = 0;
+
+  @override
+  Future<CreatedDevice?> readIdentity(NearbyDevice device) async {
+    final held = await super.readIdentity(device);
+    return !wrong || held == null
+        ? held
+        : CreatedDevice.fromJson({...held.toJson(), 'sl_no': 'OTHER1'});
+  }
+
+  @override
+  Future<void> clearIdentity(NearbyDevice device) {
+    clears++;
+    return super.clearIdentity(device);
+  }
+}
+
 Future<_Printer> _open(
   WidgetTester t,
   _Repo repo,
@@ -71,7 +103,7 @@ Future<_Printer> _open(
   GivenDeviceStore? store,
 }) async {
   final printer = _Printer();
-  t.view.physicalSize = const Size(1080, 4000);
+  t.view.physicalSize = const Size(1080, 6000);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
   await t.pumpWidget(
@@ -95,9 +127,10 @@ Future<_Printer> _open(
 Future<void> _tap(WidgetTester t, Finder f) async {
   await t.tap(f);
   await t.pumpAndSettle();
-  // The simulated server and device answer within 2 s.
-  await t.pump(const Duration(seconds: 1));
-  await t.pump(const Duration(seconds: 1));
+  // The simulated server and device answer within 6 s.
+  for (var i = 0; i < 6; i++) {
+    await t.pump(const Duration(seconds: 1));
+  }
   await t.pumpAndSettle();
 }
 
@@ -124,7 +157,6 @@ void main() {
     await _tap(t, find.textContaining('Strong signal'));
     await _tap(t, create);
     expect(repo.asked, ['gateway']);
-    await _tap(t, find.byType(BackButton)); // printer page
     expect(find.text('On the device'), findsOneWidget);
     expect(find.text('SILBTGW0001'), findsOneWidget);
     // The finished device no longer shows as blank.
@@ -149,7 +181,6 @@ void main() {
     await _tap(t, find.text('Stay'));
 
     await _tap(t, find.text('Send again'));
-    await _tap(t, find.byType(BackButton)); // printer page
     expect(find.text('On the device'), findsOneWidget);
     expect(repo.asked, hasLength(1));
   });
@@ -175,13 +206,14 @@ void main() {
     expect(repo.asked, isEmpty);
   });
 
-  testWidgets('every finished device prints; the printer is asked once', (
-    t,
-  ) async {
+  testWidgets('prints only on a tap; the printer is asked once', (t) async {
     final printer = await _open(t, _Repo(), DummyActivationLink());
     await _tap(t, find.byKey(const Key('type-transmitter')));
     await _tap(t, find.textContaining('Strong signal'));
     await _tap(t, create);
+    expect(find.text('On the device'), findsOneWidget);
+    expect(printer.sent, isEmpty);
+    await _tap(t, find.byKey(const Key('printLabel')));
     // Printer A is paired already: listed once, not again as found.
     expect(find.text('Printer A'), findsOneWidget);
     // The likely printer comes before other devices.
@@ -203,6 +235,8 @@ void main() {
     await _tap(t, find.text('Next device'));
     await _tap(t, find.textContaining('Medium signal'));
     await _tap(t, create);
+    expect(printer.sent, hasLength(1));
+    await _tap(t, find.byKey(const Key('printLabel')));
     expect(printer.sent, hasLength(2));
     expect(printer.sent.last.$2, contains('SILBTTX0002'));
   });
@@ -216,6 +250,7 @@ void main() {
     await _tap(t, find.byKey(const Key('type-transmitter')));
     await _tap(t, find.textContaining('Strong signal'));
     await _tap(t, create);
+    await _tap(t, find.byKey(const Key('printLabel')));
     expect(find.text('Printer is off'), findsOneWidget);
     expect(find.text('On the device'), findsOneWidget);
     printer.broken = false;
@@ -230,6 +265,7 @@ void main() {
     await _tap(t, find.byKey(const Key('type-transmitter')));
     await _tap(t, find.textContaining('Strong signal'));
     await _tap(t, create);
+    await _tap(t, find.byKey(const Key('printLabel')));
     expect(find.text('Open settings'), findsOneWidget);
     await _tap(t, find.byType(BackButton));
     expect(find.text('On the device'), findsOneWidget);
@@ -270,7 +306,150 @@ void main() {
     await _tap(t, find.textContaining('Gateway ·'));
     expect(find.text('4821'), findsOneWidget);
     await _tap(t, find.byKey(const Key('printLabel')));
-    expect(printer.sent, hasLength(2));
+    expect(printer.sent, hasLength(1));
+  });
+
+  testWidgets('a device with details: shown, confirmed, then changed', (
+    t,
+  ) async {
+    final repo = _Repo();
+    final printer = await _open(t, repo, DummyActivationLink());
+    printer._chosen = const PrinterDevice('00:11', 'Printer A');
+    await _tap(t, find.byKey(const Key('type-gateway')));
+    await _tap(t, find.textContaining('Strong signal'));
+    await _tap(t, create);
+    await _tap(t, find.text('Next device'));
+    await _tap(t, find.textContaining('SILBTGW0001 ·'));
+    await _tap(t, create);
+    expect(find.text('3. Details on the device'), findsOneWidget);
+    expect(find.text('10000001'), findsOneWidget);
+    expect(repo.asked, hasLength(1)); // no number used up yet
+
+    await _tap(t, find.text('Change details'));
+    await _tap(t, find.text('Keep'));
+    expect(repo.asked, hasLength(1));
+    await _tap(t, find.text('Change details'));
+    await _tap(t, find.byKey(const Key('confirmChange')));
+    expect(repo.replaced.first, isNull);
+    expect(repo.replaced.last, endsWith('0001'));
+    expect(find.text('Current details'), findsOneWidget);
+    expect(find.text('10000002'), findsOneWidget);
+    expect(find.text('Previous details'), findsOneWidget);
+    expect(find.text('10000001'), findsOneWidget);
+
+    await _tap(t, find.byKey(const Key('printLabel')));
+    final paper = printer.sent.single.$2;
+    expect(
+      paper.indexOf('10000002'),
+      lessThan(paper.indexOf('PREVIOUS DETAILS')),
+    );
+    expect(
+      paper.indexOf('10000001'),
+      greaterThan(paper.indexOf('PREVIOUS DETAILS')),
+    );
+  });
+
+  group('reset and replace', () {
+    final run = find.byKey(const Key('runAction'));
+
+    /// Gives life to one gateway, then looks its serial number up.
+    Future<(String, _Printer)> start(
+      WidgetTester t,
+      _Repo repo,
+      DummyActivationLink link,
+      String button,
+    ) async {
+      final printer = await _open(t, repo, link);
+      printer._chosen = const PrinterDevice('00:11', 'Printer A');
+      await _tap(t, find.byKey(const Key('type-gateway')));
+      await _tap(t, find.textContaining('Strong signal'));
+      await _tap(t, create);
+      final serial = t
+          .widgetList<SelectableText>(find.byType(SelectableText))
+          .first
+          .data!;
+      await _tap(t, find.byType(BackButton));
+      await _tap(t, find.byKey(Key(button)));
+      await t.enterText(
+        find.byKey(const Key('serialNumber')),
+        serial.toLowerCase(),
+      );
+      await _tap(t, find.byKey(const Key('findDevice')));
+      return (serial, printer);
+    }
+
+    testWidgets('reset: clears the device, then tells the server', (t) async {
+      final repo = _Repo()..resetError = ApiError('No connection.');
+      final link = DummyActivationLink();
+      final (serial, _) = await start(t, repo, link, 'resetDevice');
+      // The only device with that name is chosen already.
+      await _tap(t, run);
+      await _tap(t, find.text('Cancel'));
+      expect(await t.runAsync(() => link.scan('SILBTGW0001')), hasLength(1));
+
+      await _tap(t, run);
+      await _tap(t, find.byKey(const Key('confirm')));
+      expect(find.text('No connection.'), findsOneWidget);
+      expect(await t.runAsync(() => link.scan('SILBTGW0001')), isEmpty);
+      // Leaving now would keep it registered: asks first.
+      await _tap(t, find.byType(BackButton));
+      await _tap(t, find.text('Stay'));
+
+      repo.resetError = null;
+      await _tap(t, find.text('Tell the server again'));
+      expect(repo.reset, [serial]);
+      expect(find.text('$serial is cleared and unregistered.'), findsOneWidget);
+      await _tap(t, find.text('Next device'));
+      await t.enterText(find.byKey(const Key('serialNumber')), serial);
+      await _tap(t, find.byKey(const Key('findDevice')));
+      expect(find.textContaining('No device is registered'), findsOneWidget);
+    });
+
+    testWidgets('reset: a device with another serial is not cleared', (
+      t,
+    ) async {
+      final link = _WrongDevice();
+      final repo = _Repo();
+      await start(t, repo, link, 'resetDevice');
+      link.wrong = true;
+      await _tap(t, run);
+      await _tap(t, find.byKey(const Key('confirm')));
+      expect(find.textContaining('Nothing was cleared'), findsOneWidget);
+      expect(link.clears, 0);
+      expect(repo.reset, isEmpty);
+    });
+
+    testWidgets('replace: a blank device gets the same details', (t) async {
+      final repo = _Repo();
+      final link = DummyActivationLink();
+      final (serial, printer) = await start(t, repo, link, 'replaceDevice');
+      // The old device is refused: it is not blank.
+      await _tap(t, find.textContaining('SILBTGW0001 ·'));
+      await _tap(t, run);
+      expect(find.textContaining('already has serial number'), findsOneWidget);
+
+      await _tap(t, find.textContaining('Weak signal'));
+      await _tap(t, run);
+      expect(find.textContaining('did not confirm'), findsOneWidget);
+      await _tap(t, find.text('Send again'));
+      expect(find.text('3. Details on the new device'), findsOneWidget);
+      expect(await t.runAsync(() => link.scan('SILBTGW0001')), hasLength(2));
+      expect(repo.asked, hasLength(1)); // no new number
+      expect(printer.sent, isEmpty);
+      await _tap(t, find.byKey(const Key('printLabel')));
+      expect(printer.sent.single.$2, contains(serial));
+    });
+
+    testWidgets('without a Bluetooth link nothing can be started', (t) async {
+      await _open(t, _Repo(), const UnavailableActivationLink());
+      await _tap(t, find.byType(BackButton));
+      await _tap(t, find.byKey(const Key('resetDevice')));
+      expect(find.textContaining('not available'), findsOneWidget);
+      expect(
+        t.widget<FilledButton>(find.byKey(const Key('findDevice'))).onPressed,
+        isNull,
+      );
+    });
   });
 
   group('label', () {

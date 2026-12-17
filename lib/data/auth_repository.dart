@@ -18,6 +18,11 @@ import 'models.dart';
 /// - POST /AQUACOMMUNICA/apk/create-parent-user/ -> new customer account
 /// - POST /AQUACOMMUNICA/apk/logout/           -> blacklists refresh
 /// - POST /AQUACOMMUNICA/apk/create-device/  -> production role only
+///
+/// Pending on the server (docs/API.md), production role only:
+/// - POST /AQUACOMMUNICA/apk/device-details/
+/// - POST /AQUACOMMUNICA/apk/recreate-device/
+/// - POST /AQUACOMMUNICA/apk/reset-device/
 abstract class AuthRepository {
   /// Creates a customer account (parent_user) without signing in. Returns the
   /// email to sign in with, as the server stored it.
@@ -46,7 +51,19 @@ abstract class AuthRepository {
   Future<List<ActivationType>> activationTypes();
 
   /// Asks the server for a new device identity. Every call uses one up.
-  Future<CreatedDevice> createDevice(String deviceType);
+  /// With [previous], the details the device holds now, the server deletes
+  /// those and creates the new ones in their place.
+  Future<CreatedDevice> createDevice(
+    String deviceType, {
+    CreatedDevice? previous,
+  });
+
+  /// The identity registered under [serialNumber].
+  Future<CreatedDevice> deviceDetails(String serialNumber);
+
+  /// Tells the server that the device holding [identity] was cleared: it
+  /// leaves its mapping and becomes unregistered (dead). Safe to repeat.
+  Future<void> resetDevice(CreatedDevice identity);
 }
 
 /// A new customer's details. Only the GST number may be empty: not every
@@ -265,18 +282,37 @@ class HttpAuthRepository implements AuthRepository {
     return types;
   }
 
-  @override
-  Future<CreatedDevice> createDevice(String deviceType) async {
-    final body = await _post('${AppConfig.apkPrefix}/create-device/', {
-      'device_type': deviceType,
-      // Whole seconds, UTC: 2026-12-16T10:30:00Z
-      'date_time':
-          '${DateTime.now().toUtc().toIso8601String().substring(0, 19)}Z',
-    });
-    final d = body['data'];
+  /// Whole seconds, UTC: 2026-12-16T10:30:00Z
+  static String _now() =>
+      '${DateTime.now().toUtc().toIso8601String().substring(0, 19)}Z';
+
+  Future<CreatedDevice> _postForDevice(String path, Object body) async {
+    final d = (await _post('${AppConfig.apkPrefix}/$path/', body))['data'];
     if (d is! Map) throw ApiError('The server sent no device details.');
     return CreatedDevice.fromJson(d);
   }
+
+  /// A path of its own for [previous]: a server without it answers 404,
+  /// instead of creating a number and silently keeping the old one.
+  @override
+  Future<CreatedDevice> createDevice(
+    String deviceType, {
+    CreatedDevice? previous,
+  }) => _postForDevice(previous == null ? 'create-device' : 'recreate-device', {
+    'device_type': deviceType,
+    'date_time': _now(),
+    if (previous != null) 'previous': previous.toJson(),
+  });
+
+  @override
+  Future<CreatedDevice> deviceDetails(String serialNumber) =>
+      _postForDevice('device-details', {'sl_no': serialNumber});
+
+  @override
+  Future<void> resetDevice(CreatedDevice identity) => _post(
+    '${AppConfig.apkPrefix}/reset-device/',
+    {'date_time': _now(), 'device': identity.toJson()},
+  );
 }
 
 /// Offline stand-in for demos and widget tests. Any email works; OTP is 1234.
@@ -461,8 +497,30 @@ class FakeAuthRepository implements AuthRepository {
 
   int _created = 0;
 
+  /// Registered devices of the demo, by serial number, until the app closes.
+  final _devices = <String, CreatedDevice>{};
+
   @override
-  Future<CreatedDevice> createDevice(String deviceType) async {
+  Future<CreatedDevice> deviceDetails(String serialNumber) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    return _devices[serialNumber.toUpperCase()] ??
+        (throw ApiError(
+          'No device is registered with this serial number.',
+          status: 404,
+        ));
+  }
+
+  @override
+  Future<void> resetDevice(CreatedDevice identity) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    _devices.remove(identity.serialNumber);
+  }
+
+  @override
+  Future<CreatedDevice> createDevice(
+    String deviceType, {
+    CreatedDevice? previous,
+  }) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     final n = '${++_created}'.padLeft(4, '0');
     final now = DateTime.now();
@@ -474,7 +532,8 @@ class FakeAuthRepository implements AuthRepository {
       'repeater_l1' => 'R1',
       _ => 'R2',
     };
-    return CreatedDevice(
+    _devices.remove(previous?.serialNumber);
+    final device = CreatedDevice(
       id: _created,
       deviceType: deviceType,
       serialNumber:
@@ -487,5 +546,6 @@ class FakeAuthRepository implements AuthRepository {
       validFrom: day,
       validTo: '${now.year + 5}${day.substring(4)}',
     );
+    return _devices[device.serialNumber] = device;
   }
 }

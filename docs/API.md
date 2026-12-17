@@ -92,7 +92,21 @@ The types for "Give Life To Device". Bearer token, no parameters. `200` `data`: 
 ### `POST /AQUACOMMUNICA/apk/create-device/` (production)
 "Give Life To Device". Body: `device_type` (transmitter, repeater_l1, repeater_l2, gateway, receiver), `date_time` (ISO 8601, sent in UTC). `201` `data`: `id, device_type, sl_no, uid, secret_code, bt_name, validity_from, validity_to, licence_check_enable`. `400` field errors in `data`; `403` not production; `409` no UID left, or number clash. Every success uses up a number, so the app never repeats this call by itself.
 
-**Pending:** the firmware's Bluetooth command that stores the identity. Until it exists, the real server's types are listed but the app stops at the scan, before a number is used up; the whole flow works with demo data only.
+**Pending:** the firmware's Bluetooth commands that read, store and clear the identity. Until they exist, the real server's types are listed but the app stops at the scan, before a number is used up; Give Life, Reset and Replace work with demo data only.
+
+### Pending on the server: change, reset and replace a device (production)
+Proposed by the app, not agreed with the server team yet. Bearer token, the usual `{success, message, data}` envelope, `403` when the role is not production. A **device** below is the `data` of `create-device/`.
+
+| Call | Body | Answer |
+|---|---|---|
+| `POST /AQUACOMMUNICA/apk/device-details/` | `sl_no` | `200` `data`: device. `404` not registered |
+| `POST /AQUACOMMUNICA/apk/recreate-device/` | `device_type`, `date_time`, `previous`: the device as read over Bluetooth | `201` `data`: the new device. In one transaction the server deletes `previous` and creates the new identity |
+| `POST /AQUACOMMUNICA/apk/reset-device/` | `date_time`, `device`: the device as read before it was cleared | `200`. The server removes the device from its mapping and marks it unregistered (dead) |
+
+- `recreate-device/`: if the answer is lost, the user may send the same `previous` again. It is deleted by then, and that must not be an error.
+- `reset-device/` must be safe to repeat: the app calls it again when the answer was lost.
+- Replace device only calls `device-details/`. The other device gets the same identity, so the mapping stays as it is and the server is not told.
+- **To decide:** after a replacement, the faulty device and the new one hold the same serial number. Resetting the faulty one would unregister the number the new one uses.
 
 ### AppUser
 ```jsonc

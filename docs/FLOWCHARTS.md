@@ -198,10 +198,31 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  A[Register tab] --> L[Give Life To Device] --> M[Choose type] --> N[Scan for its<br/>Bluetooth name] --> O[Choose device] --> P[POST apk/create-device/]
+  A[Register tab] --> L[Give Life To Device] --> M[Choose type] --> N[Scan for its<br/>Bluetooth name] --> O[Choose device] --> X[Read the device<br/>over Bluetooth]
+  X -- blank --> P[POST apk/create-device/]
+  X -- has details --> Y[Show them] --> Z{Reset and<br/>create new?}
+  Z -- Keep --> O
+  Z -- yes --> W[POST apk/recreate-device/<br/>with the previous details]
+  W -- 201 --> Q
+  W -- error --> Y
   P -- error --> O
   P -- 201 --> Q[Write identity over Bluetooth]
   Q -- no confirmation --> R[Send again, same number] --> Q
-  Q -- confirmed --> S[Save on the phone,<br/>show details] --> T[Print 2-inch label]
+  Q -- confirmed --> V2[Read the device again] --> S[Save on the phone, show current<br/>and previous details] -- Print label --> T[Print 2-inch label]
   A --> U[Completed devices] --> V[Details] --> T
+```
+
+Reset Device and Replace device (`device_service_screen.dart`):
+
+```mermaid
+flowchart TD
+  A[Enter serial number] --> B[POST apk/device-details/]
+  B -- Reset Device --> C[Scan for the device's<br/>own Bluetooth name] --> D[Confirm] --> E[Read it: same serial number?]
+  E -- no --> F[Stop, nothing cleared]
+  E -- yes --> G[Clear it, read it again] --> H[POST apk/reset-device/]
+  H -- error --> I[Tell the server again] --> H
+  H -- 200 --> J[Cleared and unregistered]
+  B -- Replace device --> K[Scan for the type's<br/>default Bluetooth name] --> L[Choose another device,<br/>read it: blank?]
+  L -- no --> M[Refused: choose a blank one]
+  L -- yes --> N[Write the same details,<br/>read it again] --> O[Save on the phone,<br/>show details] -- Print label --> P[Print 2-inch label]
 ```

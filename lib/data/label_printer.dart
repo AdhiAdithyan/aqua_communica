@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:intl/intl.dart';
 
+import '../ble/device_activation.dart' show CreatedDevice;
 import 'auth_repository.dart' show deviceTypes;
 import 'given_devices.dart';
 
@@ -148,25 +149,28 @@ final labelPrinterProvider = Provider<LabelPrinter>(
 
 /// Label rows, also shown on screen. Rows the server sent no value for are
 /// left out.
-List<(String, String)> deviceRows(GivenDevice g) {
-  final d = g.identity;
-  return [
-    ('Serial number', d.serialNumber),
-    ('Device type', deviceTypes[d.deviceType] ?? d.deviceType),
-    ('Device UID', d.uid),
-    if (d.uuid != null) ('UUID', d.uuid!),
-    ('Secret code', d.secretCode),
-    ('Bluetooth name', d.bluetoothName),
-    if (d.validFrom != null) ('Valid from', d.validFrom!),
-    if (d.validTo != null) ('Valid until', d.validTo!),
-    ('Set on', DateFormat('yyyy-MM-dd HH:mm').format(g.at)),
-  ];
-}
+List<(String, String)> identityRows(CreatedDevice d) => [
+  ('Serial number', d.serialNumber),
+  ('Device type', deviceTypes[d.deviceType] ?? d.deviceType),
+  ('Device UID', d.uid),
+  if (d.uuid != null) ('UUID', d.uuid!),
+  ('Secret code', d.secretCode),
+  ('Bluetooth name', d.bluetoothName),
+  if (d.validFrom != null) ('Valid from', d.validFrom!),
+  if (d.validTo != null) ('Valid until', d.validTo!),
+];
+
+/// [identityRows] of the current identity, and when the device got it.
+List<(String, String)> deviceRows(GivenDevice g) => [
+  ...identityRows(g.identity),
+  ('Set on', DateFormat('yyyy-MM-dd HH:mm').format(g.at)),
+];
 
 /// Characters on one line of 58 mm paper in the printer's normal font.
 const labelColumns = 32;
 
-/// ESC/POS bytes of the 2-inch printout.
+/// ESC/POS bytes of the 2-inch printout: the current details, then the
+/// previous ones when the device had any.
 Uint8List labelBytes(GivenDevice g) {
   final out = BytesBuilder();
   void cmd(List<int> b) => out.add(b);
@@ -186,19 +190,29 @@ Uint8List labelBytes(GivenDevice g) {
   cmd([0x1B, 0x45, 0]);
   cmd([0x1B, 0x61, 0]); // left
   line('-' * labelColumns);
-  for (final (title, value) in deviceRows(g).skip(1)) {
-    final gap = labelColumns - title.length - value.length;
-    if (gap > 0) {
-      line('$title${' ' * gap}$value');
-    } else {
-      line('$title:');
-      for (var i = 0; i < value.length; i += labelColumns) {
-        final end = i + labelColumns;
-        line(value.substring(i, end < value.length ? end : value.length));
+  void rows(Iterable<(String, String)> all) {
+    for (final (title, value) in all) {
+      final gap = labelColumns - title.length - value.length;
+      if (gap > 0) {
+        line('$title${' ' * gap}$value');
+      } else {
+        line('$title:');
+        for (var i = 0; i < value.length; i += labelColumns) {
+          final end = i + labelColumns;
+          line(value.substring(i, end < value.length ? end : value.length));
+        }
       }
     }
+    line('-' * labelColumns);
   }
-  line('-' * labelColumns);
+
+  final previous = g.previous;
+  if (previous != null) line('CURRENT DETAILS');
+  rows(deviceRows(g).skip(1));
+  if (previous != null) {
+    line('PREVIOUS DETAILS (NOT VALID)');
+    rows(identityRows(previous));
+  }
   cmd([0x1B, 0x64, 3]); // feed past the tear bar
   return out.toBytes();
 }

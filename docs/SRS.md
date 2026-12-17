@@ -159,7 +159,10 @@ Each requirement has an id. "Shall" is required; "should" is desired.
 | Id | Requirement |
 |---|---|
 | F-REG-1 | Production shall give life to a blank device: choose the type, choose a device found by that type's default Bluetooth name, create its identity on the server and write it to the device. A failed write shall be repeated with the same identity. The types come from `apk/device-types/`; types that share a Bluetooth name shall be pointed out. Demo data only beyond the type list until the Bluetooth command exists. |
-| F-REG-3 | After a device confirms, the app shall print its details on a 2-inch (58 mm) ESC/POS Bluetooth printer (Android). The app itself shall find and pair the printer. A printer error shall not affect the device. |
+| F-REG-5 | Before creating an identity, the app shall read the device. A blank device gets a new identity. A device with details shall show them, and get new ones only after the user confirms; the server receives the previous details with the request and deletes them. After writing, the app shall read the device again and show what it holds. |
+| F-REG-6 | **Reset Device:** production shall enter a serial number; the app shall get its details from the server, find the device by its Bluetooth name, clear it after a confirmation, and then tell the server to unregister it. A device with another serial number shall not be cleared. A failed server call shall be repeated without clearing again. Demo data only until the server and Bluetooth calls exist. |
+| F-REG-7 | **Replace device:** production shall enter a serial number; the app shall get its details from the server and write them to another, blank device. Demo data only until the server and Bluetooth calls exist. |
+| F-REG-3 | When the user taps Print label, the app shall print the device's details, and its previous details if they were changed, on a 2-inch (58 mm) ESC/POS Bluetooth printer (Android). The app itself shall find and pair the printer. A printer error shall not affect the device. |
 | F-REG-4 | Production shall see every device completed on this phone, filtered by device type and by search, with all its details, and print it again. |
 | F-REG-2 | The app shall offer no manual entry and no sheet import of devices. |
 
