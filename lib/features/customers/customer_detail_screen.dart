@@ -257,6 +257,11 @@ class _SiteCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(site.name, style: t.titleMedium),
+                if (site.tank.summary case final tank?)
+                  Text(
+                    tank,
+                    style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
+                  ),
                 Text(
                   site.devices.isEmpty
                       ? 'No devices'

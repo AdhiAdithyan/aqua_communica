@@ -132,7 +132,8 @@ Customers see only their own account's sites and alerts; staff see their allocat
 ```jsonc
 // Site
 {"siteId": "S1", "name": "Home – overhead tank", "location": "Thrissur",
- "devices": [{"uid": "10000001", "cls": "TX", "type": "transmitter", "name": "SN-TX-1001"}]}
+ "devices": [{"uid": "10000001", "cls": "TX", "type": "transmitter", "name": "SN-TX-1001"}],
+ "tank": {"type": "overhead", "heightCm": 150, "capacityL": 1000, "sensorCount": 4}}   // shown in the tank list; may be missing on older sites
 
 // TankLevel
 {"tx": "10000001", "lvl": 50, "flow": false, "patFault": false, "lowAlarm": false,

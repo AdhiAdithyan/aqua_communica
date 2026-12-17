@@ -121,16 +121,91 @@ class SiteDevice {
   );
 }
 
+/// The physical tank at a site. Information only: levels and alerts do not
+/// depend on it. The Add and Edit site forms require all but the
+/// height; sites saved before that may lack the others.
+class TankInfo {
+  const TankInfo({this.type, this.heightCm, this.capacityL, this.sensorCount});
+
+  /// A key of [types].
+  final String? type;
+  final int? heightCm, capacityL;
+
+  /// Level probes fitted in the tank, 1–4 (R1–R4).
+  final int? sensorCount;
+
+  static const types = {
+    'overhead': 'Overhead tank',
+    'underground': 'Underground tank / sump',
+    'ground': 'Ground-level tank',
+    'other': 'Other',
+  };
+  static const maxSensors = 4;
+
+  bool get isEmpty =>
+      type == null &&
+      heightCm == null &&
+      capacityL == null &&
+      sensorCount == null;
+
+  static String? heightError(int? cm) => cm != null && (cm < 10 || cm > 3000)
+      ? 'Tank height must be 10–3000 cm.'
+      : null;
+
+  static String? capacityError(int? l) => l != null && (l < 1 || l > 1000000)
+      ? 'Capacity must be 1–1000000 litres.'
+      : null;
+
+  /// First problem, or null when the values are in range.
+  String? validate() {
+    if (type != null && !types.containsKey(type)) return 'Unknown tank type.';
+    final n = sensorCount;
+    if (n != null && (n < 1 || n > maxSensors)) {
+      return 'Number of sensors must be 1–$maxSensors.';
+    }
+    return heightError(heightCm) ?? capacityError(capacityL);
+  }
+
+  /// One line for the site page, or null when nothing is set.
+  String? get summary => isEmpty
+      ? null
+      : [
+          if (type != null) types[type] ?? type!,
+          if (heightCm != null) '$heightCm cm high',
+          if (capacityL != null) '$capacityL litres',
+          if (sensorCount != null)
+            '$sensorCount ${sensorCount == 1 ? 'sensor' : 'sensors'}',
+        ].join(' · ');
+
+  factory TankInfo.fromJson(Map? j) => j == null
+      ? const TankInfo()
+      : TankInfo(
+          type: j['type'] as String?,
+          heightCm: (j['heightCm'] as num?)?.toInt(),
+          capacityL: (j['capacityL'] as num?)?.toInt(),
+          sensorCount: (j['sensorCount'] as num?)?.toInt(),
+        );
+
+  Map<String, dynamic> toJson() => {
+    'type': type,
+    'heightCm': heightCm,
+    'capacityL': capacityL,
+    'sensorCount': sensorCount,
+  };
+}
+
 class Site {
   Site({
     required this.siteId,
     required this.name,
     this.location,
     required this.devices,
+    this.tank = const TankInfo(),
   });
   final String siteId, name;
   final String? location;
   final List<SiteDevice> devices;
+  final TankInfo tank;
 
   SiteDevice? byCls(String c) {
     for (final d in devices) {
@@ -147,6 +222,7 @@ class Site {
       for (final d in (j['devices'] as List? ?? const []))
         SiteDevice.fromJson(d as Map),
     ],
+    tank: TankInfo.fromJson(j['tank'] as Map?),
   );
 }
 

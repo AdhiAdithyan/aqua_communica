@@ -1,10 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/customers.dart';
+import '../../data/models.dart';
 
 /// The tank fields shared by the Add site and Edit site dialogs. Put
-/// [fields] inside a [Form]; read [value] after it validates.
+/// [fields] inside a [Form]; read [value] after it validates. All but the
+/// height are required.
 class TankFields {
   TankFields([TankInfo tank = const TankInfo()])
     : _type = tank.type,
@@ -24,13 +25,12 @@ class TankFields {
   );
 
   List<Widget> fields() => [
-    DropdownButtonFormField<String?>(
+    DropdownButtonFormField<String>(
       key: const Key('tankType'),
       initialValue: _type,
       isExpanded: true,
-      decoration: const InputDecoration(labelText: 'Tank type (optional)'),
+      decoration: const InputDecoration(labelText: 'Tank type'),
       items: [
-        const DropdownMenuItem(value: null, child: Text('Not set')),
         for (final e in TankInfo.types.entries)
           DropdownMenuItem(value: e.key, child: Text(e.value)),
         // A type this app version does not know: keep it.
@@ -38,6 +38,7 @@ class TankFields {
           DropdownMenuItem(value: _type, child: Text(_type!)),
       ],
       onChanged: (v) => _type = v,
+      validator: (v) => v == null ? 'Choose the tank type.' : null,
     ),
     const SizedBox(height: 12),
     _number(
@@ -51,20 +52,17 @@ class TankFields {
     _number(
       'tankCapacity',
       _capacity,
-      'Capacity (optional)',
+      'Capacity',
       'litres',
-      TankInfo.capacityError,
+      (l) => l == null ? 'Enter the capacity.' : TankInfo.capacityError(l),
     ),
     const SizedBox(height: 12),
-    DropdownButtonFormField<int?>(
+    DropdownButtonFormField<int>(
       key: const Key('tankSensors'),
       initialValue: _sensors,
       isExpanded: true,
-      decoration: const InputDecoration(
-        labelText: 'Number of sensors (optional)',
-      ),
+      decoration: const InputDecoration(labelText: 'Number of sensors'),
       items: [
-        const DropdownMenuItem(value: null, child: Text('Not set')),
         for (var n = 1; n <= TankInfo.maxSensors; n++)
           DropdownMenuItem(value: n, child: Text('$n')),
         if (_sensors != null &&
@@ -72,6 +70,7 @@ class TankFields {
           DropdownMenuItem(value: _sensors, child: Text('$_sensors')),
       ],
       onChanged: (v) => _sensors = v,
+      validator: (v) => v == null ? 'Choose the number of sensors.' : null,
     ),
   ];
 
