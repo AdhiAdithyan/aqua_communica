@@ -1,0 +1,477 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+
+import '../core/config.dart';
+import 'config_frames.dart';
+import 'device_activation.dart';
+import 'device_mapping.dart' show MappingException;
+
+/// The Bluetooth wire under [ConfigLink]: one connection to one device, text
+/// frames out, whole reply frames in. Tests use a fake one.
+abstract class ConfigPort {
+  /// Connects to the device at [address] and finds the configuration service.
+  Future<void> connect(String address);
+
+  /// Writes one whole frame (ASCII).
+  Future<void> send(String frame);
+
+  /// One whole reply per element, as text.
+  Stream<String> get replies;
+
+  /// Closes the connection. Best effort.
+  Future<void> disconnect();
+}
+
+/// The production configuration link (AQUA COMMUNICA, 17-12-2026). The app
+/// sends the identity the server gave out; the device stores it or says why
+/// not. The UID encryption is done by the server (`enc_uid`).
+class ConfigLink implements ActivationLink {
+  ConfigLink({
+    ConfigPort Function()? newPort,
+    this.scanTime = const Duration(seconds: 8),
+    this.replyTimeout,
+    this.settle = const Duration(seconds: 2),
+  }) : _newPort = newPort ?? BluePort.new;
+
+  final ConfigPort Function() _newPort;
+  final Duration scanTime;
+
+  /// Overrides the reply time of every device type (tests). Null: the document's
+  /// 3 s for TX and Receiver, 6 s for Repeater and Gateway.
+  final Duration? replyTimeout;
+
+  /// Pause after `saved`: the device restarts and shows its new name.
+  final Duration settle;
+
+  @override
+  bool get available => true;
+
+  @override
+  bool get simulated => false;
+
+  // ---- scan ---------------------------------------------------------------
+
+  /// Devices whose name starts with [bluetoothName]: blank ones show the type's
+  /// name, configured ones their own numbered name.
+  @override
+  Future<List<NearbyDevice>> scan(String bluetoothName) async {
+    if (await FlutterBluePlus.adapterState.first != BluetoothAdapterState.on) {
+      throw const MappingException('Turn Bluetooth on, then scan again.');
+    }
+    final seen = <String, NearbyDevice>{};
+    final sub = FlutterBluePlus.onScanResults.listen((list) {
+      for (final r in list) {
+        final adv = r.advertisementData.advName;
+        final name = adv.isNotEmpty ? adv : r.device.platformName;
+        if (!name.startsWith(bluetoothName)) continue;
+        final address = r.device.remoteId.str;
+        final old = seen[address];
+        if (old == null || r.rssi > old.rssi) {
+          seen[address] = NearbyDevice(
+            address: address,
+            name: name,
+            rssi: r.rssi,
+          );
+        }
+      }
+    });
+    try {
+      await FlutterBluePlus.startScan(timeout: scanTime);
+      await FlutterBluePlus.isScanning.where((s) => !s).first;
+    } on MappingException {
+      rethrow;
+    } catch (_) {
+      throw const MappingException('The Bluetooth scan failed. Try again.');
+    } finally {
+      await sub.cancel();
+    }
+    return seen.values.toList();
+  }
+
+  // ---- ActivationLink -----------------------------------------------------
+
+  @override
+  Future<CreatedDevice?> readIdentity(NearbyDevice device) =>
+      _with(device, (p) async {
+        final r = await _exchange(p, device, configCheckFrame, 0);
+        return switch (r.status) {
+          'not_configured' => null,
+          'configured' => _identityOf(r),
+          'mismatch' => throw const MappingException(
+            'The device holds inconsistent data. Clear it first.',
+          ),
+          _ => throw _unexpected(r),
+        };
+      });
+
+  /// Writes [identity] (`$1`). Sending the same identity again is safe: when
+  /// the device already holds exactly it, that counts as saved.
+  @override
+  Future<void> writeIdentity(
+    NearbyDevice device,
+    CreatedDevice identity,
+  ) async {
+    final frame = _setFrame(identity);
+    await _with(device, (p) async {
+      final r = await _exchange(p, device, frame, 1);
+      switch (r.status) {
+        case 'saved':
+          if (r.fields.length < 2 ||
+              r.fields[0] != identity.uid ||
+              r.fields[1] != identity.serialNumber) {
+            throw const MappingException(
+              'The device confirmed a different number. Nothing is trusted: '
+              'check the device before using it.',
+            );
+          }
+        case 'already_configured':
+          final held = await _held(p, device);
+          if (held == null || !held.matches(identity)) {
+            throw const MappingException(
+              'This device already has details. Clear it or use Reset Device.',
+            );
+          }
+        case 'checksum_error':
+          throw const MappingException(
+            'The device did not accept the details. Send again.',
+          );
+        case 'format_error':
+          throw const MappingException(
+            'The device rejected the details: the format does not match. '
+            'Check the server details; do not send them unchanged.',
+          );
+        case 'store_failed':
+          throw const MappingException(
+            'The device could not store the details. Send again.',
+          );
+        default:
+          throw _unexpected(r);
+      }
+    });
+    // The device restarts now and shows its new name.
+    if (settle > Duration.zero) await Future<void>.delayed(settle);
+  }
+
+  /// Clears the device (`$2`). Nothing to clear: returns at once.
+  @override
+  Future<void> clearIdentity(NearbyDevice device) => _with(device, (p) async {
+    final r = await _exchange(p, device, configCheckFrame, 0);
+    switch (r.status) {
+      case 'not_configured':
+        return;
+      case 'configured':
+        final id = _identityOf(r);
+        final r2 = await _exchange(
+          p,
+          device,
+          configClearFrame(uid: id.uid, serial: id.serialNumber),
+          2,
+        );
+        switch (r2.status) {
+          case 'cleared':
+            if (r2.fields.length < 2 ||
+                r2.fields[0] != id.uid ||
+                r2.fields[1] != id.serialNumber) {
+              throw const MappingException(
+                'The device confirmed clearing a different number.',
+              );
+            }
+          case 'not_configured':
+            return;
+          case 'wrong_device':
+            throw const MappingException(
+              'The device does not hold the number that was asked to clear.',
+            );
+          case 'checksum_error':
+            throw const MappingException(
+              'The device did not accept the clear. Send again.',
+            );
+          default:
+            throw _unexpected(r2);
+        }
+      case 'mismatch':
+        throw const MappingException(
+          'The device holds inconsistent data and cannot be cleared from the '
+          'app. Switch it off and on, then try again.',
+        );
+      default:
+        throw _unexpected(r);
+    }
+  });
+
+  // ---- session ------------------------------------------------------------
+
+  /// Connects to [device], runs [body], always disconnects.
+  Future<T> _with<T>(
+    NearbyDevice device,
+    Future<T> Function(ConfigPort p) body,
+  ) async {
+    final p = _newPort();
+    try {
+      await _connect(p, device);
+      return await body(p);
+    } on MappingException {
+      rethrow;
+    } catch (_) {
+      throw const MappingException(
+        'The link to the device failed. Send again.',
+      );
+    } finally {
+      try {
+        await p.disconnect();
+      } catch (_) {}
+    }
+  }
+
+  /// Twice, as the other Bluetooth links of the app do.
+  Future<void> _connect(ConfigPort p, NearbyDevice device) async {
+    for (var i = 0; ; i++) {
+      try {
+        await p.connect(device.address);
+        return;
+      } catch (_) {
+        if (i >= 1) throw MappingException(_unreachable(device.name));
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+    }
+  }
+
+  static String _unreachable(String name) {
+    // A configured transmitter sleeps: connectable only after SW1 is held.
+    final configuredTx = RegExp(r'^SILTX\d').hasMatch(name);
+    return 'Could not reach $name. Stand close to it and try again.'
+        '${configuredTx ? ' If it is already set up, hold its switch SW1 for '
+                  '3 s first.' : ''}';
+  }
+
+  /// One command and its reply. Lost (no reply in time) and damaged replies
+  /// are asked again once with the same frame.
+  Future<ConfigReply> _exchange(
+    ConfigPort p,
+    NearbyDevice device,
+    String frame,
+    int cmd,
+  ) async {
+    final timeout = replyTimeout ?? _timeoutFor(device.name);
+    for (var attempt = 0; ; attempt++) {
+      final answer = p.replies
+          .where((t) => t.startsWith('\$$cmd,'))
+          .first
+          .timeout(timeout);
+      try {
+        await p.send(frame);
+      } catch (_) {
+        answer.ignore();
+        rethrow;
+      }
+      final String text;
+      try {
+        text = await answer;
+      } on TimeoutException {
+        if (attempt == 0) continue;
+        throw const MappingException('No answer from the device. Send again.');
+      }
+      final ConfigReply reply;
+      try {
+        reply = ConfigReply.parse(text);
+      } on FormatException {
+        if (attempt == 0) continue;
+        throw const MappingException(
+          'The device sent an answer that is not understood.',
+        );
+      }
+      // Our reply's checksum is wrong, or the device says it got a damaged
+      // frame: ask once more. A second damaged answer is reported.
+      if (!reply.checksumOk) {
+        if (attempt == 0) continue;
+        throw const MappingException(
+          'The answer of the device is damaged. Send again.',
+        );
+      }
+      if (reply.status == 'checksum_error' && attempt == 0) continue;
+      return reply;
+    }
+  }
+
+  /// Read-back inside an open connection, for `already_configured`.
+  Future<CreatedDevice?> _held(ConfigPort p, NearbyDevice device) async {
+    final r = await _exchange(p, device, configCheckFrame, 0);
+    return r.status == 'configured' ? _identityOf(r) : null;
+  }
+
+  static Duration _timeoutFor(String name) {
+    final code = RegExp(r'^SIL(TX|RP|GW|RX)').firstMatch(name)?.group(1);
+    return code == 'RP' || code == 'GW'
+        ? const Duration(seconds: 6)
+        : const Duration(seconds: 3);
+  }
+
+  static MappingException _unexpected(ConfigReply r) => MappingException(
+    'The device answered ${r.status}. Send again; tell the server team if it '
+    'repeats.',
+  );
+
+  // ---- frames and identities ----------------------------------------------
+
+  static final _serial = RegExp(r'^\d{4}(0[1-9]|1[0-2])(TX|RP|GW|RX)\d{8}$');
+  static final _name = RegExp(r'^SIL(TX|RP|GW|RX)\d{4}$');
+  static final _hex8 = RegExp(r'^[0-9A-F]{8}$');
+  static final _hex64 = RegExp(r'^[0-9A-F]{64}$');
+
+  static const _typeCode = {
+    'transmitter': 'TX',
+    'repeater_l1': 'RP',
+    'repeater_l2': 'RP',
+    'gateway': 'GW',
+    'receiver': 'RX',
+  };
+  static const _uidDigit = {'TX': '1', 'RP': '2', 'GW': '4', 'RX': '5'};
+
+  /// Checks [identity] against the document's field rules, then builds `$1`.
+  /// Nothing is sent when a field is wrong.
+  String _setFrame(CreatedDevice identity) {
+    final code = _typeCode[identity.deviceType];
+    final encUid = identity.encUid;
+    final from = identity.validFrom, to = identity.validTo;
+    final problem = switch (true) {
+      _ when code == null => 'The device type is not one the device accepts.',
+      _ when encUid == null =>
+        'The server sent no enc_uid for this device. Tell the server team.',
+      _ when !_serial.hasMatch(identity.serialNumber) =>
+        'The serial number ${identity.serialNumber} is not in the format of '
+            'the device (16 characters, e.g. 202611TX00000002).',
+      _ when !_name.hasMatch(identity.bluetoothName) =>
+        'The Bluetooth name ${identity.bluetoothName} is not in the format of '
+            'the device (SIL, type, 4 digits).',
+      _ when !_hex8.hasMatch(identity.uid) =>
+        'The UID ${identity.uid} is not 8 hex digits.',
+      _ when identity.uid[0] != _uidDigit[code] =>
+        'The UID ${identity.uid} does not belong to this device type.',
+      _ when !_hex64.hasMatch(identity.secretCode) =>
+        'The secret is not 64 hex digits.',
+      _ when !_hex8.hasMatch(encUid) => 'The enc_uid is not 8 hex digits.',
+      _ when from == null || to == null =>
+        'The server sent no validity dates for this device.',
+      _ when identity.licenceCheck != 0 && identity.licenceCheck != 1 =>
+        'The licence flag must be 0 or 1.',
+      _ => null,
+    };
+    if (problem != null) throw MappingException(problem);
+    return configSetFrame(
+      ConfigSet(
+        encUid: encUid!,
+        serial: identity.serialNumber,
+        name: identity.bluetoothName,
+        secret: identity.secretCode,
+        licStart: indiaDateToUtcSeconds(from!),
+        licEnd: indiaDateToUtcSeconds(to!, endOfDay: true),
+        flag: identity.licenceCheck,
+        setTime: DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
+      ),
+    );
+  }
+
+  /// The identity of a `configured` reply: uid, serial, name, secret, licence
+  /// start and end, flag, set time.
+  static CreatedDevice _identityOf(ConfigReply r) {
+    if (r.fields.length < 8) {
+      throw const MappingException('The device sent an incomplete answer.');
+    }
+    final f = r.fields;
+    final serial = f[1];
+    final type = _deviceTypeOf(serial);
+    if (type == null) {
+      throw const MappingException(
+        'The device holds a serial number of an unknown type.',
+      );
+    }
+    return CreatedDevice(
+      id: 0,
+      deviceType: type,
+      serialNumber: serial,
+      uid: f[0],
+      secretCode: f[3],
+      bluetoothName: f[2],
+      validFrom: utcSecondsToIndiaDate(int.parse(f[4])),
+      validTo: utcSecondsToIndiaDate(int.parse(f[5])),
+      licenceCheck: int.parse(f[6]),
+    );
+  }
+
+  static String? _deviceTypeOf(String serial) {
+    if (serial.length != 16) return null;
+    return switch (serial.substring(6, 8)) {
+      'TX' => 'transmitter',
+      'RP' => 'repeater_l1',
+      'GW' => 'gateway',
+      'RX' => 'receiver',
+      _ => null,
+    };
+  }
+}
+
+/// The real Bluetooth wire, through flutter_blue_plus.
+class BluePort implements ConfigPort {
+  BluePort();
+
+  BluetoothDevice? _device;
+  BluetoothCharacteristic? _write;
+  StreamSubscription<List<int>>? _sub;
+  final _replies = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get replies => _replies.stream;
+
+  @override
+  Future<void> connect(String address) async {
+    final d = BluetoothDevice.fromId(address);
+    _device = d;
+    await d.connect(
+      license: AppConfig.bleLicense,
+      mtu: null,
+      timeout: const Duration(seconds: 20),
+    );
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      // Optional: long writes also work at the default size.
+      try {
+        await d.requestMtu(247);
+      } catch (_) {}
+    }
+    final services = await d.discoverServices();
+    final s = services.firstWhere(
+      (x) => x.uuid == Guid(configServiceUuid),
+      orElse: () => throw StateError('no configuration service'),
+    );
+    final w = s.characteristics.firstWhere(
+      (x) => x.uuid == Guid(configWriteUuid),
+    );
+    final r = s.characteristics.firstWhere(
+      (x) => x.uuid == Guid(configReplyUuid),
+    );
+    _write = w;
+    // Listen before notify is on, so no reply is missed.
+    _sub = r.onValueReceived.listen(
+      (v) => _replies.add(String.fromCharCodes(v).trim()),
+    );
+    await r.setNotifyValue(true);
+  }
+
+  @override
+  Future<void> send(String frame) => _write!.write(
+    ascii.encode(frame),
+    withoutResponse: false,
+    allowLongWrite: true,
+  );
+
+  @override
+  Future<void> disconnect() async {
+    await _sub?.cancel();
+    _sub = null;
+    try {
+      await _device?.disconnect();
+    } catch (_) {}
+  }
+}

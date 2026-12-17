@@ -46,12 +46,17 @@ class CreatedDevice {
     this.validTo,
     this.licenceCheck = 0,
     this.uuid,
+    this.encUid,
   });
   final int id, licenceCheck;
   final String deviceType, serialNumber, uid, secretCode, bluetoothName;
 
   /// Not in the server's answer so far; shown and printed once it is.
   final String? uuid;
+
+  /// The UID encrypted for the device's `$1,config` frame (server sends it
+  /// with create-device). Needed to give the device its identity over Bluetooth.
+  final String? encUid;
 
   /// `2026-12-16`, as the server sends them.
   final String? validFrom, validTo;
@@ -79,6 +84,7 @@ class CreatedDevice {
       validTo: j['validity_to'] as String?,
       licenceCheck: (j['licence_check_enable'] as num?)?.toInt() ?? 0,
       uuid: j['uuid'] as String?,
+      encUid: (j['enc_uid'] as String?)?.trim().nullIfEmpty,
     );
   }
 
@@ -100,7 +106,12 @@ class CreatedDevice {
     'validity_to': validTo,
     'licence_check_enable': licenceCheck,
     'uuid': uuid,
+    if (encUid != null) 'enc_uid': encUid,
   };
+}
+
+extension on String {
+  String? get nullIfEmpty => isEmpty ? null : this;
 }
 
 /// What the server has registered under a serial number.
@@ -134,8 +145,8 @@ class NearbyDevice {
 /// The Bluetooth side of production's device work: Give Life, Reset and
 /// Replace. All calls throw [MappingException] with a message for the user.
 ///
-/// The firmware commands that read, store and clear the identity are not
-/// documented yet, so there is only [DummyActivationLink] (demo data) and
+/// The real link is [ConfigLink] (production configuration, 17-12-2026), used
+/// only with `BLE_CONFIG=true`. Otherwise: [DummyActivationLink] (demo data) or
 /// [UnavailableActivationLink].
 abstract class ActivationLink {
   /// False when this version of the app cannot reach devices at all.

@@ -1,0 +1,395 @@
+import 'dart:async';
+
+import 'package:aqua_communica/ble/config_frames.dart';
+import 'package:aqua_communica/ble/config_link.dart';
+import 'package:aqua_communica/ble/device_activation.dart';
+import 'package:aqua_communica/ble/device_mapping.dart' show MappingException;
+import 'package:flutter_test/flutter_test.dart';
+
+/// Worked examples of "AQUA COMMUNICA production configuration over
+/// Bluetooth" (17-12-2026). The secret is the made-up 01..20.
+const secret =
+    '0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F20';
+
+/// Adds the CRC32C the document puts before the closing `#`.
+String signed(String body) => '$body${crcHex(body)}#';
+
+/// Replies to each frame sent: [respond] gets the frame and its number (1-based)
+/// and returns the replies to emit (none = lost).
+class FakePort implements ConfigPort {
+  FakePort(this.respond);
+
+  final List<String> Function(String frame, int n) respond;
+  final sent = <String>[];
+  int connectFailures = 0;
+  bool connected = false;
+  final _ctl = StreamController<String>.broadcast();
+
+  @override
+  Future<void> connect(String address) async {
+    if (connectFailures > 0) {
+      connectFailures--;
+      throw StateError('no link');
+    }
+    connected = true;
+  }
+
+  @override
+  Future<void> send(String frame) async {
+    sent.add(frame);
+    for (final r in respond(frame, sent.length)) {
+      scheduleMicrotask(() => _ctl.add(r));
+    }
+  }
+
+  @override
+  Stream<String> get replies => _ctl.stream;
+
+  @override
+  Future<void> disconnect() async {}
+}
+
+final tx = NearbyDevice(address: 'AA:01', name: 'SILTX0002', rssi: -50);
+
+CreatedDevice txIdentity({String? encUid = '48D41E8F', String? secretHex}) =>
+    CreatedDevice(
+      id: 5,
+      deviceType: 'transmitter',
+      serialNumber: '202611TX00000002',
+      uid: '10000002',
+      secretCode: secretHex ?? secret,
+      bluetoothName: 'SILTX0002',
+      validFrom: '2026-11-12',
+      validTo: '2029-11-12',
+      encUid: encUid,
+    );
+
+ConfigLink linkWith(FakePort port) => ConfigLink(
+  newPort: () => port,
+  replyTimeout: const Duration(milliseconds: 200),
+  settle: Duration.zero,
+);
+
+/// The configured reply of the TX example.
+final configuredTx = signed(
+  '\$0,configured,10000002,202611TX00000002,SILTX0002,$secret,'
+  '1794458730,1889202599,0,1794458765,',
+);
+
+void main() {
+  group('checksums and UID encryption', () {
+    test('CRC32C check value', () {
+      expect(crc32c('123456789'.codeUnits), 0xE3069283);
+    });
+
+    test('checksum of the clear frame text', () {
+      expect(crcHex(r'$2,config_clear,10000002,202611TX00000002,'), '4E6BD221');
+    });
+
+    test('enc_uid of the TX, repeater and gateway examples', () {
+      expect(
+        encryptUid(
+          uid: '10000002',
+          secretHex: secret,
+          serial: '202611TX00000002',
+        ),
+        '48D41E8F',
+      );
+      expect(
+        encryptUid(
+          uid: '20000001',
+          secretHex: secret,
+          serial: '202611RP00000001',
+        ),
+        '3962FB06',
+      );
+      expect(
+        encryptUid(
+          uid: '40000001',
+          secretHex: secret,
+          serial: '202611GW00000001',
+        ),
+        '1B9E97AF',
+      );
+    });
+  });
+
+  group('frames', () {
+    test('set frame equals the document example', () {
+      final frame = configSetFrame(
+        const ConfigSet(
+          encUid: '48D41E8F',
+          serial: '202611TX00000002',
+          name: 'SILTX0002',
+          secret: secret,
+          licStart: 1794458730,
+          licEnd: 1889202599,
+          flag: 0,
+          setTime: 1794458765,
+        ),
+      );
+      expect(
+        frame,
+        '\$1,config,48D41E8F,202611TX00000002,SILTX0002,$secret,'
+        '1794458730,1889202599,0,1794458765,B8ED495E#',
+      );
+    });
+
+    test('clear frame equals the document example', () {
+      expect(
+        configClearFrame(uid: '10000002', serial: '202611TX00000002'),
+        r'$2,config_clear,10000002,202611TX00000002,4E6BD221#',
+      );
+    });
+
+    test('configured reply of the document parses and checks', () {
+      final r = ConfigReply.parse(
+        '\$0,configured,10000002,202611TX00000002,SILTX0002,$secret,'
+        '1794458730,1889202599,0,1794458765,E52CD77D#',
+      );
+      expect(r.status, 'configured');
+      expect(r.checksumOk, isTrue);
+      expect(r.fields.length, 8);
+      expect(r.fields[0], '10000002');
+    });
+
+    test('cleared reply of the document checks', () {
+      final r = ConfigReply.parse(
+        r'$2,cleared,10000002,202611TX00000002,CC56931B#',
+      );
+      expect(r.checksumOk, isTrue);
+      expect(r.fields, ['10000002', '202611TX00000002']);
+    });
+
+    test('a reply with a wrong checksum is flagged', () {
+      final r = ConfigReply.parse(
+        r'$2,cleared,10000002,202611TX00000002,00000000#',
+      );
+      expect(r.checksumOk, isFalse);
+    });
+
+    test('India dates convert both ways', () {
+      // 1794458730 = 12-11-2026 10:15:30 India time.
+      expect(utcSecondsToIndiaDate(1794458730), '2026-11-12');
+      expect(utcSecondsToIndiaDate(1889202599), '2029-11-12');
+      expect(indiaDateToUtcSeconds('2026-11-12'), 1794421800);
+      expect(
+        indiaDateToUtcSeconds('2026-11-12', endOfDay: true),
+        1794421800 + 86399,
+      );
+    });
+  });
+
+  group('CreatedDevice enc_uid', () {
+    test('read from create-device and sent back only when present', () {
+      final d = CreatedDevice.fromJson({
+        'device_type': 'transmitter',
+        'sl_no': '202611TX00000002',
+        'uid': '10000002',
+        'secret_code': secret,
+        'bt_name': 'SILTX0002',
+        'enc_uid': '48D41E8F',
+      });
+      expect(d.encUid, '48D41E8F');
+      expect(d.toJson()['enc_uid'], '48D41E8F');
+      final none = CreatedDevice.fromJson({
+        'device_type': 'transmitter',
+        'sl_no': 'TX0001',
+        'uid': '10000001',
+        'secret_code': 'a1b2c3d4',
+        'bt_name': 'SILBTTX0001',
+      });
+      expect(none.encUid, isNull);
+      expect(none.toJson().containsKey('enc_uid'), isFalse);
+    });
+  });
+
+  group('ConfigLink', () {
+    test('readIdentity: blank device gives null', () async {
+      final port = FakePort((f, n) => [r'$0,not_configured#']);
+      expect(await linkWith(port).readIdentity(tx), isNull);
+      expect(port.sent, [configCheckFrame]);
+    });
+
+    test('readIdentity: configured device gives its identity', () async {
+      final port = FakePort((f, n) => [configuredTx]);
+      final d = await linkWith(port).readIdentity(tx);
+      expect(d, isNotNull);
+      expect(d!.deviceType, 'transmitter');
+      expect(d.serialNumber, '202611TX00000002');
+      expect(d.uid, '10000002');
+      expect(d.bluetoothName, 'SILTX0002');
+      expect(d.secretCode, secret);
+      expect(d.validFrom, '2026-11-12');
+      expect(d.validTo, '2029-11-12');
+      expect(d.licenceCheck, 0);
+    });
+
+    test('damaged read is asked again once', () async {
+      final bad = configuredTx.replaceFirst(
+        RegExp(r'[0-9A-F]{8}#$'),
+        '00000000#',
+      );
+      final port = FakePort((f, n) => [n == 1 ? bad : configuredTx]);
+      final d = await linkWith(port).readIdentity(tx);
+      expect(d?.serialNumber, '202611TX00000002');
+      expect(port.sent.length, 2);
+    });
+
+    test(
+      'writeIdentity: saved sends the frame of the server identity',
+      () async {
+        final port = FakePort(
+          (f, n) => [r'$1,saved,10000002,202611TX00000002#'],
+        );
+        await linkWith(port).writeIdentity(tx, txIdentity());
+        expect(port.sent.length, 1);
+        expect(
+          port.sent.single,
+          startsWith('\$1,config,48D41E8F,202611TX00000002,SILTX0002,$secret,'),
+        );
+        final body = port.sent.single.substring(
+          0,
+          port.sent.single.lastIndexOf(',') + 1,
+        );
+        expect(port.sent.single, '$body${crcHex(body)}#');
+      },
+    );
+
+    test('writeIdentity: a lost reply is sent again once', () async {
+      final port = FakePort(
+        (f, n) => [n == 1 ? '' : r'$1,saved,10000002,202611TX00000002#'],
+      );
+      await linkWith(port).writeIdentity(tx, txIdentity());
+      expect(port.sent.length, 2);
+      expect(port.sent[1], port.sent[0]);
+    });
+
+    test('writeIdentity: checksum_error is sent again', () async {
+      final port = FakePort(
+        (f, n) => [
+          n == 1
+              ? r'$1,checksum_error#'
+              : r'$1,saved,10000002,202611TX00000002#',
+        ],
+      );
+      await linkWith(port).writeIdentity(tx, txIdentity());
+      expect(port.sent.length, 2);
+    });
+
+    test(
+      'writeIdentity: already_configured with the same identity is saved',
+      () async {
+        final port = FakePort(
+          (f, n) => [n == 1 ? r'$1,already_configured#' : configuredTx],
+        );
+        await linkWith(port).writeIdentity(tx, txIdentity());
+        expect(port.sent.length, 2);
+        expect(port.sent[1], configCheckFrame);
+      },
+    );
+
+    test(
+      'writeIdentity: already_configured with another identity fails',
+      () async {
+        final port = FakePort(
+          (f, n) => [
+            n == 1
+                ? r'$1,already_configured#'
+                : signed(
+                    '\$0,configured,10000002,202611TX00000002,SILTX0002,'
+                    '${'FF' * 32},1794458730,1889202599,0,1794458765,',
+                  ),
+          ],
+        );
+        expect(
+          linkWith(port).writeIdentity(tx, txIdentity()),
+          throwsA(isA<MappingException>()),
+        );
+      },
+    );
+
+    test('writeIdentity: format_error is not sent again', () async {
+      final port = FakePort((f, n) => [r'$1,format_error#']);
+      await expectLater(
+        linkWith(port).writeIdentity(tx, txIdentity()),
+        throwsA(isA<MappingException>()),
+      );
+      expect(port.sent.length, 1);
+    });
+
+    test('writeIdentity: no answer twice fails with send again', () async {
+      final port = FakePort((f, n) => const []);
+      await expectLater(
+        linkWith(port).writeIdentity(tx, txIdentity()),
+        throwsA(
+          isA<MappingException>().having(
+            (e) => e.message,
+            'message',
+            contains('No answer'),
+          ),
+        ),
+      );
+      expect(port.sent.length, 2);
+    });
+
+    test(
+      'writeIdentity: a wrong identity is refused before any link',
+      () async {
+        final port = FakePort((f, n) => const []);
+        final link = linkWith(port);
+        await expectLater(
+          link.writeIdentity(tx, txIdentity(encUid: null)),
+          throwsA(isA<MappingException>()),
+        );
+        await expectLater(
+          link.writeIdentity(tx, txIdentity(secretHex: 'a1b2c3d4')),
+          throwsA(isA<MappingException>()),
+        );
+        expect(port.connected, isFalse);
+        expect(port.sent, isEmpty);
+      },
+    );
+
+    test('clearIdentity: reads, clears with the device numbers', () async {
+      final cleared = signed(r'$2,cleared,10000002,202611TX00000002,');
+      expect(cleared, r'$2,cleared,10000002,202611TX00000002,CC56931B#');
+      final port = FakePort((f, n) => [n == 1 ? configuredTx : cleared]);
+      await linkWith(port).clearIdentity(tx);
+      expect(port.sent, [
+        configCheckFrame,
+        r'$2,config_clear,10000002,202611TX00000002,4E6BD221#',
+      ]);
+    });
+
+    test('clearIdentity: nothing to clear sends only the read', () async {
+      final port = FakePort((f, n) => [r'$0,not_configured#']);
+      await linkWith(port).clearIdentity(tx);
+      expect(port.sent.length, 1);
+    });
+
+    test('clearIdentity: wrong_device fails', () async {
+      final port = FakePort(
+        (f, n) => [n == 1 ? configuredTx : r'$2,wrong_device#'],
+      );
+      await expectLater(
+        linkWith(port).clearIdentity(tx),
+        throwsA(isA<MappingException>()),
+      );
+    });
+
+    test('an unreachable device names itself and the switch hint', () async {
+      final port = FakePort((f, n) => const [])..connectFailures = 2;
+      await expectLater(
+        linkWith(port).readIdentity(tx),
+        throwsA(
+          isA<MappingException>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('SILTX0002'), contains('SW1')),
+          ),
+        ),
+      );
+    });
+  });
+}
