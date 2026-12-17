@@ -5,8 +5,8 @@
 Run everything:
 
 ```
-flutter test        # 139 tests, about 20 s
-flutter analyze     # must show no errors or warnings (14 curly_braces infos are known)
+flutter test        # 208 tests, about 20 s
+flutter analyze     # must show no errors or warnings
 ```
 
 | File | Covers |
@@ -26,7 +26,13 @@ flutter analyze     # must show no errors or warnings (14 curly_braces infos are
 | `rx_frames_test.dart` | AQRS / AQRA parsing, server frame check, result matching |
 | `tx_scanner_test.dart` | Advert classification (0x2ED0, legacy 0x01D9, AQRX- names) |
 | `level_rules_test.dart`, `level_bands_test.dart` | Spec section 15 screen rules and bands |
-| `give_life_test.dart` | Give Life To Device: choose, create, failed write, server refusal, a device that already has details; Reset Device; Replace device; label |
+| `give_life_test.dart` | Give Life To Device: choose, create, failed write, server refusal, a device that already has details; Reset Device; Replace device; label; Completed devices marks |
+| `device_export_test.dart` | Completed devices CSV: columns, Excel-safe cells, no secret code; Export shares the devices shown |
+| `device_mapping_test.dart` | Assign and Replace device: server check, Bluetooth step (missing command never confirms), saving on the server with retries |
+| `brand_mark_test.dart` | Animated loading logo, and standing still when the phone asks for less motion |
+| `license_test.dart` | Staff license: last valid day, new day ends it, clock set by hand, refresh rules, customer app has none |
+| `session_resilience_test.dart` | Unreadable secure storage goes to sign-in; screens closed mid-request; unexpected pump replies |
+| `tank_gauge_test.dart` | Tank gauge: water moves while a level shows, still with no level or less motion |
 
 Tests use the fakes (`FakeAuthRepository`, `FakeAquaApi`, `FakeStaffApi`) and in-memory token storage. Widget tests set `ProviderScope(retry: noRetry)` where retry behaviour matters, as `main.dart` does.
 
