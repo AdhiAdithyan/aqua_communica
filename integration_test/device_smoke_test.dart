@@ -9,7 +9,7 @@ import 'package:aqua_communica/core/config.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
 import 'package:aqua_communica/data/fake_aqua_api.dart';
 import 'package:aqua_communica/data/providers.dart';
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -109,6 +109,35 @@ void main() {
     await login(t, 'dealer@x.in');
     expect(find.text('Customers'), findsWidgets);
     expect(find.text('Tanks'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+  testWidgets('customer: tank levels, alert acknowledge, logout', (t) async {
+    await boot(t, AppFlavor.customer);
+    await login(t, 'family@x.in');
+    await t.enterText(find.byKey(const Key('otp')), '1234');
+    await settle(t);
+
+    expect(find.text('Home – overhead tank'), findsOneWidget);
+    expect(find.text('Farm sump'), findsOneWidget);
+    expect(find.text('50 %'), findsOneWidget);
+
+    await tapText(t, 'Alerts');
+    expect(find.text('Ack'), findsWidgets);
+    await t.tap(find.text('Ack').first);
+    await settle(t);
+    await t.enterText(find.byType(TextField).last, 'Gateway power checked');
+    await tapText(t, 'Acknowledge');
+    expect(
+      find.textContaining('acknowledged: Gateway power checked'),
+      findsOneWidget,
+    );
+    expect(t.takeException(), isNull);
+
+    await tapText(t, 'Account');
+    expect(find.text('Demo data'), findsOneWidget);
+    await tapText(t, 'Log out');
+    await tapText(t, 'Log out'); // dialog button
+    expect(find.byKey(const Key('login')), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }
