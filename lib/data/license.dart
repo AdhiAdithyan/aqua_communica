@@ -30,6 +30,16 @@ const appLicenseConfig = SilLicenseConfig(
 
 const _deviceChannel = MethodChannel('in.co.softland.aquacommunica/device');
 
+/// The phone identifier sent to the license server (DeviceIdentifier1), as
+/// shown at the bottom of the staff app.
+final licenseDeviceIdProvider = FutureProvider<String>((ref) async {
+  final id = await DeviceIdService(
+    config: appLicenseConfig,
+    deviceChannel: _deviceChannel,
+  ).resolve();
+  return id.identifier1;
+});
+
 /// Talks to the license server.
 abstract class LicenseGateway {
   Future<LicenseValidationResult> validate(int customerId);

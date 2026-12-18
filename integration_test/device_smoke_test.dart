@@ -117,6 +117,9 @@ void main() {
     await t.enterText(find.byKey(const Key('otp')), '1234');
     await settle(t);
 
+    // Footer: device ID and version under the tabs (both apps).
+    final footer = find.textContaining('Device ID').evaluate();
+    expect(footer, hasLength(1));
     expect(find.text('Home – overhead tank'), findsOneWidget);
     expect(find.text('Farm sump'), findsOneWidget);
     expect(find.text('50 %'), findsOneWidget);

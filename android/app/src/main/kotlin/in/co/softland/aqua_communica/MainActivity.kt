@@ -29,9 +29,7 @@ class MainActivity : FlutterActivity() {
             "in.co.softland.aquacommunica/device",
         ).setMethodCallHandler { call, result ->
             when (call.method) {
-                "getAndroidId" -> result.success(
-                    Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID),
-                )
+                "getAndroidId" -> result.success(DeviceIdentifier.getAndroidId(applicationContext))
                 "isAutoTimeEnabled" -> result.success(
                     isOn(Settings.Global.AUTO_TIME) && isOn(Settings.Global.AUTO_TIME_ZONE),
                 )
@@ -53,8 +51,9 @@ class MainActivity : FlutterActivity() {
                     call.argument<ByteArray>("bytes")!!,
                     result,
                 )
-                // getMacId too: Android hides the real address from apps, so
-                // the license uses the ANDROID_ID.
+                // Same as SIL WhatsApp (SecureCast): the hardware MAC when the
+                // system shows one, else ANDROID_ID. Cached in preferences.
+                "getMacId" -> result.success(DeviceIdentifier.getMacId(applicationContext))
                 else -> result.notImplemented()
             }
         }

@@ -6,6 +6,7 @@ import 'data/providers.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/splash_screen.dart';
 import 'features/common/theme.dart';
+import 'features/common/app_footer.dart';
 import 'features/home/home_shell.dart';
 import 'features/license/license_screen.dart';
 
@@ -58,6 +59,14 @@ class _AquaAppState extends ConsumerState<AquaApp> {
       title: ref.watch(flavorProvider).appName,
       debugShowCheckedModeBanner: false,
       theme: Aqua.theme(),
+      // The device ID and version line sits under every screen.
+      builder: (context, child) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: child ?? const SizedBox.shrink()),
+          const DeviceFooter(),
+        ],
+      ),
       home: switch (license) {
         LicenseLoading() => const SplashScreen(),
         LicenseRequired() => const LicenseScreen(),
