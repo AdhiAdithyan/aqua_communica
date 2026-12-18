@@ -105,31 +105,31 @@ aqua_communica/
 
 ## Main dependencies
 
-| Package | Used for |
-|---|---|
-| `flutter_riverpod` 3 | State and dependency injection (providers) |
-| `dio` 5 | HTTP, with interceptors for tokens and retries |
-| `flutter_secure_storage` | Tokens and the stored user |
-| `flutter_blue_plus` 2 | Bluetooth Low Energy: scan, connect, read, write, notify |
-| `fl_chart` | Level history chart |
-| `uuid` | Idempotency keys, install id |
-| `share_plus` | Share sheet for the Completed devices CSV export |
-| `sil_license` (`packages/`) | Staff license client, copied from SIL WhatsApp |
-| `material_ui` | Material widgets |
-| `aqua_codec` (`../aqua_kit`) | Shared AQUA frame codec |
+| Package                      | Used for                                                 |
+| ---------------------------- | -------------------------------------------------------- |
+| `flutter_riverpod` 3         | State and dependency injection (providers)               |
+| `dio` 5                      | HTTP, with interceptors for tokens and retries           |
+| `flutter_secure_storage`     | Tokens and the stored user                               |
+| `flutter_blue_plus` 2        | Bluetooth Low Energy: scan, connect, read, write, notify |
+| `fl_chart`                   | Level history chart                                      |
+| `uuid`                       | Idempotency keys, install id                             |
+| `share_plus`                 | Share sheet for the Completed devices CSV export         |
+| `sil_license` (`packages/`)  | Staff license client, copied from SIL WhatsApp           |
+| `material_ui`                | Material widgets                                         |
+| `aqua_codec` (`../aqua_kit`) | Shared AQUA frame codec                                  |
 
 ## Where to change things
 
-| To change | Edit |
-|---|---|
-| Who may do what | `UserRole` getters in `lib/data/models.dart` |
-| Which tabs a role sees | `lib/features/home/home_shell.dart` |
-| A server path or payload | `lib/data/aqua_api.dart`, `lib/data/customers.dart`, `lib/data/auth_repository.dart` |
-| Demo data | `lib/data/fake_aqua_api.dart`, `FakeStaffApi` in `lib/data/customers.dart`, `FakeAuthRepository` |
-| Retry and timeout behaviour | `RetryInterceptor` and `AuthInterceptor` in `lib/core/api_client.dart` |
-| Level display rules | `lib/data/level_rules.dart` |
-| CSV export columns or the safety rules for them | `lib/data/device_export.dart` |
-| Printed label layout | `lib/data/label_printer.dart` |
-| Result code texts | `lib/core/result_texts.dart` |
-| Error and Bluetooth messages | `lib/features/common/widgets.dart` |
-| Colours and fonts | `lib/features/common/theme.dart` |
+| To change                                       | Edit                                                                                             |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Who may do what                                 | `UserRole` getters in `lib/data/models.dart`                                                     |
+| Which tabs a role sees                          | `lib/features/home/home_shell.dart`                                                              |
+| A server path or payload                        | `lib/data/aqua_api.dart`, `lib/data/customers.dart`, `lib/data/auth_repository.dart`             |
+| Demo data                                       | `lib/data/fake_aqua_api.dart`, `FakeStaffApi` in `lib/data/customers.dart`, `FakeAuthRepository` |
+| Retry and timeout behaviour                     | `RetryInterceptor` and `AuthInterceptor` in `lib/core/api_client.dart`                           |
+| Level display rules                             | `lib/data/level_rules.dart`                                                                      |
+| CSV export columns or the safety rules for them | `lib/data/device_export.dart`                                                                    |
+| Printed label layout                            | `lib/data/label_printer.dart`                                                                    |
+| Result code texts                               | `lib/core/result_texts.dart`                                                                     |
+| Error and Bluetooth messages                    | `lib/features/common/widgets.dart`                                                               |
+| Colours and fonts                               | `lib/features/common/theme.dart`                                                                 |

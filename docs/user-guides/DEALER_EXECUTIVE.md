@@ -15,7 +15,7 @@ A customer account is turned away with "This is a customer account. Please use t
 ## 2. The tabs
 
 | Tab       | What it is for                                                           |
-|-----------|--------------------------------------------------------------------------|
+| --------- | ------------------------------------------------------------------------ |
 | Customers | Customers allocated to you (screen title "My customers"); search; set-up |
 | Alerts    | Alerts of all your customers, with the customer name                     |
 | Nearby    | Bluetooth: transmitters and Receivers near you                           |

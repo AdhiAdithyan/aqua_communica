@@ -528,11 +528,11 @@ Account holder and staff:
 
 ## 17. Common states
 
-| State | Shows |
-|---|---|
-| Loading | Centred spinner |
-| First load failed | Cloud icon, message, [Try again] |
-| Refresh failed, data shown | Last data + "No connection. Showing the last update; it refreshes when the connection is back." (Tanks cards: "No connection · last update shown") |
-| Read-only (family) | Lock note at top, greyed controls |
-| Bluetooth link lost / connect failed | Message + [Reconnect] |
-| Empty list | One-line hint (for example "No customer matches.") |
+| State                                | Shows                                                                                                                                              |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Loading                              | Centred spinner                                                                                                                                    |
+| First load failed                    | Cloud icon, message, [Try again]                                                                                                                   |
+| Refresh failed, data shown           | Last data + "No connection. Showing the last update; it refreshes when the connection is back." (Tanks cards: "No connection · last update shown") |
+| Read-only (family)                   | Lock note at top, greyed controls                                                                                                                  |
+| Bluetooth link lost / connect failed | Message + [Reconnect]                                                                                                                              |
+| Empty list                           | One-line hint (for example "No customer matches.")                                                                                                 |

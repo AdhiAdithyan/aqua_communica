@@ -64,21 +64,21 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 
 ## Endpoints
 
-| Method and path | Body | Returns | Notes |
-|---|---|---|---|
-| `GET /customers` | | `{"items": [Customer]}` or `[Customer]` | Only the caller's allocated customers |
-| `GET /customers/{id}` | | `Customer` | |
-| `GET /customers/me` | | `Customer` | Customers only: the caller's own account. For a `child_user`, the account they belong to |
-| `POST /customers/{id}/sites` | `{"name", "location"?, "tank"}` | `CustomerSite` (201) | Name is required. 400 if the tank type (or `typeName` for `other`), capacity or number of sensors is missing, or a tank value is out of range. One site is one tank: a location with several tanks has several sites with the same `location` |
-| `PATCH /sites/{siteId}` | `{"name", "location", "tank"}` | `CustomerSite` | `location: null` clears it; a null field in `tank` clears that field. 400 if the tank type (or `typeName` for `other`), capacity or number of sensors is missing, or a tank value is out of range |
-| `POST /sites/{siteId}/devices` | `{"serial_number", "device_type"}` | `SiteDevice` (201) | See the device rules below |
-| `POST /sites/{siteId}/devices` | `{"uid"}` | `SiteDevice` (201) | Shares a Gateway or repeater already on another of the same customer's sites. 404 if the customer has no such device |
-| `PUT /sites/{siteId}/devices/{uid}` | `{"serial_number", "device_type"}` | `SiteDevice` (200) | Replaces device `uid` with a new one, see the replacement rules below |
-| `DELETE /sites/{siteId}/devices/{uid}` | | 204 | Unlinks the device from this site only; other sites sharing it keep it, and the registration stays |
-| `PUT /sites/{siteId}/settings` | `SiteSettings` | `SiteSettings` | 400 if a value is out of range |
-| `POST /customers/{id}/users` | `{"email", "first_name", "last_name"}` | `CustomerUser` (201) | Creates a `child_user` and emails them a link to set a password |
-| `DELETE /customers/{id}/users/{userId}` | | 204 | 403 for the account holder (`parent_user`) |
-| `POST /customers/{id}/transfer-ownership` | New owner, see below | 204 | `parent_user`, own account only. Sends an `Idempotency-Key` |
+| Method and path                           | Body                                   | Returns                                 | Notes                                                                                                                                                                                                                                         |
+| ----------------------------------------- | -------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /customers`                          |                                        | `{"items": [Customer]}` or `[Customer]` | Only the caller's allocated customers                                                                                                                                                                                                         |
+| `GET /customers/{id}`                     |                                        | `Customer`                              |                                                                                                                                                                                                                                               |
+| `GET /customers/me`                       |                                        | `Customer`                              | Customers only: the caller's own account. For a `child_user`, the account they belong to                                                                                                                                                      |
+| `POST /customers/{id}/sites`              | `{"name", "location"?, "tank"}`        | `CustomerSite` (201)                    | Name is required. 400 if the tank type (or `typeName` for `other`), capacity or number of sensors is missing, or a tank value is out of range. One site is one tank: a location with several tanks has several sites with the same `location` |
+| `PATCH /sites/{siteId}`                   | `{"name", "location", "tank"}`         | `CustomerSite`                          | `location: null` clears it; a null field in `tank` clears that field. 400 if the tank type (or `typeName` for `other`), capacity or number of sensors is missing, or a tank value is out of range                                             |
+| `POST /sites/{siteId}/devices`            | `{"serial_number", "device_type"}`     | `SiteDevice` (201)                      | See the device rules below                                                                                                                                                                                                                    |
+| `POST /sites/{siteId}/devices`            | `{"uid"}`                              | `SiteDevice` (201)                      | Shares a Gateway or repeater already on another of the same customer's sites. 404 if the customer has no such device                                                                                                                          |
+| `PUT /sites/{siteId}/devices/{uid}`       | `{"serial_number", "device_type"}`     | `SiteDevice` (200)                      | Replaces device `uid` with a new one, see the replacement rules below                                                                                                                                                                         |
+| `DELETE /sites/{siteId}/devices/{uid}`    |                                        | 204                                     | Unlinks the device from this site only; other sites sharing it keep it, and the registration stays                                                                                                                                            |
+| `PUT /sites/{siteId}/settings`            | `SiteSettings`                         | `SiteSettings`                          | 400 if a value is out of range                                                                                                                                                                                                                |
+| `POST /customers/{id}/users`              | `{"email", "first_name", "last_name"}` | `CustomerUser` (201)                    | Creates a `child_user` and emails them a link to set a password                                                                                                                                                                               |
+| `DELETE /customers/{id}/users/{userId}`   |                                        | 204                                     | 403 for the account holder (`parent_user`)                                                                                                                                                                                                    |
+| `POST /customers/{id}/transfer-ownership` | New owner, see below                   | 204                                     | `parent_user`, own account only. Sends an `Idempotency-Key`                                                                                                                                                                                   |
 
 **Transfer ownership** (proposed by the app, pending on the server). The account holder hands all tanks and devices to a new owner.
 
@@ -128,17 +128,17 @@ Pending on the server: `check-device-serial/` answers 409 for every device that 
 
 ## Customer access
 
-| | `parent_user` (account holder) | `child_user` (family member) |
-|---|---|---|
-| `GET /customers/me`, `GET /customers/{own id}` | yes | yes |
-| `GET /customers` | 403 | 403 |
-| Add and rename sites | yes | 403 |
-| Assign, replace and remove devices | yes | 403 |
-| `PUT /sites/{siteId}/settings` | yes | 403 |
-| Add and remove family members | yes | 403 |
-| Transfer ownership | yes | 403 |
-| Receiver pump mode (CONFIG) | yes | 403 |
-| Pump START and STOP | yes | yes |
+|                                                | `parent_user` (account holder) | `child_user` (family member) |
+| ---------------------------------------------- | ------------------------------ | ---------------------------- |
+| `GET /customers/me`, `GET /customers/{own id}` | yes                            | yes                          |
+| `GET /customers`                               | 403                            | 403                          |
+| Add and rename sites                           | yes                            | 403                          |
+| Assign, replace and remove devices             | yes                            | 403                          |
+| `PUT /sites/{siteId}/settings`                 | yes                            | 403                          |
+| Add and remove family members                  | yes                            | 403                          |
+| Transfer ownership                             | yes                            | 403                          |
+| Receiver pump mode (CONFIG)                    | yes                            | 403                          |
+| Pump START and STOP                            | yes                            | yes                          |
 
 Device registration (`apk/create-device/`) stays with `production`. The app hides what a role may not do, but the server must enforce this table itself.
 

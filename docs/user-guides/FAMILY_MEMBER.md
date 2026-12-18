@@ -9,7 +9,7 @@ For family members added by the account holder (role `child_user`). You can see 
 ## 2. What you can do
 
 | You can                                         | You cannot                     |
-|-------------------------------------------------|--------------------------------|
+| ----------------------------------------------- | ------------------------------ |
 | See tank levels, history and alerts             | Add or rename sites            |
 | Start and stop the pump (internet or Bluetooth) | Add or remove devices          |
 | Acknowledge alerts                              | Change pump and alarm settings |

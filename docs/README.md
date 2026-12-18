@@ -2,26 +2,26 @@
 
 Documents for the AQUA COMMUNICA mobile app (Flutter, Android and iOS). They describe the app as built on `main`. When the code and a document differ, the code is right: fix the document.
 
-| Document | For | What it holds |
-|---|---|---|
-| [SRS.md](SRS.md) | Everyone | Software requirements: scope, roles, functions, rules, non-functional needs |
-| [WIREFRAMES.md](WIREFRAMES.md) | Design, test | Screen layouts per flavor and role |
-| [FLOWCHARTS.md](FLOWCHARTS.md) | Developers, test | Sign-in, navigation, pump commands, Bluetooth, polling, token refresh |
-| [CODE_TREE.md](CODE_TREE.md) | Developers | Source layout, what each file does, how the layers connect |
-| [API.md](API.md) | Developers, server team | Every server call the app makes, with request and response shapes |
-| [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md) | Server team | Contract for the customers API that the server still has to build |
-| [TESTING.md](TESTING.md) | Developers, test | Automated tests, demo accounts, manual test checklist |
-| [BUILD_AND_RELEASE.md](BUILD_AND_RELEASE.md) | Developers | Flavors, build commands, settings, release steps |
-| [user-guides/](user-guides/) | End users, support | How each kind of user works with the app |
+| Document                                         | For                     | What it holds                                                               |
+| ------------------------------------------------ | ----------------------- | --------------------------------------------------------------------------- |
+| [SRS.md](SRS.md)                                 | Everyone                | Software requirements: scope, roles, functions, rules, non-functional needs |
+| [WIREFRAMES.md](WIREFRAMES.md)                   | Design, test            | Screen layouts per flavor and role                                          |
+| [FLOWCHARTS.md](FLOWCHARTS.md)                   | Developers, test        | Sign-in, navigation, pump commands, Bluetooth, polling, token refresh       |
+| [CODE_TREE.md](CODE_TREE.md)                     | Developers              | Source layout, what each file does, how the layers connect                  |
+| [API.md](API.md)                                 | Developers, server team | Every server call the app makes, with request and response shapes           |
+| [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md) | Server team             | Contract for the customers API that the server still has to build           |
+| [TESTING.md](TESTING.md)                         | Developers, test        | Automated tests, demo accounts, manual test checklist                       |
+| [BUILD_AND_RELEASE.md](BUILD_AND_RELEASE.md)     | Developers              | Flavors, build commands, settings, release steps                            |
+| [user-guides/](user-guides/)                     | End users, support      | How each kind of user works with the app                                    |
 
 ## User guides
 
-| Guide | Role | App |
-|---|---|---|
-| [Account holder](user-guides/ACCOUNT_HOLDER.md) | parent_user | AQUA COMMUNICA |
-| [Family member](user-guides/FAMILY_MEMBER.md) | child_user | AQUA COMMUNICA |
-| [Dealer and executive](user-guides/DEALER_EXECUTIVE.md) | dealer, executive, dealer_executive | AQUA Staff |
-| [Production](user-guides/PRODUCTION.md) | production | AQUA Staff |
+| Guide                                                   | Role                                | App            |
+| ------------------------------------------------------- | ----------------------------------- | -------------- |
+| [Account holder](user-guides/ACCOUNT_HOLDER.md)         | parent_user                         | AQUA COMMUNICA |
+| [Family member](user-guides/FAMILY_MEMBER.md)           | child_user                          | AQUA COMMUNICA |
+| [Dealer and executive](user-guides/DEALER_EXECUTIVE.md) | dealer, executive, dealer_executive | AQUA Staff     |
+| [Production](user-guides/PRODUCTION.md)                 | production                          | AQUA Staff     |
 
 ## Sources
 

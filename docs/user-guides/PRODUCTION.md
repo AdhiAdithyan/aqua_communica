@@ -47,13 +47,13 @@ Reset and Replace work with demo data only for now.
 
 ## 6. Problems
 
-| Message | What to do |
-|---|---|
-| No device named … found | Switch the device on, stand close to it and tap **Scan again** |
-| This device was replaced | Its serial number belongs to another device now. Clear it with **Reset Device**, then give it life |
-| This device already has serial number … | Replace needs a blank device. Choose another one, or reset this one first |
-| This device has serial number …, not … | Nothing was cleared. Choose the right device |
-| The device did not confirm | Stand closer and tap **Send again**; the serial number stays the same |
-| No UID left for this device class. | Tell the server team |
-| Could not allocate a device number, try again. | Tap **Create new device** again |
-| The server may still have created a number | The answer was lost. Trying again creates another number |
+| Message                                        | What to do                                                                                         |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| No device named … found                        | Switch the device on, stand close to it and tap **Scan again**                                     |
+| This device was replaced                       | Its serial number belongs to another device now. Clear it with **Reset Device**, then give it life |
+| This device already has serial number …        | Replace needs a blank device. Choose another one, or reset this one first                          |
+| This device has serial number …, not …         | Nothing was cleared. Choose the right device                                                       |
+| The device did not confirm                     | Stand closer and tap **Send again**; the serial number stays the same                              |
+| No UID left for this device class.             | Tell the server team                                                                               |
+| Could not allocate a device number, try again. | Tap **Create new device** again                                                                    |
+| The server may still have created a number     | The answer was lost. Trying again creates another number                                           |
