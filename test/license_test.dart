@@ -59,6 +59,7 @@ void main() {
     final c = ProviderContainer(
       overrides: [
         flavorProvider.overrideWithValue(AppFlavor.staff),
+        licenseDeviceIdProvider.overrideWith((ref) async => 'TEST-DEVICE-ID'),
         licenseGatewayProvider.overrideWithValue(g),
         licenseStoreProvider.overrideWithValue(store),
         licenseClockProvider.overrideWithValue(() => now),
@@ -147,6 +148,7 @@ void main() {
       ProviderScope(
         overrides: [
           flavorProvider.overrideWithValue(flavor),
+          licenseDeviceIdProvider.overrideWith((ref) async => 'TEST-DEVICE-ID'),
           authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
           licenseGatewayProvider.overrideWithValue(g),
           licenseStoreProvider.overrideWithValue(MemoryLicenseStore()),

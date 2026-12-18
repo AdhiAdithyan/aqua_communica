@@ -3,6 +3,7 @@ import 'package:aqua_communica/core/config.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
 import 'package:aqua_communica/data/fake_aqua_api.dart';
 import 'package:aqua_communica/data/models.dart';
+import 'package:aqua_communica/data/license.dart';
 import 'package:aqua_communica/data/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -180,6 +181,7 @@ void main() {
       ProviderScope(
         overrides: [
           flavorProvider.overrideWithValue(AppFlavor.customer),
+          licenseDeviceIdProvider.overrideWith((ref) async => 'TEST-DEVICE-ID'),
           authRepositoryProvider.overrideWithValue(repo),
           aquaApiProvider.overrideWithValue(FakeAquaApi()),
         ],

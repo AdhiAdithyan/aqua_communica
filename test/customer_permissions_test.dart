@@ -3,6 +3,7 @@ import 'package:aqua_communica/ble/device_mapping.dart';
 import 'package:aqua_communica/core/api_error.dart';
 import 'package:aqua_communica/core/config.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
+import 'package:aqua_communica/data/license.dart';
 import 'package:aqua_communica/data/customers.dart';
 import 'package:aqua_communica/data/fake_aqua_api.dart';
 import 'package:aqua_communica/data/models.dart';
@@ -136,6 +137,8 @@ void main() {
           retry: noRetry, // as in main.dart
           overrides: [
             flavorProvider.overrideWithValue(AppFlavor.customer),
+            // The footer's device ID would wait on platform timers in tests.
+            licenseDeviceIdProvider.overrideWith((ref) async => 'TEST-DEVICE-ID'),
             authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
             deviceLinkProvider.overrideWithValue(
               const DummyDeviceLink(delay: Duration.zero),

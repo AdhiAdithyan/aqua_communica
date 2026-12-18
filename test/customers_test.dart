@@ -494,7 +494,7 @@ void main() {
       String email, {
       FakeStaffApi? staff,
     }) async {
-      t.view.physicalSize = const Size(1080, 2400);
+      t.view.physicalSize = const Size(1080, 2600);
       t.view.devicePixelRatio = 3;
       addTearDown(t.view.reset);
       await t.pumpWidget(

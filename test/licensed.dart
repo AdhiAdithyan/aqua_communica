@@ -9,4 +9,6 @@ final licensed = [
     ),
   ),
   autoTimeProvider.overrideWithValue(() async => true),
+  // The footer's device ID would wait on platform timers in tests.
+  licenseDeviceIdProvider.overrideWith((ref) async => 'TEST-DEVICE-ID'),
 ];

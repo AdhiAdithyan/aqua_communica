@@ -128,18 +128,19 @@ Read-only family users (child_user) see a lock note at the top and greyed contro
 
 Defined in `lib/features/common/widgets.dart`:
 
-| Component                                     | Purpose                                              |
-| --------------------------------------------- | ---------------------------------------------------- |
-| `AquaCard`                                    | Standard card surface                                |
-| `StatusPill` (`Tone`)                         | Small rounded status label, optional dot or icon     |
-| `SectionHeader`                               | Section title inside a screen                        |
-| `FieldLabel`                                  | Label above a form field                             |
-| `NoteBox`, `OfflineNote`                      | Notes: informational, and "No connection" note       |
-| `ErrorView`                                   | Error with message and [Try again]                   |
-| `OpenSettingsButton`                          | Opens system settings when a permission is blocked   |
-| `TankGauge`, `LevelBandLadder`                | Tank level graphic and band ladder (spec section 15) |
-| `StatCell`, `IconTile`                        | Figure with label; icon in a tile                    |
-| `BrandMark`, `AquaTitle`, `AnimatedBrandMark` | Brand mark and title; animated mark on splash        |
+| Component                                              | Purpose                                                                                                                                                                                             |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AquaCard`                                             | Standard card surface                                                                                                                                                                               |
+| `StatusPill` (`Tone`)                                  | Small rounded status label, optional dot or icon                                                                                                                                                    |
+| `SectionHeader`                                        | Section title inside a screen                                                                                                                                                                       |
+| `FieldLabel`                                           | Label above a form field                                                                                                                                                                            |
+| `NoteBox`, `OfflineNote`                               | Notes: informational, and "No connection" note                                                                                                                                                      |
+| `ErrorView`                                            | Error with message and [Try again]                                                                                                                                                                  |
+| `OpenSettingsButton`                                   | Opens system settings when a permission is blocked                                                                                                                                                  |
+| `TankGauge`, `LevelBandLadder`                         | Tank level graphic and band ladder (spec section 15)                                                                                                                                                |
+| `StatCell`, `IconTile`                                 | Figure with label; icon in a tile                                                                                                                                                                   |
+| `BrandMark`, `AquaTitle`, `AnimatedBrandMark`          | Brand mark and title; animated mark on splash                                                                                                                                                       |
+| `DeviceFooter` (`lib/features/common/app_footer.dart`) | Bottom line under every screen of both apps, added in `AquaApp` (`lib/app.dart`) through `MaterialApp.builder`: device ID (as sent through the license, fetched as in SIL WhatsApp) and app version |
 
 Error and Bluetooth message wording: `errorText`, `bleErrorText`, `scanErrorText`, `bleConnectError` in the same file.
 
