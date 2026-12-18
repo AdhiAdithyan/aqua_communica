@@ -4,12 +4,12 @@ Reusable **Softland Licence Management** client for Flutter apps.
 
 ## What it provides
 
-| API | Purpose |
-|-----|---------|
-| `SilLicenseConfig` | Per-app project name, version, QA/LIVE URLs, storage key prefix |
-| `DeviceIdService` | Persistent Softland `DeviceIdentifier1` |
+| API                 | Purpose                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------ |
+| `SilLicenseConfig`  | Per-app project name, version, QA/LIVE URLs, storage key prefix                      |
+| `DeviceIdService`   | Persistent Softland `DeviceIdentifier1`                                              |
 | `LicenseRepository` | ProductRegistration → ProductAuthentication → DeviceRegistration → CheckDeviceStatus |
-| Models | `CustomerRegistrationForm`, `LicenseInfo`, result DTOs |
+| Models              | `CustomerRegistrationForm`, `LicenseInfo`, result DTOs                               |
 
 UI, local login credentials, and navigation stay in the host app.
 

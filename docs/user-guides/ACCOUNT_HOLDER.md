@@ -14,13 +14,13 @@ You stay signed in until you log out. If the app says "This account is for AQUA 
 
 ## 2. The tabs
 
-| Tab    | What it is for                                                      |
-|--------|---------------------------------------------------------------------|
-| Tanks  | Your tanks: type, height, capacity, sensors, level, pump, live view |
-| Home   | Your account: sites, devices, settings, family                      |
-| Alerts | Low water, offline devices, low battery                             |
-| Nearby | Bluetooth: find transmitters and Receivers near you                 |
-| Account| Your profile and Log out                                            |
+| Tab     | What it is for                                                      |
+| ------- | ------------------------------------------------------------------- |
+| Tanks   | Your tanks: type, height, capacity, sensors, level, pump, live view |
+| Home    | Your account: sites, devices, settings, family                      |
+| Alerts  | Low water, offline devices, low battery                             |
+| Nearby  | Bluetooth: find transmitters and Receivers near you                 |
+| Account | Your profile and Log out                                            |
 
 ## 3. Check a tank
 1. **Tanks** lists each tank with its level band and pump state.
@@ -115,7 +115,7 @@ Bluetooth control still needs the internet for each command. If the link drops, 
 ## 9. Problems
 
 | Message                                                  | What to do                                                         |
-|----------------------------------------------------------|--------------------------------------------------------------------|
+| -------------------------------------------------------- | ------------------------------------------------------------------ |
 | No connection                                            | Move to better signal; the app updates by itself                   |
 | No answer from the receiver. Move closer and try again.  | Stand closer to the Receiver                                       |
 | No internet. Bluetooth control still needs the internet… | Turn on mobile data or Wi-Fi                                       |
