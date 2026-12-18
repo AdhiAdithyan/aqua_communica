@@ -415,7 +415,7 @@ Account holder and staff:
 - **Reset Device / Replace device:** 1. serial number, [Find device], then its details; 2. nearby devices, Scan again; [Reset device] (asks first) or [Send details to device]. After a replacement, Reset marks the devices "Old device" and "In use"; the old one gets [Clear old device]. Resetting "In use" clears the old one too. If the server cannot be told: [Tell the server again]. Replace ends with the details and [Print label].
 - **Completed devices:** search box, type filter chips with counts (All, Transmitter, Repeater FR#1, Repeater FR#2, Gateway, Receiver), list (serial number, type, time, and ⟨Reset⟩ or ⟨Replaced⟩), [Export N devices (CSV)] for the devices shown, which opens the phone's share sheet, then a details page with [Print label].
 - **Printer** (printer icon on the Register tab; opens by itself before the first print): Paired [Use], Found nearby [Pair], Search again. Pairing also chooses the printer.
-- **2-inch label:** AQUA COMMUNICA, large serial number, type, UID, UUID (once the server sends it), secret code, Bluetooth name, validity, time. After a change also PREVIOUS DETAILS (NOT VALID).
+- **2-inch label:** AQUA COMMUNICA, large serial number, type, UID, UUID (once the server sends it), Bluetooth name, validity, time. The secret code is not printed; it stays on the screen. After a change also PREVIOUS DETAILS (NOT VALID).
 
 ## 13. Nearby
 
@@ -431,7 +431,7 @@ Account holder and staff:
 │ ┌ TX 10000001                     ┐│
 │ │ Level 50 % · Inflow no ·        ││
 │ │ Battery 3.05 V          -62 dBm ││
-│ ┌ AQRX-50000001                 › ┐│
+│ ┌ SILRX0001                 › ┐│
 │ │ Receiver · -70 dBm              ││
 │                     [ ⦿ Scan ]     │
 └────────────────────────────────────┘
@@ -444,7 +444,7 @@ Account holder and staff:
 
 ```
 ┌────────────────────────────────────┐
-│ ← AQRX-50000001                    │
+│ ← SILRX0001                    │
 │ ┌────────────────────────────────┐ │
 │ │ Receiver      50000001         │ │
 │ │ State         NORMAL           │ │

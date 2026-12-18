@@ -507,11 +507,11 @@ class FakeAuthRepository implements AuthRepository {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     return [
       for (final (type, name) in const [
-        ('transmitter', 'SILBTTX'),
-        ('gateway', 'SILBTGW'),
-        ('receiver', 'SILBTRX'),
-        ('repeater_l1', 'SILBTRP'),
-        ('repeater_l2', 'SILBTRP'),
+        ('transmitter', 'SILTX'),
+        ('gateway', 'SILGW'),
+        ('receiver', 'SILRX'),
+        ('repeater_l1', 'SILRP'),
+        ('repeater_l2', 'SILRP'),
       ])
         ActivationType(
           deviceType: type,
@@ -578,9 +578,10 @@ class FakeAuthRepository implements AuthRepository {
           '$code${DateFormat('MMMddyyyy').format(now).toUpperCase()}$n',
       uid: '1000$n',
       secretCode: '4821',
-      // Both repeater types share one name.
+      // Both repeater types share one name: SIL, type, 4 digits.
       bluetoothName:
-          'SILBT${code.startsWith('R') && code != 'RX' ? 'RP' : code}$n',
+          'SIL${code.startsWith('R') && code != 'RX' ? 'RP' : code}'
+          '${n.substring(n.length - 4)}',
       validFrom: day,
       validTo: '${now.year + 5}${day.substring(4)}',
     );

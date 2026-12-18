@@ -180,13 +180,13 @@ Production uses these in the Register tab. The Bluetooth steps of these flows ar
 ### `GET /AQUACOMMUNICA/apk/device-types/`
 **Use:** Give Life To Device, the type list (`ActivationType`). Bearer token. No parameters.
 
-**200:** `{"data": [{"device_type": "transmitter", "label": "Transmitter (TX)", "default_bt_name": "SILBTTX"}, ...]}`
+**200:** `{"data": [{"device_type": "transmitter", "label": "Transmitter (TX)", "default_bt_name": "SILTX"}, ...]}`
 
-| Field             | Notes                                                                                                                                                              |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `device_type`     | `transmitter`, `repeater_l1`, `repeater_l2`, `gateway`, `receiver`, `pump_controller`                                                                              |
-| `label`           | Text shown to the user                                                                                                                                             |
-| `default_bt_name` | Prefix used as the Bluetooth scan filter. Items without one are left out. `SILBTRP` is shared by both repeater types, so the app asks the user to check the device |
+| Field             | Notes                                                                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `device_type`     | `transmitter`, `repeater_l1`, `repeater_l2`, `gateway`, `receiver`, `pump_controller`                                                                            |
+| `label`           | Text shown to the user                                                                                                                                           |
+| `default_bt_name` | Prefix used as the Bluetooth scan filter. Items without one are left out. `SILRP` is shared by both repeater types, so the app asks the user to check the device |
 
 **403:** inactive or expired licence profile.
 

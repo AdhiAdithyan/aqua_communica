@@ -443,8 +443,8 @@ void main() {
             'success': true,
             'message': 'Device types fetched successfully.',
             'data': [
-              type('repeater_l1', 'Repeater Level 1', 'SILBTRP'),
-              type('transmitter', 'Transmitter', 'SILBTTX'),
+              type('repeater_l1', 'Repeater Level 1', 'SILRP'),
+              type('transmitter', 'Transmitter', 'SILTX'),
               type('new_type', 'New type', 'SILBTNW'),
               // Without a name every device would pass the scan filter.
               type('gateway', 'Gateway', ''),
@@ -457,8 +457,8 @@ void main() {
       expect(
         [for (final t in types) (t.deviceType, t.label, t.bluetoothName)],
         [
-          ('repeater_l1', 'Repeater FR#1', 'SILBTRP'),
-          ('transmitter', 'Transmitter (TX)', 'SILBTTX'),
+          ('repeater_l1', 'Repeater FR#1', 'SILRP'),
+          ('transmitter', 'Transmitter (TX)', 'SILTX'),
           ('new_type', 'New type', 'SILBTNW'),
         ],
       );
@@ -506,7 +506,7 @@ void main() {
               'sl_no': 'TXDEC1620260001',
               'uid': '10000001',
               'secret_code': '4821',
-              'bt_name': 'SILBTTX0001',
+              'bt_name': 'SILTX0001',
               'validity_from': '2026-12-16',
               'validity_to': '2031-12-16',
               'licence_check_enable': 0,
@@ -518,7 +518,7 @@ void main() {
       expect(d.serialNumber, 'TXDEC1620260001');
       expect(d.uid, '10000001');
       expect(d.secretCode, '4821');
-      expect(d.bluetoothName, 'SILBTTX0001');
+      expect(d.bluetoothName, 'SILTX0001');
       expect(d.validTo, '2031-12-16');
     });
 
@@ -583,7 +583,7 @@ void main() {
           'sl_no': serial,
           'uid': '10000001',
           'secret_code': '4821',
-          'bt_name': 'SILBTTX0001',
+          'bt_name': 'SILTX0001',
         };
         server.on('POST', '$apk/device-details/', (r) {
           expect(r.body, {'sl_no': 'OLD1'});

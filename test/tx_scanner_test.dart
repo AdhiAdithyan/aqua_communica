@@ -54,6 +54,12 @@ void main() {
     );
   });
 
+  test('SILRX receiver by advertised name (production name)', () {
+    final d = classify(adv(name: 'SILRX0001'))!;
+    expect(d.isReceiver, isTrue);
+    expect(d.name, 'SILRX0001');
+  });
+
   test('AQRX- receiver by advertised name', () {
     final d = classify(adv(name: 'AQRX-50000001'))!;
     expect(d.isReceiver, isTrue);

@@ -185,6 +185,16 @@ class ConfigLink implements ActivationLink {
             throw const MappingException(
               'The device does not hold the number that was asked to clear.',
             );
+          case 'format_error':
+            // Sending the same frame again gives the same answer: no retry.
+            throw const MappingException(
+              'The device rejected the clear: the format does not match. '
+              'Check the UID and serial.',
+            );
+          case 'store_failed':
+            throw const MappingException(
+              'Could not clear, try again. Nothing was cleared.',
+            );
           case 'checksum_error':
             throw const MappingException(
               'The device did not accept the clear. Send again.',
@@ -243,8 +253,8 @@ class ConfigLink implements ActivationLink {
     // A configured transmitter sleeps: connectable only after SW1 is held.
     final configuredTx = RegExp(r'^SILTX\d').hasMatch(name);
     return 'Could not reach $name. Stand close to it and try again.'
-        '${configuredTx ? ' If it is already set up, hold its switch SW1 for '
-                  '3 s first.' : ''}';
+        '${configuredTx ? ' Connect within 2 minutes of switching it on, or '
+                  'hold its switch SW1 for 3 s.' : ''}';
   }
 
   /// One command and its reply. Lost (no reply in time) and damaged replies
@@ -255,7 +265,7 @@ class ConfigLink implements ActivationLink {
     String frame,
     int cmd,
   ) async {
-    final timeout = replyTimeout ?? _timeoutFor(device.name);
+    final timeout = replyTimeout ?? timeoutFor(device.name);
     for (var attempt = 0; ; attempt++) {
       final answer = p.replies
           .where((t) => t.startsWith('\$$cmd,'))
@@ -302,7 +312,7 @@ class ConfigLink implements ActivationLink {
     return r.status == 'configured' ? _identityOf(r) : null;
   }
 
-  static Duration _timeoutFor(String name) {
+  static Duration timeoutFor(String name) {
     final code = RegExp(r'^SIL(TX|RP|GW|RX)').firstMatch(name)?.group(1);
     return code == 'RP' || code == 'GW'
         ? const Duration(seconds: 6)
