@@ -148,13 +148,14 @@ final labelPrinterProvider = Provider<LabelPrinter>(
 );
 
 /// Label rows, also shown on screen. Rows the server sent no value for are
-/// left out.
-List<(String, String)> identityRows(CreatedDevice d) => [
+/// left out. The secret code is shown on screen (the user writes it down by
+/// hand) but never printed: pass [secret] false for the printed label.
+List<(String, String)> identityRows(CreatedDevice d, {bool secret = true}) => [
   ('Serial number', d.serialNumber),
   ('Device type', deviceTypes[d.deviceType] ?? d.deviceType),
   ('Device UID', d.uid),
   if (d.uuid != null) ('UUID', d.uuid!),
-  ('Secret code', d.secretCode),
+  if (secret) ('Secret code', d.secretCode),
   ('Bluetooth name', d.bluetoothName),
   if (d.validFrom != null) ('Valid from', d.validFrom!),
   if (d.validTo != null) ('Valid until', d.validTo!),
@@ -162,8 +163,8 @@ List<(String, String)> identityRows(CreatedDevice d) => [
 
 /// [identityRows] of the current identity, when the device got it and, if it
 /// was reset or replaced since, when that was.
-List<(String, String)> deviceRows(GivenDevice g) => [
-  ...identityRows(g.identity),
+List<(String, String)> deviceRows(GivenDevice g, {bool secret = true}) => [
+  ...identityRows(g.identity, secret: secret),
   ('Set on', DateFormat('yyyy-MM-dd HH:mm').format(g.at)),
   if (g.end case final end?)
     (
@@ -214,10 +215,10 @@ Uint8List labelBytes(GivenDevice g) {
 
   final previous = g.previous;
   if (previous != null) line('CURRENT DETAILS');
-  rows(deviceRows(g).skip(1));
+  rows(deviceRows(g, secret: false).skip(1));
   if (previous != null) {
     line('PREVIOUS DETAILS (NOT VALID)');
-    rows(identityRows(previous));
+    rows(identityRows(previous, secret: false));
   }
   cmd([0x1B, 0x64, 3]); // feed past the tear bar
   return out.toBytes();

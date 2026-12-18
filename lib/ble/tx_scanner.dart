@@ -18,7 +18,9 @@ class NearbyDevice {
   /// Old 0x01D9 transmitter (decoded by the previous app only).
   final bool legacy;
 
-  bool get isReceiver => name.startsWith('AQRX-');
+  /// Configured Receivers are named SILRX####; the older AQRX- name is kept
+  /// so Receivers not yet moved to the production names still show.
+  bool get isReceiver => name.startsWith('SILRX') || name.startsWith('AQRX-');
   String get id => result.device.remoteId.str;
 
   /// Advertised name first (iOS often has no cached platform name yet).

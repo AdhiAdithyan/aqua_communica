@@ -77,6 +77,14 @@ final configuredTx = signed(
 );
 
 void main() {
+  // APP-10: the reply timeouts match the firmware; do not shorten them.
+  test('reply timeouts: TX and Receiver 3 s, repeater and Gateway 6 s', () {
+    expect(ConfigLink.timeoutFor('SILTX0002'), const Duration(seconds: 3));
+    expect(ConfigLink.timeoutFor('SILRX0001'), const Duration(seconds: 3));
+    expect(ConfigLink.timeoutFor('SILRP0001'), const Duration(seconds: 6));
+    expect(ConfigLink.timeoutFor('SILGW0001'), const Duration(seconds: 6));
+  });
+
   group('checksums and UID encryption', () {
     test('CRC32C check value', () {
       expect(crc32c('123456789'.codeUnits), 0xE3069283);
@@ -197,7 +205,7 @@ void main() {
         'sl_no': 'TX0001',
         'uid': '10000001',
         'secret_code': 'a1b2c3d4',
-        'bt_name': 'SILBTTX0001',
+        'bt_name': 'SILTX0001',
       });
       expect(none.encUid, isNull);
       expect(none.toJson().containsKey('enc_uid'), isFalse);
@@ -378,6 +386,40 @@ void main() {
       );
     });
 
+    test('clearIdentity: format_error is reported, not sent again', () async {
+      final port = FakePort(
+        (f, n) => [n == 1 ? configuredTx : r'$2,format_error#'],
+      );
+      await expectLater(
+        linkWith(port).clearIdentity(tx),
+        throwsA(
+          isA<MappingException>().having(
+            (e) => e.message,
+            'message',
+            contains('Check the UID and serial'),
+          ),
+        ),
+      );
+      expect(port.sent.length, 2);
+    });
+
+    test('clearIdentity: store_failed says nothing was cleared', () async {
+      final port = FakePort(
+        (f, n) => [n == 1 ? configuredTx : r'$2,store_failed#'],
+      );
+      await expectLater(
+        linkWith(port).clearIdentity(tx),
+        throwsA(
+          isA<MappingException>().having(
+            (e) => e.message,
+            'message',
+            contains('Nothing was cleared'),
+          ),
+        ),
+      );
+      expect(port.sent.length, 2);
+    });
+
     test('an unreachable device names itself and the switch hint', () async {
       final port = FakePort((f, n) => const [])..connectFailures = 2;
       await expectLater(
@@ -386,7 +428,11 @@ void main() {
           isA<MappingException>().having(
             (e) => e.message,
             'message',
-            allOf(contains('SILTX0002'), contains('SW1')),
+            allOf(
+              contains('SILTX0002'),
+              contains('within 2 minutes'),
+              contains('SW1'),
+            ),
           ),
         ),
       );

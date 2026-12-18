@@ -161,7 +161,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     setState(() {
       _found = [
         for (final d in all)
-          // SILBTTX0001 must not offer SILBTTX00012.
+          // SILTX0001 must not offer SILTX00012.
           if (!_reset || d.name == _name) d,
       ]..sort((a, b) => b.rssi.compareTo(a.rssi));
       if (_reset && _found!.length == 1) _device = _found!.single;

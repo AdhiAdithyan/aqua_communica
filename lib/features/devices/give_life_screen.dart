@@ -130,6 +130,12 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         }
         setState(() => _busy = _Busy.create);
       }
+      // Change details: a device that holds details refuses a new set, so it
+      // is cleared first; only then is the new number asked from the server.
+      if (_created == null && _previous != null) {
+        await link.clearIdentity(device);
+        if (!mounted) return;
+      }
       final created =
           _created ??
           await ref

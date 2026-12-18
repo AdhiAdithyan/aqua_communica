@@ -178,13 +178,28 @@ Future<CreatedDevice> writeAndReadBack(
   CreatedDevice identity,
 ) async {
   await link.writeIdentity(device, identity);
-  final now = await link.readIdentity(device);
+  // The device restarts and shows its new name, maybe at a new address: find
+  // it again by that name before the read-back.
+  final again = await _afterRestart(link, identity.bluetoothName);
+  final now = await link.readIdentity(again);
   if (now == null || !now.matches(identity)) {
     throw const MappingException(
       'The device does not show the details that were sent. Send again.',
     );
   }
   return now;
+}
+
+/// The device under its new exact name, found by a new scan.
+Future<NearbyDevice> _afterRestart(ActivationLink link, String name) async {
+  final found = await link.scan(name);
+  for (final d in found) {
+    if (d.name == name) return d;
+  }
+  throw MappingException(
+    'The device did not show its new name $name. Stand close to it, switch '
+    'it off and on, and try again.',
+  );
 }
 
 /// Demo: three devices of every type, blank at first. The weakest one does

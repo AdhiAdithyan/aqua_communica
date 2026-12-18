@@ -13,7 +13,7 @@ Tabs: **Register**, **Nearby**, **Account**.
 1. **Register** tab → **Give Life To Device**.
 2. Choose the device type. The app lists the nearby devices of that type.
 3. Choose the device and tap **Create new device**. Keep the phone close until it shows **On the device**.
-4. If the device already has details, the app shows them and creates nothing. Check them. To give the device a new serial number, tap **Change details**, then **Reset and create new**. The old serial number is deleted.
+4. If the device already has details, the app shows them and creates nothing. Check them. To give the device a new serial number, tap **Change details**, then **Reset and create new**. The app clears the device first, then asks for the new number and writes it. The old serial number is deleted.
 5. If the device does not confirm, tap **Send again**. The serial number stays the same.
 6. The app shows the details it read from the device. Tap **Print label**. If the details were changed, the label has the current and the previous ones. The first time, the **Printer** page opens: switch the printer on, tap it under **Found nearby** and enter its PIN if the phone asks. The printer icon on the **Register** tab opens the same page. If it does not print, check the printer and tap **Print label** again.
 

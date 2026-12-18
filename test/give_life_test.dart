@@ -180,16 +180,16 @@ void main() {
     await _tap(t, find.text('Change type'));
     await _tap(t, find.byKey(const Key('type-gateway')));
     expect(shared, findsNothing);
-    expect(find.textContaining('SILBTGW ·'), findsNWidgets(3));
+    expect(find.textContaining('SILGW ·'), findsNWidgets(3));
     expect(enabled(t), isFalse); // no device chosen yet
     await _tap(t, find.textContaining('Strong signal'));
     await _tap(t, create);
     expect(repo.asked, ['gateway']);
     expect(find.text('On the device'), findsOneWidget);
-    expect(find.text('SILBTGW0001'), findsOneWidget);
+    expect(find.text('SILGW0001'), findsOneWidget);
     // The finished device no longer shows as blank.
     await _tap(t, find.text('Next device'));
-    expect(find.textContaining('SILBTGW ·'), findsNWidgets(2));
+    expect(find.textContaining('SILGW ·'), findsNWidgets(2));
   });
 
   testWidgets('a failed write is sent again without a second number', (
@@ -257,7 +257,7 @@ void main() {
     await _tap(t, find.text('Printer B'));
     expect(printer.pairedNow, ['Printer B', 'Printer B']);
     expect(printer.sent.single.$1, 'Printer B');
-    expect(printer.sent.single.$2, contains('SILBTTX0001'));
+    expect(printer.sent.single.$2, contains('SILTX0001'));
     expect(find.text('Sent to Printer B.'), findsOneWidget);
 
     await _tap(t, find.text('Next device'));
@@ -266,7 +266,7 @@ void main() {
     expect(printer.sent, hasLength(1));
     await _tap(t, find.byKey(const Key('printLabel')));
     expect(printer.sent, hasLength(2));
-    expect(printer.sent.last.$2, contains('SILBTTX0002'));
+    expect(printer.sent.last.$2, contains('SILTX0002'));
   });
 
   testWidgets('a printer error leaves the device finished', (t) async {
@@ -323,7 +323,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('Gateway ·'), findsNothing);
     expect(find.text('No matching device.'), findsOneWidget);
-    await t.enterText(find.byKey(const Key('searchDevices')), 'silbtgw0002');
+    await t.enterText(find.byKey(const Key('searchDevices')), 'silgw0002');
     await t.pumpAndSettle();
     // By type, together with the search.
     await _tap(t, find.byKey(const Key('filter-transmitter')));
@@ -347,7 +347,7 @@ void main() {
     await _tap(t, find.textContaining('Strong signal'));
     await _tap(t, create);
     await _tap(t, find.text('Next device'));
-    await _tap(t, find.textContaining('SILBTGW0001 ·'));
+    await _tap(t, find.textContaining('SILGW0001 ·'));
     await _tap(t, create);
     expect(find.text('3. Details on the device'), findsOneWidget);
     expect(find.text('10000001'), findsOneWidget);
@@ -420,12 +420,12 @@ void main() {
       // The only device with that name is chosen already.
       await _tap(t, run);
       await _tap(t, find.text('Cancel'));
-      expect(await t.runAsync(() => link.scan('SILBTGW0001')), hasLength(1));
+      expect(await t.runAsync(() => link.scan('SILGW0001')), hasLength(1));
 
       await _tap(t, run);
       await _tap(t, find.byKey(const Key('confirm')));
       expect(find.text('No connection.'), findsOneWidget);
-      expect(await t.runAsync(() => link.scan('SILBTGW0001')), isEmpty);
+      expect(await t.runAsync(() => link.scan('SILGW0001')), isEmpty);
       // Leaving now would keep it registered: asks first.
       await _tap(t, find.byType(BackButton));
       await _tap(t, find.text('Stay'));
@@ -459,7 +459,7 @@ void main() {
       final link = DummyActivationLink();
       final (serial, printer) = await start(t, repo, link, 'replaceDevice');
       // The old device is refused: it is not blank.
-      await _tap(t, find.textContaining('SILBTGW0001 ·'));
+      await _tap(t, find.textContaining('SILGW0001 ·'));
       await _tap(t, run);
       expect(find.textContaining('already has serial number'), findsOneWidget);
 
@@ -468,7 +468,7 @@ void main() {
       expect(find.textContaining('did not confirm'), findsOneWidget);
       await _tap(t, find.text('Send again'));
       expect(find.text('3. Details on the new device'), findsOneWidget);
-      expect(await t.runAsync(() => link.scan('SILBTGW0001')), hasLength(2));
+      expect(await t.runAsync(() => link.scan('SILGW0001')), hasLength(2));
       expect(repo.asked, hasLength(1)); // no new number
       expect(printer.sent, isEmpty);
       await _tap(t, find.byKey(const Key('printLabel')));
@@ -510,7 +510,7 @@ void main() {
       await _tap(t, find.byKey(const Key('confirm')));
       expect(find.textContaining('The old device is cleared'), findsOneWidget);
       expect(repo.reset, isEmpty);
-      final left = await t.runAsync(() => link.scan('SILBTGW0001'));
+      final left = await t.runAsync(() => link.scan('SILGW0001'));
       expect(left!.single.address, endsWith(':02'));
 
       // The number is still registered, and its device can be reset.
@@ -610,14 +610,14 @@ void main() {
       await _tap(t, run);
       await _tap(t, find.byKey(const Key('confirm')));
       expect(find.textContaining('new one was not reset'), findsOneWidget);
-      expect(await t.runAsync(() => link.scan('SILBTGW0001')), hasLength(2));
+      expect(await t.runAsync(() => link.scan('SILGW0001')), hasLength(2));
       expect(repo.reset, isEmpty);
 
       link.stuck = null;
       await _tap(t, run);
       await _tap(t, find.byKey(const Key('confirm')));
       expect(find.textContaining('old device is cleared too'), findsOneWidget);
-      expect(await t.runAsync(() => link.scan('SILBTGW0001')), isEmpty);
+      expect(await t.runAsync(() => link.scan('SILGW0001')), isEmpty);
       expect(repo.reset, [serial]);
     });
 
@@ -641,7 +641,7 @@ void main() {
         serialNumber: 'TXDEC1620260001',
         uid: '10000001',
         secretCode: '4821',
-        bluetoothName: 'SILBTTX0001',
+        bluetoothName: 'SILTX0001',
         validFrom: '2026-12-16',
         validTo: '2031-12-16',
         uuid: uuid,
@@ -658,8 +658,11 @@ void main() {
       expect(l.every((x) => x.length <= 32), isTrue, reason: l.join('\n'));
       expect(l.take(2), ['AQUA COMMUNICA', 'TXDEC1620260001']);
       expect(l, contains('Device UID              10000001'));
-      expect(l, contains('Secret code                 4821'));
-      expect(l, contains('Bluetooth name       SILBTTX0001'));
+      // The secret code is not printed (the user writes it down by hand from
+      // the screen).
+      expect(l.join(), isNot(contains('4821')));
+      expect(l.join(), isNot(contains('Secret code')));
+      expect(l, contains('Bluetooth name         SILTX0001'));
       expect(l, contains('Set on          2026-12-16 10:30'));
       expect(l.join(), contains('123e4567-e89b-12d3-a456-426614174000'));
     });
