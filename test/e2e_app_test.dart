@@ -375,7 +375,11 @@ void main() {
       await settle(t);
       expect(find.text('customer@x.in'), findsOneWidget);
       expect(find.text('Customer'), findsOneWidget);
-      expect(find.text('Demo data'), findsOneWidget);
+      // The demo-data note shows only in the offline demo build.
+      expect(
+        find.text('Demo data'),
+        AppConfig.useFakeData ? findsOneWidget : findsNothing,
+      );
       await tapText(t, 'Log out');
       expect(find.text('Log out?'), findsOneWidget);
       await tapText(t, 'Log out'); // dialog button

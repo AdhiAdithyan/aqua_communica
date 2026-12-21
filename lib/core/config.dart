@@ -52,24 +52,26 @@ class AppConfig {
     defaultValue: 'https://aqua.example.in',
   );
 
-  /// Base path of the spec v1.1 section 12 data API (sites, levels, alerts,
-  /// commands). Pending on the server: see Pending_API_List.
+  /// Base path of the data API (sites, levels, alerts, commands, customers).
   static const dataApiPath = String.fromEnvironment(
     'DATA_API_PATH',
     defaultValue: '/api/v1',
   );
 
-  /// While the server's data endpoints are pending, the app reads tanks,
-  /// alerts, history and pump commands from [FakeAquaApi].
-  static const useFakeData = bool.fromEnvironment(
-    'USE_FAKE_DATA',
-    defaultValue: true,
-  );
-
-  /// Auth against a local fake as well (demo / UI tests without a server).
+  /// Auth against a local fake (demo / UI tests without a server).
   static const useFakeAuth = bool.fromEnvironment(
     'USE_FAKE_AUTH',
     defaultValue: false,
+  );
+
+  /// The app reads tanks, alerts, history, customers and pump commands from
+  /// the live data API. Defaults to the auth choice: the offline demo
+  /// (`USE_FAKE_AUTH=true`) serves them from [FakeAquaApi] and [FakeStaffApi],
+  /// so a fake session never calls the live server. Set `USE_FAKE_DATA`
+  /// explicitly only to override that.
+  static const useFakeData = bool.fromEnvironment(
+    'USE_FAKE_DATA',
+    defaultValue: useFakeAuth,
   );
 
   /// The flavor built (`--flavor`; always set on Android and iOS builds),

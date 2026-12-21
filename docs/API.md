@@ -6,8 +6,8 @@ Every server call the AQUA COMMUNICA and AQUA Staff apps make. For each call: wh
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | Sign-in and devices                 | `/AQUACOMMUNICA/apk`                                                                                                           | Live on the server, except the device calls marked *pending*                                                                    |
 | Token refresh                       | `/AQUACOMMUNICA/web/core/token/refresh/`                                                                                       | Live                                                                                                                            |
-| Tanks, alerts, pump commands        | `DATA_API_PATH` (default `/api/v1`)                                                                                            | Spec v1.1 section 12. Pending on the server. `FakeAquaApi` serves the same shapes, except `ble-command`, which it refuses (501) |
-| Customers, sites, family, ownership | `DATA_API_PATH`                                                                                                                | Pending. Full contract for the server team: [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md). `FakeStaffApi` serves it          |
+| Tanks, alerts, pump commands        | `DATA_API_PATH` (default `/api/v1`)                                                                                            | Spec v1.1 section 12. Live on the server (the app's default). `FakeAquaApi` serves the same shapes with `USE_FAKE_DATA=true`, except `ble-command`, which it refuses (501) |
+| Customers, sites, family, ownership | `DATA_API_PATH`                                                                                                                | Live on the server. Contract: [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md). `FakeStaffApi` serves it with `USE_FAKE_DATA=true` |
 | Softland license                    | `https://licencemanagement.softlandindia.net/public/api/` (LIVE) or `https://202.88.237.210:8093/LicenceMgmt/public/api/` (QA) | Softland's server, not AQUA's                                                                                                   |
 
 The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`). The data path is `DATA_API_PATH`.
@@ -679,7 +679,7 @@ Base: QA `https://202.88.237.210:8093/LicenceMgmt/public/api/`, LIVE `https://li
 - **Errors:** see section 1.
 - **Empty lists** are `[]`, not `404`.
 - **Repeat-safe:** every call the app repeats by itself is either `GET`, or carries `Idempotency-Key`, or is one of the device calls marked safe to repeat in section 3.
-- **Demo:** `USE_FAKE_AUTH=true` and `USE_FAKE_DATA=true` replace these calls with in-memory fakes that keep the same shapes. Calls the fakes refuse: `ble-command` (501), the firmware Bluetooth commands, and the Softland license server in demo mode.
+- **Demo:** `USE_FAKE_AUTH=true` (which also sets `USE_FAKE_DATA`) replaces these calls with in-memory fakes that keep the same shapes. Calls the fakes refuse: `ble-command` (501), the firmware Bluetooth commands, and the Softland license server in demo mode.
 
 ---
 
@@ -777,5 +777,5 @@ Production has no route to customers, sites, tanks, alerts or pump control.
 ### Points to check
 
 - **Alerts acknowledge** has no role check in the app. A family member can acknowledge alerts, but the permission table in section 7 gives them no writes. Decide whether family members may acknowledge. If not, the app must hide the button and the server must answer `403`.
-- **Production device calls** marked *pending* only work with demo data. The real server does not have `device-details/`, `recreate-device/`, `reset-device/` or `replace-device/` yet.
+- **Production device calls** marked *pending* only work with demo data until the server's `device-details/`, `recreate-device/`, `reset-device/` and `replace-device/` routes are verified against the app. The routes exist in the backend (`apps/apk/urls.py`).
 - **Check-device-serial** is called only from the customer page's assign and replace flows, not from production.
