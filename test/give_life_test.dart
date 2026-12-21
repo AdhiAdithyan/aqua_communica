@@ -173,10 +173,10 @@ void main() {
     final repo = _Repo();
     await _open(t, repo, DummyActivationLink());
     expect(create, findsNothing);
-    // Both repeater types share a Bluetooth name, so the app warns.
+    // One repeater type (server migration 0037): its name is not shared.
     final shared = find.textContaining('Other device types also use');
-    await _tap(t, find.byKey(const Key('type-repeater_l1')));
-    expect(shared, findsOneWidget);
+    await _tap(t, find.byKey(const Key('type-repeater')));
+    expect(shared, findsNothing);
     await _tap(t, find.text('Change type'));
     await _tap(t, find.byKey(const Key('type-gateway')));
     expect(shared, findsNothing);

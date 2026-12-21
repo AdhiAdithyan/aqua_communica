@@ -333,6 +333,7 @@ class ConfigLink implements ActivationLink {
 
   static const _typeCode = {
     'transmitter': 'TX',
+    'repeater': 'RP',
     'repeater_l1': 'RP',
     'repeater_l2': 'RP',
     'gateway': 'GW',
@@ -419,7 +420,7 @@ class ConfigLink implements ActivationLink {
     if (serial.length != 16) return null;
     return switch (serial.substring(6, 8)) {
       'TX' => 'transmitter',
-      'RP' => 'repeater_l1',
+      'RP' => 'repeater',
       'GW' => 'gateway',
       'RX' => 'receiver',
       _ => null,

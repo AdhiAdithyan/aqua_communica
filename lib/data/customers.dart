@@ -238,7 +238,7 @@ String clsForType(String deviceType) => switch (deviceType) {
   'transmitter' => 'TX',
   'receiver' => 'RX',
   'gateway' => 'GW',
-  'repeater_l1' || 'repeater_l2' => 'FR',
+  'repeater' || 'repeater_l1' || 'repeater_l2' => 'FR',
   'pump_controller' => 'PC',
   _ => deviceType.toUpperCase(),
 };
