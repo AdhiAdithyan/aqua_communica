@@ -88,7 +88,6 @@ class RxLink implements RxTransport {
   static final _command = Guid('843c0002-f215-4e9f-8ac9-a019bba5bb9b');
   static final _result = Guid('843c0003-f215-4e9f-8ac9-a019bba5bb9b');
   static final _profile = Guid('843c0004-f215-4e9f-8ac9-a019bba5bb9b');
-  static const namePrefix = 'AQRX-';
 
   BluetoothCharacteristic? _st, _cmd, _res, _prof;
 

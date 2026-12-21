@@ -127,6 +127,7 @@ class CustomerRegistration {
 
 const deviceTypes = <String, String>{
   'transmitter': 'Transmitter (TX)',
+  'repeater': 'Repeater',
   'repeater_l1': 'Repeater FR#1',
   'repeater_l2': 'Repeater FR#2',
   'gateway': 'Gateway',
@@ -510,8 +511,7 @@ class FakeAuthRepository implements AuthRepository {
         ('transmitter', 'SILTX'),
         ('gateway', 'SILGW'),
         ('receiver', 'SILRX'),
-        ('repeater_l1', 'SILRP'),
-        ('repeater_l2', 'SILRP'),
+        ('repeater', 'SILRP'),
       ])
         ActivationType(
           deviceType: type,
@@ -567,7 +567,7 @@ class FakeAuthRepository implements AuthRepository {
       'transmitter' => 'TX',
       'gateway' => 'GW',
       'receiver' => 'RX',
-      'repeater_l1' => 'R1',
+      'repeater' || 'repeater_l1' => 'R1',
       _ => 'R2',
     };
     _devices.remove(previous?.serialNumber);
