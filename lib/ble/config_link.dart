@@ -360,6 +360,10 @@ class ConfigLink implements ActivationLink {
         'The UID ${identity.uid} is not 8 hex digits.',
       _ when identity.uid[0] != _uidDigit[code] =>
         'The UID ${identity.uid} does not belong to this device type.',
+      _ when identity.serialNumber.substring(6, 8) != code ||
+              identity.bluetoothName.substring(3, 5) != code =>
+        'The serial number or name does not belong to this device type. '
+            'Check the server details.',
       _ when !_hex64.hasMatch(identity.secretCode) =>
         'The secret is not 64 hex digits.',
       _ when !_hex8.hasMatch(encUid) => 'The enc_uid is not 8 hex digits.',
