@@ -293,6 +293,71 @@ void main() {
     }, skip: _skip);
   });
 
+  group('All user types (live)', () {
+    testWidgets('technician: turned away in the customer app', (t) async {
+      await boot(t, AppFlavor.customer);
+      await login(t, 'technician@example.com');
+      await expectShown(t, 'This account cannot sign in to the AQUA apps. Please contact AQUA support.');
+      expect(find.text('Verify login'), findsNothing);
+      await done(t);
+    }, skip: _skip);
+
+    testWidgets('technician: turned away in the staff app', (t) async {
+      await boot(t, AppFlavor.staff);
+      await login(t, 'technician@example.com');
+      await expectShown(t, 'This account cannot sign in to the AQUA apps. Please contact AQUA support.');
+      expect(find.text('Verify login'), findsNothing);
+      await done(t);
+    }, skip: _skip);
+
+    testWidgets('superadmin: the server refuses the app', (t) async {
+      await boot(t, AppFlavor.staff);
+      await login(t, 'superadmin@example.com');
+      await expectShown(t, 'Super administrators cannot log in to this app.');
+      await done(t);
+    }, skip: _skip);
+
+    testWidgets('dealer in the customer app: turned away to the staff app', (t) async {
+      await boot(t, AppFlavor.customer);
+      await login(t, 'dealer@example.com');
+      await expectShown(t, 'This account is for AQUA staff. Please use the AQUA Staff app.');
+      await done(t);
+    }, skip: _skip);
+
+    testWidgets('dealer executive: sees the dealer customers in the district', (t) async {
+      await signIn(t, 'dealerexec@example.com', 'Customers', flavor: AppFlavor.staff);
+      await expectShown(t, 'customer2@example.com');
+      await expectShown(t, 'Nearby');
+      await done(t);
+    }, skip: _skip);
+
+    testWidgets('dealer: staff tabs are Customers, Alerts, Nearby, Account', (t) async {
+      await signIn(t, 'dealer@example.com', 'Customers', flavor: AppFlavor.staff);
+      for (final tab in ['Alerts', 'Nearby', 'Account']) {
+        await expectShown(t, tab);
+      }
+      expect(find.text('Register'), findsNothing);
+      expect(find.text('Tanks'), findsNothing);
+      await done(t);
+    }, skip: _skip);
+
+    testWidgets('production: Register tab, no Customers tab', (t) async {
+      await signIn(t, 'production@example.com', 'Register device', flavor: AppFlavor.staff);
+      expect(find.text('Customers'), findsNothing);
+      expect(find.text('Tanks'), findsNothing);
+      await expectShown(t, 'Nearby');
+      await done(t);
+    }, skip: _skip);
+
+    testWidgets('child user: customer tabs, no add family or add site', (t) async {
+      await signIn(t, 'child@example.com', 'My tanks');
+      expect(find.text('Tanks'), findsWidgets);
+      expect(find.text('Register'), findsNothing);
+      expect(find.text('Customers'), findsNothing);
+      await done(t);
+    }, skip: _skip);
+  });
+
   group('Staff (live)', () {
     testWidgets('dealer: opens a customer and sees the site', (t) async {
       await signIn(t, 'dealer@example.com', 'Customers', flavor: AppFlavor.staff);

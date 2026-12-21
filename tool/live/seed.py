@@ -80,3 +80,8 @@ dp.validity_from_date = today - datetime.timedelta(days=1)
 dp.validity_to_date = today + datetime.timedelta(days=365)
 dp.save()
 print("dealer profile", dp.pk, created)
+
+# Roles the apps must turn away (technician) or refuse (superadmin).
+for email, role in [("technician@example.com", Role.TECHNICIAN), ("superadmin@example.com", Role.SUPERADMIN)]:
+    if not CustomUser.objects.filter(email=email).exists():
+        CustomUser.objects.create_user(email=email, password=PW, role=role, is_verified=True)
