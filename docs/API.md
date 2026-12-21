@@ -107,7 +107,7 @@ All paths are under `/AQUACOMMUNICA/apk`. These calls carry no token unless mark
 **Errors:** `400` with field messages (repeated email, invalid values).
 
 ### `POST /AQUACOMMUNICA/apk/login/`
-**Use:** first sign-in step, for every role. Staff with OTP skipped get tokens at once; customers get an OTP. No token.
+**Use:** first sign-in step, for every role. Staff get tokens at once (the server sends no OTP to staff); customers get an OTP. No token.
 
 | Parameter  | Type   | Required | Notes                                                                   |
 | ---------- | ------ | -------- | ----------------------------------------------------------------------- |
@@ -118,10 +118,10 @@ All paths are under `/AQUACOMMUNICA/apk`. These calls carry no token unless mark
 
 **Answers:**
 ```jsonc
-// signed in (staff, when the server skips the OTP)
+// signed in (staff: the server sends no OTP)
 {"success": true, "data": {"user": AppUser, "tokens": {"access": "…", "refresh": "…"}}}
 
-// OTP sent (customers; today every role)
+// OTP sent (customers only)
 {"success": true, "message": "OTP sent", "data": {"role": "parent_user"}}   // role optional, also data.user.role
 ```
 - If the OTP answer names a role the flavor does not allow, the app turns the account away before the OTP screen.
@@ -213,7 +213,7 @@ Production uses these in the Register tab. The Bluetooth steps of these flows ar
 
 Every success uses up a number. The app never repeats this call by itself; a retry after a lost answer would make a second device.
 
-### `POST /AQUACOMMUNICA/apk/recreate-device/` *(pending on the server)*
+### `POST /AQUACOMMUNICA/apk/recreate-device/` *(route on the server; not yet verified against the app)*
 **Use:** Give Life To Device, "change details" on a device that already has details. The user confirms. The server deletes the old identity and creates a new one. Bearer token, production only.
 
 | Parameter     | Type   | Required | Notes                                                               |
@@ -225,7 +225,7 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 **201:** the new device (same `data` shape as `create-device/`).
 **Rules:** if the answer is lost, the app may send the same `previous` again. It is deleted by then, which must not be an error. The app refuses to call this for a device that was replaced, because its number belongs to the new device.
 
-### `POST /AQUACOMMUNICA/apk/device-details/` *(pending on the server)*
+### `POST /AQUACOMMUNICA/apk/device-details/` *(route on the server; not yet verified against the app)*
 **Use:** Give Life To Device reads the details the server has for a serial number, before writing them. Used before Reset and Replace too. Bearer token, production only.
 
 | Parameter | Type   | Required | Notes             |
@@ -235,7 +235,7 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 **200:** `{"data": {device fields, "bt_address": "…" or null}}`. `bt_address` is the address last sent to `replace-device/`, `null` if never replaced.
 **404:** not registered. In Give Life a 404 means the number is free and the app goes on; for other errors the change stops.
 
-### `POST /AQUACOMMUNICA/apk/reset-device/` *(pending on the server)*
+### `POST /AQUACOMMUNICA/apk/reset-device/` *(route on the server; not yet verified against the app)*
 **Use:** Reset Device, after the device is cleared over Bluetooth. The server removes it from its mapping and marks the number unregistered (dead). Bearer token, production only.
 
 | Parameter   | Type   | Required | Notes                                    |
@@ -245,7 +245,7 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 
 **200.** Safe to repeat: the app calls it again when the answer was lost.
 
-### `POST /AQUACOMMUNICA/apk/replace-device/` *(pending on the server)*
+### `POST /AQUACOMMUNICA/apk/replace-device/` *(route on the server; not yet verified against the app)*
 **Use:** Replace device, after the new blank device received the old identity over Bluetooth. Stores the new device's Bluetooth address for this serial number; the mapping stays. Bearer token, production only.
 
 | Parameter    | Type   | Required | Notes                                                        |
@@ -435,7 +435,7 @@ The app checks the Receiver's AQRA read-back (mode [10], pulse [11]) against wha
 
 ## 7. Customers, sites, devices, family, ownership (data API)
 
-Pending on the server. The contract is in [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md) with shapes and rules; this section lists every call the app makes, what it is for and its parameters. `FakeStaffApi` serves the same shapes.
+The customers API is on the server; the write calls are not yet verified against the app. The contract is in [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md) with shapes and rules; this section lists every call the app makes, what it is for and its parameters. `FakeStaffApi` serves the same shapes.
 
 ### `GET /customers`
 **Use:** Customers tab (staff): the allocated customers, searched in the app. No parameters.
@@ -737,7 +737,7 @@ Tabs: Customers, Alerts, Nearby, Account. The Staff app first checks the Softlan
 | Tab or screen                                  | Calls                                                                                                                           |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | License, before sign-in                        | Softland `ProductAuthentication`, `DeviceRegistration`, `CheckDeviceStatus` [8]; company registration `ProductRegistration` [8] |
-| Sign-in                                        | `apk/login/` [2]. Staff get tokens with no OTP once the server skips it; until then the app shows the OTP screen                |
+| Sign-in                                        | `apk/login/` [2]. Staff get tokens with no OTP; the app shows the OTP screen only if a staff response asks for one                |
 | Customers list                                 | `GET /customers` [7]                                                                                                            |
 | Customer page (contact, sites, family)         | `GET /customers/{id}` [7]                                                                                                       |
 | Open live tank; live tank; history             | `GET /sites/{id}/level`, `GET /devices/{uid}`, `GET /devices/{tx}/levels` [4]                                                   |
@@ -760,10 +760,10 @@ Tabs: Register, Nearby, Account. The Register tab has Give Life To Device, Reset
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | License, sign-in                       | As for the other staff roles [8], [2]                                                                   |
 | Give Life To Device: types             | `GET apk/device-types/` [3]                                                                             |
-| Give Life: check the held device       | `POST apk/device-details/` [3] (pending on the server)                                                  |
-| Give Life: new number                  | `POST apk/create-device/` [3]; or `POST apk/recreate-device/` after a change is confirmed [3] (pending) |
-| Reset Device                           | `POST apk/device-details/` [3] (pending); `POST apk/reset-device/` [3] (pending)                        |
-| Replace device                         | `POST apk/device-details/` [3] (pending); `POST apk/replace-device/` [3] (pending)                      |
+| Give Life: check the held device       | `POST apk/device-details/` [3] (route on the server; not yet verified against the app)                                                  |
+| Give Life: new number                  | `POST apk/create-device/` [3]; or `POST apk/recreate-device/` after a change is confirmed [3] (route on the server) |
+| Reset Device                           | `POST apk/device-details/` [3] (route on the server); `POST apk/reset-device/` [3] (route on the server)                        |
+| Replace device                         | `POST apk/device-details/` [3] (route on the server); `POST apk/replace-device/` [3] (route on the server)                      |
 | Completed devices, print label, export | No server call. Stored and printed on the phone                                                         |
 | Nearby                                 | Bluetooth scan only. Production cannot open a Receiver, so no `ble-command`                             |
 | Account: log out                       | `apk/logout/` [2]                                                                                       |
@@ -777,5 +777,5 @@ Production has no route to customers, sites, tanks, alerts or pump control.
 ### Points to check
 
 - **Alerts acknowledge** has no role check in the app. A family member can acknowledge alerts, but the permission table in section 7 gives them no writes. Decide whether family members may acknowledge. If not, the app must hide the button and the server must answer `403`.
-- **Production device calls** marked *pending* only work with demo data until the server's `device-details/`, `recreate-device/`, `reset-device/` and `replace-device/` routes are verified against the app. The routes exist in the backend (`apps/apk/urls.py`).
+- **Production device calls** marked *pending* are not yet verified against the app. The server has the routes (`apps/apk/urls.py`). Until verified, the Bluetooth steps of these flows run with demo data only.
 - **Check-device-serial** is called only from the customer page's assign and replace flows, not from production.

@@ -80,7 +80,7 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 | `DELETE /customers/{id}/users/{userId}`   |                                        | 204                                     | 403 for the account holder (`parent_user`)                                                                                                                                                                                                    |
 | `POST /customers/{id}/transfer-ownership` | New owner, see below                   | 204                                     | `parent_user`, own account only. Sends an `Idempotency-Key`                                                                                                                                                                                   |
 
-**Transfer ownership** (proposed by the app, pending on the server). The account holder hands all tanks and devices to a new owner.
+**Transfer ownership** (route on the server; not yet tested with the app). The account holder hands all tanks and devices to a new owner.
 
 ```jsonc
 // body: as apk/create-parent-user/, without password, confirm_password and client_type
@@ -115,7 +115,7 @@ The same `Idempotency-Key` again returns the first result: the app resends after
 
 Sharing a Gateway or repeater by `uid` skips these steps: it is already mapped to the customer.
 
-Pending on the server: `check-device-serial/` answers 409 for every device that has an owner or a dealer. It must also accept a device allocated to the customer's own dealer, and one that was removed from a site of the same customer, or these can never be assigned again.
+Open on the server: `check-device-serial/` (`apps/apk/.../customer/device.py`) answers 403 to every role except `parent_user`, so the staff app cannot check a device. It answers 409 for every device that has an owner or a dealer. It must also accept a device allocated to the customer's own dealer, and one that was removed from a site of the same customer, or these can never be assigned again.
 
 **Device replacement rules** (`PUT /sites/{siteId}/devices/{uid}`):
 - The new device must be registered (else 404) and on no site at all (else 409 `device_assigned`), and must be the same class as the old one (else 400).

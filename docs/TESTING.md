@@ -54,6 +54,17 @@ flutter run --flavor staff    --dart-define=USE_FAKE_AUTH=true
 
 Demo rules: a site takes at most one TX, one GW and one RX (repeaters and pump controllers are not limited) and is complete with a TX and an RX; serials starting `USED` are on another site (409), `NONE` are not registered (404). Demo data makes no network calls, so weak-network behaviour is tested only by the automated tests. Demo data also refuses Bluetooth frame signing (501), so Bluetooth pump control and Receiver pump mode need `USE_FAKE_DATA=false` and the real server.
 
+## Live server tests
+
+Run against a real backend (local seeded copy), not the fakes. Test data only.
+
+- `integration_test/live_app_test.dart`: whole app on a device: login with the emailed OTP, tanks and level, pump start completed on the server, alert acknowledge, logout, staff customer list and detail, production device types. Skipped unless `LIVE_HARNESS_URL` is set. Last run: 15 of 15 on the Android emulator.
+- `test/live_server_test.dart`: the HTTP API classes against a server, with a session token. Pump and signing tests are skipped unless `LIVE_PUMP=true` (test servers only).
+
+Setup, seed and run steps: `tool/live/README.md`. The emulator run needs cleartext http in debug builds; this is not yet committed.
+
+Board tests (a real Gateway over Bluetooth) are a separate checklist: [BOARD_TEST_CHECKLIST.md](BOARD_TEST_CHECKLIST.md).
+
 ## Manual test checklist
 
 Run on a phone or emulator for each flavor before a release.
