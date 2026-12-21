@@ -87,7 +87,7 @@ Quoted text is what the screen shows. Phone width is about 36 characters here.
 │ executive@…, any password.         │
 └────────────────────────────────────┘
 ```
-While the server still emails a code to staff, Sign in continues to the OTP screen.
+If a staff response asks for a code, Sign in continues to the OTP screen. The server sends none to staff.
 
 ### License (staff app, before sign-in)
 
