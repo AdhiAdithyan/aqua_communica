@@ -53,3 +53,8 @@ android/key.properties
 *.keystore
 test_env.local
 test_reports/
+
+# live test harness output (local data)
+tool/live/*.sqlite3
+tool/live/*.log
+tool/live/__pycache__/
