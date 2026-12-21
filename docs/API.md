@@ -679,7 +679,7 @@ Base: QA `https://202.88.237.210:8093/LicenceMgmt/public/api/`, LIVE `https://li
 - **Errors:** see section 1.
 - **Empty lists** are `[]`, not `404`.
 - **Repeat-safe:** every call the app repeats by itself is either `GET`, or carries `Idempotency-Key`, or is one of the device calls marked safe to repeat in section 3.
-- **Demo:** `USE_FAKE_AUTH=true` and `USE_FAKE_DATA=true` (both needed) replace these calls with in-memory fakes that keep the same shapes. Calls the fakes refuse: `ble-command` (501), the firmware Bluetooth commands, and the Softland license server in demo mode.
+- **Demo:** `USE_FAKE_AUTH=true` (which also sets `USE_FAKE_DATA`) replaces these calls with in-memory fakes that keep the same shapes. Calls the fakes refuse: `ble-command` (501), the firmware Bluetooth commands, and the Softland license server in demo mode.
 
 ---
 

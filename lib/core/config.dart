@@ -58,15 +58,20 @@ class AppConfig {
     defaultValue: '/api/v1',
   );
 
-  /// The app reads tanks, alerts, history, customers and pump commands from
-  /// the live data API. `USE_FAKE_DATA=true` serves them from [FakeAquaApi]
-  /// and [FakeStaffApi] (offline demo).
-  static const useFakeData = bool.fromEnvironment('USE_FAKE_DATA');
-
-  /// Auth against a local fake as well (demo / UI tests without a server).
+  /// Auth against a local fake (demo / UI tests without a server).
   static const useFakeAuth = bool.fromEnvironment(
     'USE_FAKE_AUTH',
     defaultValue: false,
+  );
+
+  /// The app reads tanks, alerts, history, customers and pump commands from
+  /// the live data API. Defaults to the auth choice: the offline demo
+  /// (`USE_FAKE_AUTH=true`) serves them from [FakeAquaApi] and [FakeStaffApi],
+  /// so a fake session never calls the live server. Set `USE_FAKE_DATA`
+  /// explicitly only to override that.
+  static const useFakeData = bool.fromEnvironment(
+    'USE_FAKE_DATA',
+    defaultValue: useFakeAuth,
   );
 
   /// The flavor built (`--flavor`; always set on Android and iOS builds),

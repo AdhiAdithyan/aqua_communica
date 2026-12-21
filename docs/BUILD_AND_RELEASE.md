@@ -21,7 +21,7 @@
 | ----------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `API_ORIGIN`      | `https://aqua.example.in` (placeholder) | Server origin, `http://` or `https://`, with the port if it is not 80 or 443. The app uses exactly this one and never falls back from https to http. `https` needs a certificate from a public authority for that host name; a self-signed one is refused. `http` sends passwords and tokens unencrypted: testing only |
 | `DATA_API_PATH`   | `/api/v1`                               | Base path of the spec v1.1 data API and customers API                                                                                                                                                                                                                                                                  |
-| `USE_FAKE_DATA`   | `false`                                 | `false`: tanks, alerts, pump commands and customers from the live data API. `true`: the built-in demo (the Account tab says so). Demo sign-in also needs `USE_FAKE_DATA=true` with `USE_FAKE_AUTH=true`                                                                                                                                                               |
+| `USE_FAKE_DATA`   | `USE_FAKE_AUTH` (`false`)               | `false`: tanks, alerts, pump commands and customers from the live data API. `true`: the built-in demo (the Account tab says so). Defaults to the value of `USE_FAKE_AUTH`, so the demo sign-in serves demo data too                                                                                                                                                               |
 | `USE_FAKE_AUTH`   | `false`                                 | Demo sign-in (any password, OTP 1234), kept in secure storage. Also a demo license: any Customer ID, except 404 (not found) and 999 (expired)                                                                                                                                                                          |
 | `LICENSE_LIVE`    | `false`                                 | Staff app: `true` uses the LIVE Softland license server, `false` the QA one                                                                                                                                                                                                                                            |
 | `LICENSE_PROJECT` | `Aqua_communica`                        | Staff app: product name at the license server                                                                                                                                                                                                                                                                          |
@@ -32,8 +32,8 @@ When the version in `pubspec.yaml` changes, change `AppConfig.appVersion` too (a
 
 ```
 flutter run --flavor customer --dart-define=API_ORIGIN=https://<server>     # real login, demo tank data, no Bluetooth control
-flutter run --flavor customer --dart-define=USE_FAKE_AUTH=true --dart-define=USE_FAKE_DATA=true   # offline demo
-flutter run --flavor staff    --dart-define=USE_FAKE_AUTH=true --dart-define=USE_FAKE_DATA=true   # staff demo
+flutter run --flavor customer --dart-define=USE_FAKE_AUTH=true   # offline demo
+flutter run --flavor staff    --dart-define=USE_FAKE_AUTH=true   # staff demo
 flutter run --flavor customer --dart-define=API_ORIGIN=https://<server>   # all real
 ```
 

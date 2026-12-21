@@ -37,8 +37,8 @@ superadmin (cannot log in to the app), executive, dealer, dealer_executive, prod
 ```
 flutter test
 flutter run --flavor customer --dart-define=API_ORIGIN=https://<server>   # real login, live data
-flutter run --flavor customer --dart-define=USE_FAKE_AUTH=true --dart-define=USE_FAKE_DATA=true   # offline demo, any password, OTP 1234
-flutter run --flavor staff --dart-define=USE_FAKE_AUTH=true --dart-define=USE_FAKE_DATA=true      # staff app demo, any password, no OTP (production@, dealer@, executive@)
+flutter run --flavor customer --dart-define=USE_FAKE_AUTH=true              # offline demo, any password, OTP 1234
+flutter run --flavor staff --dart-define=USE_FAKE_AUTH=true                 # staff app demo, any password, no OTP (production@, dealer@, executive@)
 # live API tests against a running server (see test/live_server_test.dart):
 flutter test test/live_server_test.dart --dart-define=LIVE_ORIGIN=http://127.0.0.1:8000 --dart-define=LIVE_TOKEN=<access token>
 ```
