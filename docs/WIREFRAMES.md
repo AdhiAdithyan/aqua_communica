@@ -523,7 +523,7 @@ Account holder and staff:
 ```
 - **Role labels:** Customer, Customer (family member), Dealer, Dealer executive, Company executive, Production.
 - **License card (staff only):** status pill (Active, or days left in the last 10 days), company, Customer ID, valid until, Check license.
-- **Demo data card:** shows whenever `USE_FAKE_DATA` is on, which is the default.
+- **Demo data card:** shows only when `USE_FAKE_DATA` is on (off by default, so live builds do not show it).
 - **Staff log-out text:** "You will need your password to sign in again."
 
 ## 17. Common states

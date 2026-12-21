@@ -52,19 +52,16 @@ class AppConfig {
     defaultValue: 'https://aqua.example.in',
   );
 
-  /// Base path of the spec v1.1 section 12 data API (sites, levels, alerts,
-  /// commands). Pending on the server: see Pending_API_List.
+  /// Base path of the data API (sites, levels, alerts, commands, customers).
   static const dataApiPath = String.fromEnvironment(
     'DATA_API_PATH',
     defaultValue: '/api/v1',
   );
 
-  /// While the server's data endpoints are pending, the app reads tanks,
-  /// alerts, history and pump commands from [FakeAquaApi].
-  static const useFakeData = bool.fromEnvironment(
-    'USE_FAKE_DATA',
-    defaultValue: true,
-  );
+  /// The app reads tanks, alerts, history, customers and pump commands from
+  /// the live data API. `USE_FAKE_DATA=true` serves them from [FakeAquaApi]
+  /// and [FakeStaffApi] (offline demo).
+  static const useFakeData = bool.fromEnvironment('USE_FAKE_DATA');
 
   /// Auth against a local fake as well (demo / UI tests without a server).
   static const useFakeAuth = bool.fromEnvironment(

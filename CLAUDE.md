@@ -7,7 +7,7 @@ New AQUA COMMUNICA mobile app. Keep `../aqua_kit` cloned next to this folder: `a
 ## Sources of truth
 - Auth and device registration use the **live server APK API** (`/AQUACOMMUNICA/apk/...`). OTP verification is for customers (parent_user, child_user) only; staff use email + password (see Flavors). This differs from spec v1.1 `POST /auth/login`. The server is what is deployed, so the app follows the server.
 - Token refresh: `POST /AQUACOMMUNICA/web/core/token/refresh/` (SimpleJWT, ROTATE_REFRESH_TOKENS=True). Always store the new refresh token.
-- Tanks, levels, history, alerts and pump commands follow spec v1.1 section 12 under `DATA_API_PATH` (default `/api/v1`). These endpoints are still on the server's pending list. Until they exist, `FakeAquaApi` serves the same shapes (`USE_FAKE_DATA=true`, the default).
+- Tanks, levels, history, alerts and pump commands follow spec v1.1 section 12 under `DATA_API_PATH` (default `/api/v1`), live on the server (`USE_FAKE_DATA` defaults to `false`). `FakeAquaApi` serves the same shapes only with `USE_FAKE_DATA=true`, for the offline demo.
 - Screen rules: spec v1.1 section 15, all in `lib/data/level_rules.dart`.
 - Receiver Bluetooth: spec v1.1 section 16, `lib/ble/`. The app holds **no key**: the server signs each frame (`POST /devices/{rx}/ble-command`).
 
@@ -24,22 +24,23 @@ New AQUA COMMUNICA mobile app. Keep `../aqua_kit` cloned next to this folder: `a
 superadmin (cannot log in to the app), executive, dealer, dealer_executive, production, parent_user (customer), child_user, technician (neither app lets it in: the server gives it no customer data).
 - dealer_executive: same tabs and rights as a dealer, for the dealer's customers in their district.
 - production: Register device tab with Give Life To Device (`apk/create-device/`), Reset Device and Replace device; no manual entry, no sheet import.
-- dealer, executive: My customers tab (allocated customers: sites, devices, pump and alarm settings, family users, Receiver pump mode over Bluetooth), Alerts, Nearby, Account. The API is pending on the server: contract in `docs/STAFF_CUSTOMERS_API.md`, served by `FakeStaffApi` until it exists.
+- dealer, executive: My customers tab (allocated customers: sites, devices, pump and alarm settings, family users, Receiver pump mode over Bluetooth), Alerts, Nearby, Account. The customers API is live on the server (`/api/v1/customers...`); contract in `docs/STAFF_CUSTOMERS_API.md`, `FakeStaffApi` serves it with `USE_FAKE_DATA=true`.
 - customers: Tanks, Home, Alerts, Nearby, Account. Home is their own account (`GET /customers/me`): sites, devices, settings, family.
 - Permissions (`UserRole` in `lib/data/models.dart`):
   - production registers devices (`canRegisterDevices`).
   - Staff (dealer, executive, dealer_executive: `canManageCustomers`) for their allocated customers, and parent_user for their own account (`canEditSites`, `canManageFamily`): add and rename sites, assign, replace and remove devices, pump and alarm settings, Receiver pump mode over Bluetooth, add and remove family members.
-  - parent_user transfers all sites to a new owner (`canTransferOwnership`, Home tab, `RegisterScreen(transferFrom:)`, `POST /customers/{id}/transfer-ownership`, pending on the server).
+  - parent_user transfers all sites to a new owner (`canTransferOwnership`, Home tab, `RegisterScreen(transferFrom:)`, `POST /customers/{id}/transfer-ownership`).
   - child_user views the Home tab only: no device or settings changes, no device add or remove, no family changes. Pump start/stop stays allowed.
   - Pump start/stop (internet and Bluetooth) is for staff and customers (`canControlPumps`); production sees Receivers in Nearby but cannot open them.
 
 ## Run
 ```
 flutter test
-flutter run --flavor customer --dart-define=API_ORIGIN=https://<server>   # real login, demo tank data
-flutter run --flavor customer --dart-define=USE_FAKE_AUTH=true              # offline demo, any password, OTP 1234
-flutter run --flavor staff --dart-define=USE_FAKE_AUTH=true                 # staff app demo, any password, no OTP (production@, dealer@, executive@)
-flutter run --flavor customer --dart-define=API_ORIGIN=https://<server> --dart-define=USE_FAKE_DATA=false
+flutter run --flavor customer --dart-define=API_ORIGIN=https://<server>   # real login, live data
+flutter run --flavor customer --dart-define=USE_FAKE_AUTH=true --dart-define=USE_FAKE_DATA=true   # offline demo, any password, OTP 1234
+flutter run --flavor staff --dart-define=USE_FAKE_AUTH=true --dart-define=USE_FAKE_DATA=true      # staff app demo, any password, no OTP (production@, dealer@, executive@)
+# live API tests against a running server (see test/live_server_test.dart):
+flutter test test/live_server_test.dart --dart-define=LIVE_ORIGIN=http://127.0.0.1:8000 --dart-define=LIVE_TOKEN=<access token>
 ```
 
 ## Documents
