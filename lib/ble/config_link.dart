@@ -156,61 +156,70 @@ class ConfigLink implements ActivationLink {
   }
 
   /// Clears the device (`$2`). Nothing to clear: returns at once.
+  /// After `cleared` the Gateway restarts about 1 s later, so this waits
+  /// [settle] before it returns; otherwise the next connect fails with
+  /// "Could not reach". No wait when nothing was cleared (no restart).
   @override
-  Future<void> clearIdentity(NearbyDevice device) => _with(device, (p) async {
-    final r = await _exchange(p, device, configCheckFrame, 0);
-    switch (r.status) {
-      case 'not_configured':
-        return;
-      case 'configured':
-        final id = _identityOf(r);
-        final r2 = await _exchange(
-          p,
-          device,
-          configClearFrame(uid: id.uid, serial: id.serialNumber),
-          2,
-        );
-        switch (r2.status) {
-          case 'cleared':
-            if (r2.fields.length < 2 ||
-                r2.fields[0] != id.uid ||
-                r2.fields[1] != id.serialNumber) {
+  Future<void> clearIdentity(NearbyDevice device) async {
+    final restarted = await _with(device, (p) async {
+      final r = await _exchange(p, device, configCheckFrame, 0);
+      switch (r.status) {
+        case 'not_configured':
+          return false;
+        case 'configured':
+          final id = _identityOf(r);
+          final r2 = await _exchange(
+            p,
+            device,
+            configClearFrame(uid: id.uid, serial: id.serialNumber),
+            2,
+          );
+          switch (r2.status) {
+            case 'cleared':
+              if (r2.fields.length < 2 ||
+                  r2.fields[0] != id.uid ||
+                  r2.fields[1] != id.serialNumber) {
+                throw const MappingException(
+                  'The device confirmed clearing a different number.',
+                );
+              }
+              return true;
+            case 'not_configured':
+              return false;
+            case 'wrong_device':
               throw const MappingException(
-                'The device confirmed clearing a different number.',
+                'The device does not hold the number that was asked to clear.',
               );
-            }
-          case 'not_configured':
-            return;
-          case 'wrong_device':
-            throw const MappingException(
-              'The device does not hold the number that was asked to clear.',
-            );
-          case 'format_error':
-            // Sending the same frame again gives the same answer: no retry.
-            throw const MappingException(
-              'The device rejected the clear: the format does not match. '
-              'Check the UID and serial.',
-            );
-          case 'store_failed':
-            throw const MappingException(
-              'Could not clear, try again. Nothing was cleared.',
-            );
-          case 'checksum_error':
-            throw const MappingException(
-              'The device did not accept the clear. Send again.',
-            );
-          default:
-            throw _unexpected(r2);
-        }
-      case 'mismatch':
-        throw const MappingException(
-          'The device holds inconsistent data and cannot be cleared from the '
-          'app. Switch it off and on, then try again.',
-        );
-      default:
-        throw _unexpected(r);
+            case 'format_error':
+              // Sending the same frame again gives the same answer: no retry.
+              throw const MappingException(
+                'The device rejected the clear: the format does not match. '
+                'Check the UID and serial.',
+              );
+            case 'store_failed':
+              throw const MappingException(
+                'Could not clear, try again. Nothing was cleared.',
+              );
+            case 'checksum_error':
+              throw const MappingException(
+                'The device did not accept the clear. Send again.',
+              );
+            default:
+              throw _unexpected(r2);
+          }
+        case 'mismatch':
+          throw const MappingException(
+            'The device holds inconsistent data and cannot be cleared from the '
+            'app. Switch it off and on, then try again.',
+          );
+        default:
+          throw _unexpected(r);
+      }
+    });
+    if (restarted && settle > Duration.zero) {
+      await Future<void>.delayed(settle);
     }
-  });
+  }
 
   // ---- session ------------------------------------------------------------
 
@@ -361,7 +370,8 @@ class ConfigLink implements ActivationLink {
         'The UID ${identity.uid} is not 8 hex digits.',
       _ when identity.uid[0] != _uidDigit[code] =>
         'The UID ${identity.uid} does not belong to this device type.',
-      _ when identity.serialNumber.substring(6, 8) != code ||
+      _
+          when identity.serialNumber.substring(6, 8) != code ||
               identity.bluetoothName.substring(3, 5) != code =>
         'The serial number or name does not belong to this device type. '
             'Check the server details.',

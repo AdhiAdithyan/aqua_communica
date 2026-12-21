@@ -370,6 +370,37 @@ void main() {
       ]);
     });
 
+    test(
+      'clearIdentity: waits settle after cleared, the Gateway restarts',
+      () async {
+        final cleared = signed(r'$2,cleared,10000002,202611TX00000002,');
+        final port = FakePort((f, n) => [n == 1 ? configuredTx : cleared]);
+        final link = ConfigLink(
+          newPort: () => port,
+          replyTimeout: const Duration(milliseconds: 200),
+          settle: const Duration(milliseconds: 300),
+        );
+        final sw = Stopwatch()..start();
+        await link.clearIdentity(tx);
+        expect(
+          sw.elapsed,
+          greaterThanOrEqualTo(const Duration(milliseconds: 300)),
+        );
+      },
+    );
+
+    test('clearIdentity: no wait when nothing was cleared', () async {
+      final port = FakePort((f, n) => [r'$0,not_configured#']);
+      final link = ConfigLink(
+        newPort: () => port,
+        replyTimeout: const Duration(milliseconds: 200),
+        settle: const Duration(milliseconds: 300),
+      );
+      final sw = Stopwatch()..start();
+      await link.clearIdentity(tx);
+      expect(sw.elapsed, lessThan(const Duration(milliseconds: 300)));
+    });
+
     test('clearIdentity: nothing to clear sends only the read', () async {
       final port = FakePort((f, n) => [r'$0,not_configured#']);
       await linkWith(port).clearIdentity(tx);
