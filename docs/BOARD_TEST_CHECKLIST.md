@@ -49,12 +49,12 @@ Source of the app change: `lib/ble/config_link.dart`, `clearIdentity` (PR #20).
 ## Results
 
 | Item | Date | Device / Gateway serial | Result | Times (clear / restart / connect) | Notes |
-|---|---|---|---|---|---|
-| A |  |  |  |  |  |
-| B |  |  |  |  |  |
-| C |  |  |  |  |  |
-| D |  |  |  |  |  |
-| E |  |  |  |  |  |
-| F |  |  |  |  |  |
+| ---- | ---- | ----------------------- | ------ | --------------------------------- | ----- |
+| A    |      |                         |        |                                   |       |
+| B    |      |                         |        |                                   |       |
+| C    |      |                         |        |                                   |       |
+| D    |      |                         |        |                                   |       |
+| E    |      |                         |        |                                   |       |
+| F    |      |                         |        |                                   |       |
 
 Any failure: attach the app log and the Gateway serial output. Do not retry the give-life step: each create uses up a number.
