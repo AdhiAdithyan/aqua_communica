@@ -8,6 +8,10 @@
 //
 // The site must have a Transmitter (uid 10000001), a Receiver (uid 50000001)
 // and a Gateway, with a recent record: the backend's seed data for local runs.
+//
+// The pump and Bluetooth-signing tests act on the Receiver (a pump start, a
+// signed start frame), so they run only with LIVE_PUMP=true, against a
+// local test server. Never set it for a production server.
 import 'package:aqua_communica/core/token_store.dart';
 import 'package:aqua_communica/core/api_client.dart';
 import 'package:aqua_communica/data/aqua_api.dart';
@@ -20,6 +24,10 @@ const _token = String.fromEnvironment('LIVE_TOKEN');
 final String? _skip = (_origin.isEmpty || _token.isEmpty)
     ? 'set LIVE_ORIGIN and LIVE_TOKEN to run'
     : null;
+const _livePump = bool.fromEnvironment('LIVE_PUMP');
+final String? _pumpSkip = _livePump
+    ? null
+    : 'pump and signing tests act on the Receiver: set LIVE_PUMP=true (test servers only)';
 
 void main() {
   late HttpAquaApi api;
@@ -78,27 +86,35 @@ void main() {
       expect(alerts, isA<List<AquaAlert>>());
     });
 
-    test('pump command: accepted with a command id, then a status', () async {
-      final id = await api.sendCommand(
-        '50000001',
-        'PUMP_START',
-        idempotencyKey: 'live-test-${DateTime.now().microsecondsSinceEpoch}',
-      );
-      expect(id, isNotEmpty);
-      final st = await api.command(id);
-      expect(st.cmdId, id);
-      expect(st.state, isIn(CommandState.values));
-    });
+    test(
+      'pump command: accepted with a command id, then a status',
+      skip: _pumpSkip,
+      () async {
+        final id = await api.sendCommand(
+          '50000001',
+          'PUMP_START',
+          idempotencyKey: 'live-test-${DateTime.now().microsecondsSinceEpoch}',
+        );
+        expect(id, isNotEmpty);
+        final st = await api.command(id);
+        expect(st.cmdId, id);
+        expect(st.state, isIn(CommandState.values));
+      },
+    );
 
-    test('ble-command: returns a 32-byte signed frame', () async {
-      final frame = await api.bleCommandFrame(
-        '50000001',
-        cmd: 1,
-        challenge: const [0, 1, 2, 3, 4, 5, 6, 7],
-        idempotencyKey: 'live-ble-${DateTime.now().microsecondsSinceEpoch}',
-      );
-      expect(frame.length, 32);
-    });
+    test(
+      'ble-command: returns a 32-byte signed frame',
+      skip: _pumpSkip,
+      () async {
+        final frame = await api.bleCommandFrame(
+          '50000001',
+          cmd: 1,
+          challenge: const [0, 1, 2, 3, 4, 5, 6, 7],
+          idempotencyKey: 'live-ble-${DateTime.now().microsecondsSinceEpoch}',
+        );
+        expect(frame.length, 32);
+      },
+    );
   }, skip: _skip);
 
   group('live staff/customer API', () {
