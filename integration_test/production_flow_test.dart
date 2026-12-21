@@ -5,6 +5,7 @@
 // because an emulator has no Bluetooth radio or printer.
 //
 // Run: flutter test integration_test/production_flow_test.dart -d <device> --flavor staff
+
 import 'dart:typed_data';
 
 import 'package:aqua_communica/app.dart';
@@ -77,7 +78,16 @@ void main() {
 
   Future<void> tapText(WidgetTester t, String text) async {
     await waitFor(t, find.text(text));
-    await t.tap(find.text(text).last);
+    final target = find.text(text).last;
+    // Scroll it up first: near the bottom it can sit under the footer.
+    if (find
+        .ancestor(of: target, matching: find.byType(Scrollable))
+        .evaluate()
+        .isNotEmpty) {
+      await t.ensureVisible(target);
+      await settle(t, 1);
+    }
+    await t.tap(target);
     await settle(t);
   }
 
@@ -173,7 +183,17 @@ void main() {
     );
     await tapKey(t, const Key('findDevice'));
     expect(find.byKey(const Key('runAction')), findsOneWidget);
+    // The button sits below the fold with the keyboard open: bring it up,
+    // and fail with a reason if no device was found nearby (disabled).
+    await t.ensureVisible(find.byKey(const Key('runAction')));
+    await settle(t);
+    expect(
+      t.widget<FilledButton>(find.byKey(const Key('runAction'))).onPressed,
+      isNotNull,
+      reason: 'Reset: the registered device was not found nearby',
+    );
     await tapKey(t, const Key('runAction'));
+    await waitFor(t, find.byKey(const Key('confirm')));
     await tapKey(t, const Key('confirm'));
     await waitFor(t, find.textContaining('cleared and unregistered'));
     expect(find.textContaining('cleared and unregistered'), findsOneWidget);
