@@ -91,10 +91,14 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
     try {
       final (res, st) = await _link.pump(ref.read(aquaApiProvider), cmd);
       if (!mounted) return;
+      final unsupported = cmd == RxCmd.restart && isRestartUnsupported(res);
       setState(() {
         _st = st;
-        _ok = res.result == 0;
-        _result = resultText(res.result);
+        _ok = !unsupported && res.result == 0;
+        _result = unsupported
+            ? 'This Receiver does not support restart. Update its firmware '
+                  'to 1.2.1 or later.'
+            : resultText(res.result);
       });
     } catch (e) {
       if (!mounted) return;

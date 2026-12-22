@@ -576,6 +576,30 @@ void main() {
       }
     });
 
+    test('device-details of an unknown number: 404 device_not_found gets its own message', () async {
+      await tokens.save(access: 'A1', refresh: 'R1');
+      server.on(
+        'POST',
+        '$apk/device-details/',
+        (_) => (
+          404,
+          {
+            'success': false,
+            'message': 'Device not found.',
+            'code': 'device_not_found',
+            'data': null,
+          },
+        ),
+      );
+      await expectLater(
+        auth.deviceDetails('NOPE1'),
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.code, 'code', 'device_not_found')
+              .having((e) => e.status, 'status', 404),
+        ),
+      );
+    });
     test(
       'device-details of a reset number: 404 device_reset gets its own message',
       () async {
