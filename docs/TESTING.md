@@ -5,7 +5,7 @@
 Run everything:
 
 ```
-flutter test        # 263 passed, 8 skipped, about 20 s (run 2026-12-22 on main)
+flutter test        # 269 passed, 8 skipped, about 20 s (run 2026-12-22 on main, after PR #41)
 flutter analyze     # must show no errors or warnings
 ```
 
