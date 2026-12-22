@@ -13,11 +13,13 @@ from apps.core.models.tank import Tank, TankDevice
 from apps.mqtt.models import GatewayConnection, GatewayRecord
 Role = CustomUser.Role
 TX, RX, GW = 0x10000001, 0x50000001, 0x40000001
+# Device secret: 64 capital hex digits (the server checks it).
+SECRET = "0123456789ABCDEF" * 4
 u = CustomUser.objects.create_user(email="parent@example.com", password="pw-12345", role=Role.PARENT_USER, is_verified=True)
 p = u.user_profile
-tx = Devices.objects.create(serial_number="SN-TX-1", secert_code="1234567890", device_type=DeviceType.TRANSMITTER, uid32=TX, user_profile=p)
-rx = Devices.objects.create(serial_number="SN-RX-1", secert_code="1234567890", device_type=DeviceType.RECEIVER, uid32=RX, user_profile=p)
-gw = Devices.objects.create(serial_number="SN-GW-1", secert_code="1234567890", device_type=DeviceType.GATEWAY, uid32=GW, user_profile=p)
+tx = Devices.objects.create(serial_number="SN-TX-1", secert_code=SECRET, device_type=DeviceType.TRANSMITTER, uid32=TX, user_profile=p)
+rx = Devices.objects.create(serial_number="SN-RX-1", secert_code=SECRET, device_type=DeviceType.RECEIVER, uid32=RX, user_profile=p)
+gw = Devices.objects.create(serial_number="SN-GW-1", secert_code=SECRET, device_type=DeviceType.GATEWAY, uid32=GW, user_profile=p)
 t = Tank.objects.create(name="Home", location="Thrissur", user_profile=p, transmitter=tx, capacity_litres=1000, is_active=True)
 for d in (tx, rx, gw):
     TankDevice.objects.create(tank=t, device=d)
@@ -54,7 +56,7 @@ c2 = user("customer2@example.com", Role.PARENT_USER)
 p2 = c2.user_profile
 activate(p2)
 c2.dealer = dealer; c2.save()
-tx2 = Devices.objects.create(serial_number="SN-TX-2", secert_code="1234567890", device_type=DeviceType.TRANSMITTER, uid32=0x10000002, user_profile=p2)
+tx2 = Devices.objects.create(serial_number="SN-TX-2", secert_code=SECRET, device_type=DeviceType.TRANSMITTER, uid32=0x10000002, user_profile=p2)
 t2 = Tank.objects.create(name="Farm", location="Kochi", user_profile=p2, transmitter=tx2, capacity_litres=2000, is_active=True)
 TankDevice.objects.create(tank=t2, device=tx2)
 for u in (dealer, executive, production, de):
