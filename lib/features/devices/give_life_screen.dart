@@ -49,6 +49,9 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   /// Shown after a recreate that moved owner and tanks to the new device.
   String? _notice;
 
+  /// The device has its details but the server has not got the success report.
+  bool _reportPending = false;
+
   bool get _unsent => _created != null && _given == null;
   bool get _working => switch (_busy) {
     _Busy.read || _Busy.create || _Busy.write => true,
@@ -152,11 +155,25 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         _created = created;
         _busy = _Busy.write;
       });
-      final given = GivenDevice(
-        await writeAndReadBack(link, device, created),
-        DateTime.now(),
-        previous: _previous,
-      );
+      final GivenDevice given;
+      try {
+        given = GivenDevice(
+          await writeAndReadBack(link, device, created),
+          DateTime.now(),
+          previous: _previous,
+        );
+      } catch (_) {
+        if (await _removeUnusedNumber(link, device, created) && mounted) {
+          setState(() {
+            _created = null;
+            _previous = null;
+            _notice =
+                'Serial ${created.serialNumber} was not used and is removed '
+                'from the server. Give Life again creates a new number.';
+          });
+        }
+        rethrow;
+      }
       // The device has its number now: a failed save must not offer to send
       // it again.
       String? problem;
@@ -183,6 +200,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
           }
         });
       }
+      if (mounted) await _sendReport();
     } catch (e) {
       if (!mounted) return;
       setState(
@@ -193,6 +211,59 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
       );
     } finally {
       if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  /// Sends the success report for the device on the screen. A lost answer
+  /// leaves it pending: the button sends it again.
+  Future<void> _sendReport() async {
+    final given = _given, type = _type;
+    final email = ref.read(currentUserProvider)?.email;
+    if (given == null || type == null || email == null) return;
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .reportRegistration(
+            serialNumber: given.identity.serialNumber,
+            deviceType: type.deviceType,
+            success: true,
+            email: email,
+          );
+      if (mounted) setState(() => _reportPending = false);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _reportPending = true;
+          _error =
+              'The device is ready, but the server did not get the report. '
+              'Send it again below.';
+        });
+      }
+    }
+  }
+
+  /// After a failed write: when the device holds nothing, the number was never
+  /// used. Reports fail so the server removes it. Returns true when removed.
+  Future<bool> _removeUnusedNumber(
+    ActivationLink link,
+    NearbyDevice device,
+    CreatedDevice created,
+  ) async {
+    final email = ref.read(currentUserProvider)?.email;
+    if (email == null) return false;
+    try {
+      if (await link.readIdentity(device) != null) return false;
+      await ref
+          .read(authRepositoryProvider)
+          .reportRegistration(
+            serialNumber: created.serialNumber,
+            deviceType: created.deviceType,
+            success: false,
+            email: email,
+          );
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -438,6 +509,12 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
                   OutlinedButton(
                     onPressed: _loadTypes,
                     child: const Text('Try again'),
+                  )
+                else if (_reportPending)
+                  FilledButton(
+                    key: const Key('sendReport'),
+                    onPressed: _busy != null ? null : _sendReport,
+                    child: const Text('Send report again'),
                   )
                 else if (_given != null)
                   FilledButton(

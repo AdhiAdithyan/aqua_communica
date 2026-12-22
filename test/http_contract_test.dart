@@ -601,6 +601,93 @@ void main() {
       );
     });
     test(
+      'device-registration-status: success and fail, repeats accepted',
+      () async {
+        await tokens.save(access: 'A1', refresh: 'R1');
+        final bodies = <Map<String, Object?>>[];
+        server.on('POST', '$apk/device-registration-status/', (r) {
+          bodies.add(Map<String, Object?>.from(r.body as Map));
+          return (201, {'success': true, 'message': 'ok', 'data': {}});
+        });
+        await auth.reportRegistration(
+          serialNumber: 'TX1',
+          deviceType: 'transmitter',
+          success: true,
+          email: 'prod@example.com',
+        );
+        expect(bodies.single, {
+          'serial_number': 'TX1',
+          'registration_status': 'success',
+          'device_type': 'transmitter',
+          'email': 'prod@example.com',
+        });
+      },
+    );
+    test(
+      'device-registration-status: a repeated success (409) counts as done',
+      () async {
+        await tokens.save(access: 'A1', refresh: 'R1');
+        server.on(
+          'POST',
+          '$apk/device-registration-status/',
+          (_) => (
+            409,
+            {
+              'success': false,
+              'message': 'Device is already registered.',
+              'code': 'already_registered',
+              'data': null,
+            },
+          ),
+        );
+        await auth.reportRegistration(
+          serialNumber: 'TX1',
+          deviceType: 'transmitter',
+          success: true,
+          email: 'prod@example.com',
+        );
+      },
+    );
+    test('device-registration-status: a repeated fail (404) counts as done; other errors stay', () async {
+      await tokens.save(access: 'A1', refresh: 'R1');
+      server.on(
+        'POST',
+        '$apk/device-registration-status/',
+        (_) => (
+          404,
+          {
+            'success': false,
+            'message': 'Device not found.',
+            'code': null,
+            'data': null,
+          },
+        ),
+      );
+      await auth.reportRegistration(
+        serialNumber: 'TX1',
+        deviceType: 'transmitter',
+        success: false,
+        email: 'prod@example.com',
+      );
+      server.on(
+        'POST',
+        '$apk/device-registration-status/',
+        (_) => (
+          500,
+          {'success': false, 'message': 'boom', 'code': null, 'data': null},
+        ),
+      );
+      await expectLater(
+        auth.reportRegistration(
+          serialNumber: 'TX1',
+          deviceType: 'transmitter',
+          success: true,
+          email: 'prod@example.com',
+        ),
+        throwsA(isA<ApiError>()),
+      );
+    });
+    test(
       'device-details of a reset number: 404 device_reset gets its own message',
       () async {
         await tokens.save(access: 'A1', refresh: 'R1');
