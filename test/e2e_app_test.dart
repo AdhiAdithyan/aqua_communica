@@ -320,6 +320,66 @@ void main() {
       },
     );
 
+    testWidgets(
+      'history: the user picks step, line, area, bars, scatter or pie',
+      (t) async {
+        await signIn(t);
+        await tapText(t, 'Home – overhead tank');
+        await tapText(t, 'Level history');
+        expect(find.byType(LineChart), findsOneWidget);
+        expect(find.byType(BarChart), findsNothing);
+        await tapText(t, 'Line');
+        expect(
+          t
+              .widget<LineChart>(find.byType(LineChart))
+              .data
+              .lineBarsData
+              .first
+              .isCurved,
+          isTrue,
+        );
+        await tapText(t, 'Bars');
+        expect(find.byType(LineChart), findsNothing);
+        expect(find.byType(BarChart), findsOneWidget);
+        final bars = t.widget<BarChart>(find.byType(BarChart)).data.barGroups;
+        expect(bars.length, 24 * 12); // 5 min buckets, one bar each
+        await tapText(t, 'Scatter');
+        expect(find.byType(BarChart), findsNothing);
+        expect(find.byType(ScatterChart), findsOneWidget);
+        final dots = t
+            .widget<ScatterChart>(find.byType(ScatterChart))
+            .data
+            .scatterSpots;
+        expect(dots.length, 24 * 12); // one dot per reading (seed has levels)
+        await tapText(t, 'Pie');
+        expect(find.byType(ScatterChart), findsNothing);
+        expect(find.byType(PieChart), findsOneWidget);
+        await tapText(t, 'Area');
+        expect(find.byType(PieChart), findsNothing);
+        expect(
+          t
+              .widget<LineChart>(find.byType(LineChart))
+              .data
+              .lineBarsData
+              .first
+              .belowBarData
+              .show,
+          isTrue,
+        );
+        await tapText(t, 'Step');
+        expect(find.byType(BarChart), findsNothing);
+        expect(
+          t
+              .widget<LineChart>(find.byType(LineChart))
+              .data
+              .lineBarsData
+              .first
+              .isStepLineChart,
+          isTrue,
+        );
+      },
+    );
+
     testWidgets('history: 24 h and 7 days chart', (t) async {
       await signIn(t);
       await tapText(t, 'Home – overhead tank');
