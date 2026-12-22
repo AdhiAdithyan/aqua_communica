@@ -577,6 +577,37 @@ void main() {
     });
 
     test(
+      'device-details of a reset number: 404 device_reset gets its own message',
+      () async {
+        await tokens.save(access: 'A1', refresh: 'R1');
+        server.on(
+          'POST',
+          '$apk/device-details/',
+          (_) => (
+            404,
+            {
+              'success': false,
+              'message': 'Device not found.',
+              'code': 'device_reset',
+              'data': {'reset': true, 'sl_no': 'OLD3'},
+            },
+          ),
+        );
+        await expectLater(
+          auth.deviceDetails('OLD3'),
+          throwsA(
+            isA<ApiError>()
+                .having((e) => e.code, 'code', 'device_reset')
+                .having(
+                  (e) => e.message,
+                  'message',
+                  startsWith('This number was reset'),
+                ),
+          ),
+        );
+      },
+    );
+    test(
       'device-details of an old device: no identity, the server message',
       () async {
         await tokens.save(access: 'A1', refresh: 'R1');

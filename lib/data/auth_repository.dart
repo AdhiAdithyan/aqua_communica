@@ -321,7 +321,22 @@ class HttpAuthRepository implements AuthRepository {
 
   @override
   Future<RegisteredDevice> deviceDetails(String serialNumber) async {
-    final d = await _postForDevice('device-details', {'sl_no': serialNumber});
+    final Map d;
+    try {
+      d = await _postForDevice('device-details', {'sl_no': serialNumber});
+    } on ApiError catch (e) {
+      // A reset number answers 404 with code device_reset: it is not
+      // registered any more, and the number cannot be used again.
+      if (e.code == 'device_reset') {
+        throw ApiError(
+          'This number was reset and is not valid any more. Check the serial '
+          'number on the device label, or give the device a new number.',
+          status: 404,
+          code: 'device_reset',
+        );
+      }
+      rethrow;
+    }
     final address = '${d['bt_address'] ?? ''}'.trim();
     final configurable = d['configurable'] != false;
     final message = '${d['configure_message'] ?? ''}'.trim();
