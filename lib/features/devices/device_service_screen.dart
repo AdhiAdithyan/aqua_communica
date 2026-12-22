@@ -411,7 +411,13 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
         if (!popped) _confirmLeave();
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(widget.action.title)),
+        appBar: AppBar(
+          title: Text(
+            widget.action.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
         body: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),

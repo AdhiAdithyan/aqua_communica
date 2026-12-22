@@ -35,28 +35,42 @@ class HistoryScreen extends ConsumerStatefulWidget {
 }
 
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
-  bool _week = false;
+  HistoryPeriod _period = HistoryPeriod.day;
   ChartKind _kind = ChartKind.step;
 
   @override
   Widget build(BuildContext context) {
-    final key = (tx: widget.txUid, week: _week);
+    final key = (tx: widget.txUid, period: _period);
     final data = ref.watch(historyProvider(key));
     return Scaffold(
-      appBar: AppBar(title: Text('History – ${widget.title}')),
+      appBar: AppBar(
+        title: Text(
+          'History – ${widget.title}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            child: SegmentedButton<bool>(
+            child: SegmentedButton<HistoryPeriod>(
+              key: const Key('historyPeriod'),
               showSelectedIcon: false,
               expandedInsets: EdgeInsets.zero,
               segments: const [
-                ButtonSegment(value: false, label: Text('24 hours')),
-                ButtonSegment(value: true, label: Text('7 days')),
+                ButtonSegment(
+                  value: HistoryPeriod.day,
+                  label: Text('24 hours'),
+                ),
+                ButtonSegment(value: HistoryPeriod.week, label: Text('7 days')),
+                ButtonSegment(
+                  value: HistoryPeriod.month,
+                  label: Text('30 days'),
+                ),
               ],
-              selected: {_week},
-              onSelectionChanged: (s) => setState(() => _week = s.first),
+              selected: {_period},
+              onSelectionChanged: (s) => setState(() => _period = s.first),
             ),
           ),
           Padding(
@@ -88,7 +102,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                       child: AquaCard(
                         padding: const EdgeInsets.fromLTRB(4, 20, 20, 8),
-                        child: _Chart(pts, week: _week, kind: _kind),
+                        child: _Chart(pts, period: _period, kind: _kind),
                       ),
                     ),
             ),
@@ -100,9 +114,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 }
 
 class _Chart extends StatelessWidget {
-  const _Chart(this.pts, {required this.week, required this.kind});
+  const _Chart(this.pts, {required this.period, required this.kind});
   final List<LevelPoint> pts;
-  final bool week;
+  final HistoryPeriod period;
   final ChartKind kind;
 
   @override
@@ -111,6 +125,14 @@ class _Chart extends StatelessWidget {
     ChartKind.scatter => ScatterChart(_scatter()),
     ChartKind.pie => _pie(),
     _ => LineChart(_lines()),
+  };
+
+  /// Bottom-axis time format: clock time for a day, weekday for a week, day
+  /// and month for a month.
+  DateFormat get _fmt => switch (period) {
+    HistoryPeriod.day => DateFormat('HH:mm'),
+    HistoryPeriod.week => DateFormat('E'),
+    HistoryPeriod.month => DateFormat('d MMM'),
   };
 
   FlGridData get _grid => FlGridData(
@@ -159,7 +181,7 @@ class _Chart extends StatelessWidget {
 
   /// Time label for a reading index (bars and scatter: one mark per reading).
   String _indexLabel(double v) {
-    final fmt = week ? DateFormat('E') : DateFormat('HH:mm');
+    final fmt = _fmt;
     return fmt.format(pts[v.round().clamp(0, pts.length - 1)].t);
   }
 
@@ -176,7 +198,7 @@ class _Chart extends StatelessWidget {
       for (final p in pts)
         p.lvl == null ? FlSpot.nullSpot : FlSpot(x(p.t), p.lvl!.toDouble()),
     ];
-    final fmt = week ? DateFormat('E') : DateFormat('HH:mm');
+    final fmt = _fmt;
     final span = x(pts.last.t);
     final filled = kind != ChartKind.line;
     return LineChartData(

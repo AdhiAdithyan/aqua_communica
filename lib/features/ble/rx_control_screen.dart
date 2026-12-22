@@ -112,7 +112,13 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
     final t = Theme.of(context);
     final st = _st;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.device.platformName)),
+      appBar: AppBar(
+        title: Text(
+          widget.device.platformName,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
       body: _connecting
           ? const Center(child: CircularProgressIndicator())
           : _error != null

@@ -303,14 +303,14 @@ Base `DATA_API_PATH`, default `/api/v1`. Spec v1.1 section 12. Customers see the
 **Answer:** `DeviceInfo`.
 
 ### `GET /devices/{txUid}/levels`
-**Use:** Level history screen (24 hours or 7 days).
+**Use:** Level history screen (24 hours, 7 days or 30 days).
 
 | Parameter | In    | Type         | Required | Notes                              |
 | --------- | ----- | ------------ | -------- | ---------------------------------- |
 | `txUid`   | path  | string       | yes      | Transmitter UID                    |
 | `from`    | query | ISO 8601 UTC | yes      | Start of the range                 |
 | `to`      | query | ISO 8601 UTC | yes      | End of the range                   |
-| `bucket`  | query | string       | yes      | `5m` for 24 hours, `1h` for 7 days |
+| `bucket`  | query | string       | yes      | `5m` for 24 hours, `1h` for 7 and 30 days |
 
 **Answer:** `[LevelPoint]`.
 
