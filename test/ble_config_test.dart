@@ -21,6 +21,9 @@ class FakePort implements ConfigPort {
 
   final List<String> Function(String frame, int n) respond;
   final sent = <String>[];
+
+  /// How many writes fail before one goes through (a full write queue).
+  int sendFailures = 0;
   int connectFailures = 0;
   bool connected = false;
   final _ctl = StreamController<String>.broadcast();
@@ -36,6 +39,10 @@ class FakePort implements ConfigPort {
 
   @override
   Future<void> send(String frame) async {
+    if (sendFailures > 0) {
+      sendFailures--;
+      throw StateError('write failed');
+    }
     sent.add(frame);
     for (final r in respond(frame, sent.length)) {
       scheduleMicrotask(() => _ctl.add(r));
@@ -340,6 +347,25 @@ void main() {
       expect(port.sent.length, 2);
     });
 
+    test('a failed write is tried once more, then saved', () async {
+      final port = FakePort((f, n) => [r'$1,saved,10000002,202611TX00000002#'])
+        ..sendFailures = 1;
+      await linkWith(port).writeIdentity(tx, txIdentity());
+      expect(port.sent.length, 1);
+    });
+    test('a failed write twice fails', () async {
+      final port = FakePort((f, n) => [r'$1,saved,10000002,202611TX00000002#'])
+        ..sendFailures = 2;
+      await expectLater(
+        linkWith(port).writeIdentity(tx, txIdentity()),
+        throwsA(isA<MappingException>()),
+      );
+    });
+    test('the agreed packet size must carry the reply (A-9)', () {
+      expect(() => checkReplyMtu(161), throwsA(isA<MappingException>()));
+      expect(() => checkReplyMtu(162), returnsNormally);
+      expect(() => checkReplyMtu(247), returnsNormally);
+    });
     test('busy twice: the user is asked to wait and try again', () async {
       final port = FakePort((f, n) => [r'$1,busy#']);
       await expectLater(

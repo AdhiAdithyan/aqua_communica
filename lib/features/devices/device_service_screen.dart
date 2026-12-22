@@ -8,6 +8,7 @@ import '../../data/given_devices.dart';
 import '../../data/providers.dart';
 import '../common/widgets.dart';
 import 'device_choice.dart';
+import 'give_life_screen.dart';
 import 'print_label.dart';
 
 enum DeviceAction {
@@ -70,6 +71,9 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   _Busy? _busy;
   String? _error;
 
+  /// Set when the device must be re-issued: the screen offers Give Life.
+  bool _needsReissue = false;
+
   /// The finished work could not be saved in Completed devices.
   String? _saveProblem;
 
@@ -125,10 +129,12 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       return;
     }
     FocusScope.of(context).unfocus();
+    setState(() => _needsReissue = false);
     await _step(_Busy.find, () async {
       final repo = ref.read(authRepositoryProvider);
       final registered = await repo.deviceDetails(serial);
       if (!registered.configurable) {
+        if (mounted) setState(() => _needsReissue = true);
         throw ApiError(registered.configureMessage!);
       }
       if (_reset && !registered.canReset) {
@@ -515,6 +521,18 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
                 if (_error != null) ...[
                   const SizedBox(height: 16),
                   NoteBox(_error!, icon: Icons.error_outline, tone: Tone.error),
+                ],
+                if (_needsReissue) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Re-issue in Give Life'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const GiveLifeScreen(),
+                      ),
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 16),
                 if (_done)

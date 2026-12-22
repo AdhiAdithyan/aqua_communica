@@ -12,6 +12,16 @@ import 'device_mapping.dart' show MappingException;
 /// Smallest MTU that carries the configured reply (about 159 bytes + 3 ATT).
 const configReplyMtu = 162;
 
+/// Stops with a message when the agreed packet size [mtu] would cut the reply.
+void checkReplyMtu(int mtu) {
+  if (mtu < configReplyMtu) {
+    throw const MappingException(
+      'The phone and the device agreed a packet size too small for the '
+      'answer. Stand closer and try again.',
+    );
+  }
+}
+
 /// The Bluetooth wire under [ConfigLink]: one connection to one device, text
 /// frames out, whole reply frames in. Tests use a fake one.
 abstract class ConfigPort {
@@ -304,7 +314,13 @@ class ConfigLink implements ActivationLink {
       try {
         await p.send(frame);
       } catch (_) {
+        // A failed write (the Gateway's queue is full, for one) gets one more
+        // try after a short wait, as a busy reply does; then the error stands.
         answer.ignore();
+        if (attempt == 0) {
+          await Future<void>.delayed(busyWait);
+          continue;
+        }
         rethrow;
       }
       final String text;
@@ -503,12 +519,7 @@ class BluePort implements ConfigPort {
       try {
         await d.requestMtu(247);
       } catch (_) {}
-      if (d.mtuNow < configReplyMtu) {
-        throw const MappingException(
-          'The phone and the device agreed a packet size too small for the '
-          'answer. Stand closer and try again.',
-        );
-      }
+      checkReplyMtu(d.mtuNow);
     }
     final services = await d.discoverServices();
     final s = services.firstWhere(
