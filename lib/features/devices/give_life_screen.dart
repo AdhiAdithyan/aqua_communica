@@ -46,6 +46,9 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   _Busy? _busy;
   String? _error;
 
+  /// Shown after a recreate that moved owner and tanks to the new device.
+  String? _notice;
+
   bool get _unsent => _created != null && _given == null;
   bool get _working => switch (_busy) {
     _Busy.read || _Busy.create || _Busy.write => true,
@@ -114,6 +117,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
     setState(() {
       _busy = _created == null ? _Busy.read : _Busy.write;
       _error = null;
+      _notice = null;
     });
     try {
       if (_created == null) {
@@ -171,6 +175,12 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         setState(() {
           _given = given;
           _error = problem;
+          final old = created.replaces;
+          if (old != null) {
+            _notice =
+                'Serial $old was replaced by ${created.serialNumber}. '
+                'Owner and tanks moved to the new device.';
+          }
         });
       }
     } catch (e) {
@@ -410,6 +420,14 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
                 if (_error != null) ...[
                   const SizedBox(height: 16),
                   NoteBox(_error!, icon: Icons.error_outline, tone: Tone.error),
+                ],
+                if (_notice != null) ...[
+                  const SizedBox(height: 16),
+                  NoteBox(
+                    _notice!,
+                    icon: Icons.info_outline,
+                    tone: Tone.warning,
+                  ),
                 ],
                 if (_given case final given?) ...[
                   const SizedBox(height: 16),

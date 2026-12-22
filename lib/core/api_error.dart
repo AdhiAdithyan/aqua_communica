@@ -35,7 +35,10 @@ class ApiError implements Exception {
     _ => false,
   };
 
-  bool get isSessionActive => code == 'session_active' || status == 409;
+  /// Only the code decides when the server sends one: 409 is also used for
+  /// device conflicts (assigned, wrong type, tank-linked).
+  bool get isSessionActive =>
+      code == 'session_active' || (code == null && status == 409);
 
   /// Reads the envelopes in use:
   /// - APK: {success:false, message, errors|data:{field:[..]}, code}

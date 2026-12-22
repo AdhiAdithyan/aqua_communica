@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ble/device_activation.dart';
+import '../../core/api_error.dart';
 import '../../ble/device_mapping.dart' show MappingException;
 import '../../data/given_devices.dart';
 import '../../data/providers.dart';
@@ -127,6 +128,15 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     await _step(_Busy.find, () async {
       final repo = ref.read(authRepositoryProvider);
       final registered = await repo.deviceDetails(serial);
+      if (_reset && !registered.canReset) {
+        throw ApiError(
+          registered.assigned
+              ? 'This device is assigned to a site. Remove it from the site '
+                    'before a reset.'
+              : 'This device is on a tank. Remove it from the tank before a '
+                    'reset.',
+        );
+      }
       final details = registered.identity;
       var name = details.bluetoothName;
       if (!_reset) {

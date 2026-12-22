@@ -47,6 +47,11 @@ class CreatedDevice {
     this.licenceCheck = 0,
     this.uuid,
     this.encUid,
+    this.proof,
+    this.licStart,
+    this.licEnd,
+    this.replaces,
+    this.configurable = true,
   });
   final int id, licenceCheck;
   final String deviceType, serialNumber, uid, secretCode, bluetoothName;
@@ -61,7 +66,27 @@ class CreatedDevice {
   /// `2026-12-16`, as the server sends them.
   final String? validFrom, validTo;
 
+  /// The server's proof for the set frame's 12th field (24 capital hex).
+  /// Not in replace's answer; create, recreate and details send it.
+  final String? proof;
+
+  /// The licence start and end in UTC seconds, as the server computed them
+  /// for the proof. The set frame must use these, not its own conversion.
+  final int? licStart, licEnd;
+
+  /// The serial number of the old device this one replaced, when the server
+  /// moved owner and tanks over (recreate of an assigned device).
+  final String? replaces;
+
+  /// False for a device made before secret codes: it cannot be configured.
+  final bool configurable;
+
   factory CreatedDevice.fromJson(Map j) {
+    if (j['configurable'] == false) {
+      throw ApiError(
+        'This device was made before secret codes. It must be re-issued.',
+      );
+    }
     String text(String key) {
       final v = '${j[key] ?? ''}'.trim();
       if (v.isEmpty) {
@@ -85,6 +110,10 @@ class CreatedDevice {
       licenceCheck: (j['licence_check_enable'] as num?)?.toInt() ?? 0,
       uuid: j['uuid'] as String?,
       encUid: (j['enc_uid'] as String?)?.trim().nullIfEmpty,
+      proof: (j['proof'] as String?)?.trim().nullIfEmpty,
+      licStart: (j['lic_start'] as num?)?.toInt(),
+      licEnd: (j['lic_end'] as num?)?.toInt(),
+      replaces: (j['replaces'] as String?)?.trim().nullIfEmpty,
     );
   }
 
@@ -111,6 +140,7 @@ class CreatedDevice {
     'licence_check_enable': licenceCheck,
     'uuid': uuid,
     if (encUid != null) 'enc_uid': encUid,
+    if (proof != null) 'proof': proof,
   };
 }
 
@@ -120,8 +150,18 @@ extension on String {
 
 /// What the server has registered under a serial number.
 class RegisteredDevice {
-  const RegisteredDevice(this.identity, {this.currentAddress});
+  const RegisteredDevice(
+    this.identity, {
+    this.currentAddress,
+    this.assigned = false,
+    this.tankLinked = false,
+    this.canReset = true,
+  });
   final CreatedDevice identity;
+
+  /// Device-details flags. [assigned]: on a site; [tankLinked]: on a tank.
+  /// [canReset] is false when the server would refuse a reset (409).
+  final bool assigned, tankLinked, canReset;
 
   /// Bluetooth address of the device that took the number over in a
   /// replacement; null when it was never replaced. A replaced device still
