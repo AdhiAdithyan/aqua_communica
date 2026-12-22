@@ -121,7 +121,9 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         if (!mounted) return;
         // Not the details the user has seen and confirmed: show them first.
         final seen = _previous;
-        setState(() => _previous = held);
+        // A blank device after an earlier clear (the create then failed): keep
+        // the details read before it, so the server still deletes that number.
+        setState(() => _previous = held ?? seen);
         if (held != null) {
           final replaced = await _wasReplaced(held, device);
           if (!mounted) return;

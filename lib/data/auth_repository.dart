@@ -19,7 +19,8 @@ import 'models.dart';
 /// - POST /AQUACOMMUNICA/apk/logout/           -> blacklists refresh
 /// - POST /AQUACOMMUNICA/apk/create-device/  -> production role only
 ///
-/// Pending on the server (docs/API.md), production role only:
+/// On the server, not yet verified against the app (docs/API.md), production
+/// role only:
 /// - POST /AQUACOMMUNICA/apk/device-details/
 /// - POST /AQUACOMMUNICA/apk/recreate-device/
 /// - POST /AQUACOMMUNICA/apk/reset-device/
@@ -577,7 +578,8 @@ class FakeAuthRepository implements AuthRepository {
       serialNumber:
           '$code${DateFormat('MMMddyyyy').format(now).toUpperCase()}$n',
       uid: '1000$n',
-      secretCode: '4821',
+      secretCode:
+          '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',
       // Both repeater types share one name: SIL, type, 4 digits.
       bluetoothName:
           'SIL${code.startsWith('R') && code != 'RX' ? 'RP' : code}'
