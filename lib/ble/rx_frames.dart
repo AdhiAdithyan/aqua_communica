@@ -106,6 +106,11 @@ bool isResultFor(List<int> v, int cmd) =>
     String.fromCharCodes(v.sublist(0, 4)) == 'AQRA' &&
     (v[5] == cmd || (v[5] == 0 && v[6] != 0));
 
+/// Whether the Receiver refused a restart as a frame it could not read: a
+/// firmware older than 1.2.1 answers BAD_FRAME, which carries no command
+/// (command 0) in the RESULT.
+bool isRestartUnsupported(RxResult r) => r.command == 0;
+
 /// AQRC command codes (spec 16.2).
 abstract final class RxCmd {
   static const pumpStart = 0x01;

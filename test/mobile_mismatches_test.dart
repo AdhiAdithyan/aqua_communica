@@ -118,5 +118,25 @@ void main() {
     test('restart is command 0x30', () {
       expect(RxCmd.restart, 0x30);
     });
+    // AQRA, version, command (byte 5), result (byte 6), then the rest.
+    List<int> result(int command, int code) => [
+      ...'AQRA'.codeUnits,
+      1,
+      command,
+      code,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ];
+    test('a BAD_FRAME refusal (command 0, older firmware) is recognised', () {
+      final r = RxResult.parse(result(0, 7));
+      expect(isRestartUnsupported(r), isTrue);
+    });
+    test('a restart answer for its own command is not a refusal', () {
+      final r = RxResult.parse(result(RxCmd.restart, 0));
+      expect(isRestartUnsupported(r), isFalse);
+    });
   });
 }
