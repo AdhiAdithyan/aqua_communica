@@ -58,8 +58,8 @@ Demo rules: a site takes at most one TX, one GW and one RX (repeaters and pump c
 
 Run against a real backend (local seeded copy), not the fakes. Test data only.
 
-- `integration_test/live_app_test.dart`: whole app on a device: login with the emailed OTP, tanks and level, pump start completed on the server, alert acknowledge, logout, staff customer list and detail, production device types. Skipped unless `LIVE_HARNESS_URL` is set. Last run: 15 of 15 on the Android emulator.
-- `test/live_server_test.dart`: the HTTP API classes against a server, with a session token. Pump and signing tests are skipped unless `LIVE_PUMP=true` (test servers only).
+- `integration_test/live_app_test.dart`: whole app on a device: login with the emailed OTP, tanks and level, pump start completed on the server, alert acknowledge, logout, staff customer list and detail, production device types. Skipped unless `LIVE_HARNESS_URL` is set. Last run (2026-12-22): 23 of 23 on the Android emulator (`emulator-5554`), local backend at `http://10.0.2.2:8000`, harness at `http://10.0.2.2:9000`. An earlier run on a physical phone failed with connection timeouts to the Mac's test-runner port (macOS firewall on), so it did not test the app.
+- `test/live_server_test.dart`: the HTTP API classes against a server, with a session token. Pump and signing tests are skipped unless `LIVE_PUMP=true` (test servers only). Last run (2026-12-22): 8 of 8 with `LIVE_PUMP=true` against the local backend.
 
 Setup, seed and run steps: `tool/live/README.md`. The emulator run needs cleartext http in debug builds; this is not yet committed.
 
