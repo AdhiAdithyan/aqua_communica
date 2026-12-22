@@ -62,6 +62,8 @@ CreatedDevice txIdentity({
   String? encUid = '48D41E8F',
   String? secretHex,
   String? proof = '0123456789ABCDEF01234567',
+  String validFrom = '2026-11-12',
+  String validTo = '2029-11-12',
 }) => CreatedDevice(
   id: 5,
   deviceType: 'transmitter',
@@ -69,8 +71,8 @@ CreatedDevice txIdentity({
   uid: '10000002',
   secretCode: secretHex ?? secret,
   bluetoothName: 'SILTX0002',
-  validFrom: '2026-11-12',
-  validTo: '2029-11-12',
+  validFrom: validFrom,
+  validTo: validTo,
   encUid: encUid,
   proof: proof,
 );
@@ -366,6 +368,42 @@ void main() {
       expect(() => checkReplyMtu(162), returnsNormally);
       expect(() => checkReplyMtu(247), returnsNormally);
     });
+    test('A-4: a date that is not a date is refused, nothing sent', () async {
+      final port = FakePort((f, n) => [r'$1,saved,10000002,202611TX00000002#']);
+      final bad = txIdentity(validFrom: '2026-13-40');
+      await expectLater(
+        linkWith(port).writeIdentity(tx, bad),
+        throwsA(isA<MappingException>()),
+      );
+      expect(port.sent, isEmpty);
+    });
+    test('A-4: an end before the start is refused, nothing sent', () async {
+      final port = FakePort((f, n) => [r'$1,saved,10000002,202611TX00000002#']);
+      final bad = txIdentity(validFrom: '2029-11-12', validTo: '2026-11-12');
+      await expectLater(
+        linkWith(port).writeIdentity(tx, bad),
+        throwsA(isA<MappingException>()),
+      );
+      expect(port.sent, isEmpty);
+    });
+    test(
+      'A-10: a proof that is not 24 capital hex is refused, nothing sent',
+      () async {
+        for (final proof in [
+          '0123456789ABCDEF0123456',
+          '0123456789abcdef01234567',
+        ]) {
+          final port = FakePort(
+            (f, n) => [r'$1,saved,10000002,202611TX00000002#'],
+          );
+          await expectLater(
+            linkWith(port).writeIdentity(tx, txIdentity(proof: proof)),
+            throwsA(isA<MappingException>()),
+          );
+          expect(port.sent, isEmpty);
+        }
+      },
+    );
     test('busy twice: the user is asked to wait and try again', () async {
       final port = FakePort((f, n) => [r'$1,busy#']);
       await expectLater(

@@ -437,21 +437,67 @@ class ConfigLink implements ActivationLink {
       _ => null,
     };
     if (problem != null) throw MappingException(problem);
+    final (start, end) = _licenceSeconds(identity);
     return configSetFrame(
       ConfigSet(
         encUid: encUid!,
         serial: identity.serialNumber,
         name: identity.bluetoothName,
         secret: identity.secretCode,
-        // The server's seconds are the ones its proof was made from.
-        licStart: identity.licStart ?? indiaDateToUtcSeconds(from!),
-        licEnd: identity.licEnd ?? indiaDateToUtcSeconds(to!, endOfDay: true),
+        licStart: start,
+        licEnd: end,
         flag: identity.licenceCheck,
         setTime: DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
         proof: proof,
       ),
     );
   }
+
+  /// The licence start and end in UTC seconds. The server's seconds are the
+  /// ones its proof was made from; the app's own conversion is the fallback.
+  /// A date that is not a date, an end before the start, or a value outside
+  /// the device's 32-bit range is refused before anything is sent (A-4).
+  static (int, int) _licenceSeconds(CreatedDevice identity) {
+    final needsDates = identity.licStart == null || identity.licEnd == null;
+    if (needsDates &&
+        !(_isIndiaDate(identity.validFrom) && _isIndiaDate(identity.validTo))) {
+      throw const MappingException(
+        'The server sent a validity date that is not a date. Tell the server '
+        'team before trying again.',
+      );
+    }
+    final start =
+        identity.licStart ?? indiaDateToUtcSeconds(identity.validFrom!);
+    final end =
+        identity.licEnd ??
+        indiaDateToUtcSeconds(identity.validTo!, endOfDay: true);
+    if (end < start) {
+      throw const MappingException(
+        'The validity end is before its start. Tell the server team before '
+        'trying again.',
+      );
+    }
+    for (final v in [start, end]) {
+      if (v < 0 || v > 4294967295) {
+        throw const MappingException(
+          'A validity date is outside the range the device accepts. Tell the '
+          'server team before trying again.',
+        );
+      }
+    }
+    return (start, end);
+  }
+
+  /// `yyyy-MM-dd` that exists (DateTime.parse accepts 2026-13-40 and rolls it).
+  static bool _isIndiaDate(String? text) {
+    if (text == null || !_date.hasMatch(text)) return false;
+    final d = DateTime.tryParse(text);
+    return d != null &&
+        d.month == int.parse(text.substring(5, 7)) &&
+        d.day == int.parse(text.substring(8, 10));
+  }
+
+  static final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
   /// The identity of a `configured` reply: uid, serial, name, secret, licence
   /// start and end, flag, set time.
