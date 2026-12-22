@@ -576,6 +576,45 @@ void main() {
       }
     });
 
+    test(
+      'device-details of an old device: no identity, the server message',
+      () async {
+        await tokens.save(access: 'A1', refresh: 'R1');
+        server.on(
+          'POST',
+          '$apk/device-details/',
+          (_) => (
+            200,
+            {
+              'success': true,
+              'data': {
+                'sl_no': 'OLD2',
+                'device_type': 'transmitter',
+                'configurable': false,
+                'configure_problem': 'needs_reissue',
+                'configure_message': 'Re-issue this device before changing it.',
+                'secret_code': null,
+                'enc_uid': null,
+                'proof': null,
+                'assigned': true,
+                'can_reset': false,
+                'bt_address': 'EE:FF',
+              },
+            },
+          ),
+        );
+        final found = await auth.deviceDetails('OLD2');
+        expect(found.configurable, isFalse);
+        expect(found.identity, isNull);
+        expect(
+          found.configureMessage,
+          'Re-issue this device before changing it.',
+        );
+        expect(found.assigned, isTrue);
+        expect(found.canReset, isFalse);
+        expect(found.isReplaced('EE:FF'), isFalse);
+      },
+    );
     test('device-details, recreate-, reset-, replace-device: what is sent', () async {
       await tokens.save(access: 'A1', refresh: 'R1');
       Map<String, Object?> device(String serial) => {
@@ -615,8 +654,8 @@ void main() {
       final found = await auth.deviceDetails('OLD1');
       expect(found.isReplaced('aa:bb'), isFalse);
       expect(found.isReplaced('CC:DD'), isTrue);
-      expect(RegisteredDevice(found.identity).isReplaced('CC:DD'), isFalse);
-      final old = found.identity;
+      expect(RegisteredDevice(found.identity!).isReplaced('CC:DD'), isFalse);
+      final old = found.identity!;
       await auth.deviceReplaced(old, 'CC:DD');
       final now = await auth.createDevice('transmitter', previous: old);
       expect(now.serialNumber, 'NEW1');

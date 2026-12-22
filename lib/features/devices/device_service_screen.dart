@@ -128,6 +128,9 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     await _step(_Busy.find, () async {
       final repo = ref.read(authRepositoryProvider);
       final registered = await repo.deviceDetails(serial);
+      if (!registered.configurable) {
+        throw ApiError(registered.configureMessage!);
+      }
       if (_reset && !registered.canReset) {
         throw ApiError(
           registered.assigned
@@ -137,7 +140,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
                     'reset.',
         );
       }
-      final details = registered.identity;
+      final details = registered.identity!;
       var name = details.bluetoothName;
       if (!_reset) {
         final types = await repo.activationTypes();
