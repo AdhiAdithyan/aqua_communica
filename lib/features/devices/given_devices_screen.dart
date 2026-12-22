@@ -206,7 +206,13 @@ class _DetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(device.identity.serialNumber)),
+    appBar: AppBar(
+      title: Text(
+        device.identity.serialNumber,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+    ),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),

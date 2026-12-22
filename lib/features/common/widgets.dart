@@ -304,14 +304,14 @@ class AquaTitle extends StatelessWidget {
             children: [
               Text(
                 title,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: t.titleLarge,
               ),
               if (subtitle != null)
                 Text(
                   subtitle!,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant),
                 ),

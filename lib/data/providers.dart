@@ -299,17 +299,25 @@ final siteLabelsProvider = FutureProvider.autoDispose<Map<String, String>>((
   return {for (final s in sites) s.siteId: s.name};
 });
 
-typedef HistoryKey = ({String tx, bool week});
+/// Range of the level history. Buckets: 5 min for a day, 1 h for a week or a
+/// month (the documented `bucket` values).
+enum HistoryPeriod {
+  day(Duration(hours: 24), '5m'),
+  week(Duration(days: 7), '1h'),
+  month(Duration(days: 30), '1h');
+
+  const HistoryPeriod(this.span, this.bucket);
+  final Duration span;
+  final String bucket;
+}
+
+typedef HistoryKey = ({String tx, HistoryPeriod period});
 
 final historyProvider = FutureProvider.autoDispose
     .family<List<LevelPoint>, HistoryKey>((ref, k) {
       final to = DateTime.now();
-      final from = to.subtract(
-        k.week ? const Duration(days: 7) : const Duration(hours: 24),
-      );
-      return ref
-          .watch(aquaApiProvider)
-          .levels(k.tx, from, to, k.week ? '1h' : '5m');
+      final from = to.subtract(k.period.span);
+      return ref.watch(aquaApiProvider).levels(k.tx, from, to, k.period.bucket);
     });
 
 // ---- Staff: allocated customers -----------------------------------------------

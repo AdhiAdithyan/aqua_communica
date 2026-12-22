@@ -380,6 +380,19 @@ void main() {
       },
     );
 
+    testWidgets('history: 30 days, one point per hour', (t) async {
+      await signIn(t);
+      await tapText(t, 'Home – overhead tank');
+      await tapText(t, 'Level history');
+      await tapText(t, '30 days');
+      final month = t
+          .widget<LineChart>(find.byType(LineChart))
+          .data
+          .lineBarsData
+          .first;
+      expect(month.spots.length, 30 * 24); // 1 h buckets
+    });
+
     testWidgets('history: 24 h and 7 days chart', (t) async {
       await signIn(t);
       await tapText(t, 'Home – overhead tank');
