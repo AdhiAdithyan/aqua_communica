@@ -102,10 +102,14 @@ class AppConfig {
   static const bleLicense = License.commercial;
 
   /// Gives the identity to devices over Bluetooth (Give Life, Reset, Replace)
-  /// with the real server. Off by default: the server must send `enc_uid`,
-  /// a 16-character serial and a 9-character Bluetooth name first, or each
+  /// with the real server. On by default; `--dart-define=BLE_CONFIG=false`
+  /// turns it off. The demo login never uses it. The server must send
+  /// `enc_uid`, a 16-character serial and a 9-character Bluetooth name, or a
   /// create uses up a number that cannot be sent.
-  static const bleConfig = bool.fromEnvironment('BLE_CONFIG');
+  static const bleConfig = bool.fromEnvironment(
+    'BLE_CONFIG',
+    defaultValue: true,
+  );
 
   static const pollInterval = Duration(seconds: 30);
   static const staleAfterS = 600;
