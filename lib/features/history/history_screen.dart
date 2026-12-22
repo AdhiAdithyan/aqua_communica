@@ -218,12 +218,18 @@ class _Chart extends StatelessWidget {
   /// empty bar.
   BarChartData _bars() {
     final n = pts.length;
+    // The bar chart asks for a label at every bar, so only every
+    // [every]th bar gets one; the rest stay blank.
+    final every = _indexInterval.round();
     return BarChartData(
       minY: 0,
       maxY: 100,
       gridData: _grid,
       borderData: _border,
-      titlesData: _titles(_indexLabel, _indexInterval),
+      titlesData: _titles(
+        (v) => v.round() % every == 0 ? _indexLabel(v) : '',
+        _indexInterval,
+      ),
       barGroups: [
         for (var i = 0; i < n; i++)
           BarChartGroupData(
