@@ -245,6 +245,16 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 
 **200.** Safe to repeat: the app calls it again when the answer was lost.
 
+### `POST /AQUACOMMUNICA/apk/device-registration-status/`
+**Use:** Give Life, after the device has its details. The app reports `success` once the read-back matches. It reports `fail` only for a number the device never took (it still holds nothing): the server then deletes that device row, so the number is dead. Bearer token, production only.
+| Parameter             | Type   | Required | Notes                                 |
+| --------------------- | ------ | -------- | ------------------------------------- |
+| `serial_number`       | string | yes      | The number created                    |
+| `registration_status` | string | yes      | `success` or `fail`                   |
+| `device_type`         | string | yes      | Must match the device                 |
+| `email`               | string | yes      | Email of the signed-in production user |
+**201** on `success`; **200** on `fail` (`deleted: true`). **409 `already_registered`** on a repeat `success`: the app treats it as done. **404** on a repeat `fail`: treated as done. Other errors keep the report pending, and the app sends it again on request.
+
 ### `POST /AQUACOMMUNICA/apk/replace-device/` *(route on the server; not yet verified against the app)*
 **Use:** Replace device, after the new blank device received the old identity over Bluetooth. Stores the new device's Bluetooth address for this serial number; the mapping stays. Bearer token, production only.
 
@@ -764,6 +774,7 @@ Tabs: Register, Nearby, Account. The Register tab has Give Life To Device, Reset
 | Give Life: new number                  | `POST apk/create-device/` [3]; or `POST apk/recreate-device/` after a change is confirmed [3] (route on the server) |
 | Reset Device                           | `POST apk/device-details/` [3] (route on the server); `POST apk/reset-device/` [3] (route on the server)                        |
 | Replace device                         | `POST apk/device-details/` [3] (route on the server); `POST apk/replace-device/` [3] (route on the server)                      |
+| Give Life: report the result           | `POST apk/device-registration-status/` [3]                                                              |
 | Completed devices, print label, export | No server call. Stored and printed on the phone                                                         |
 | Nearby                                 | Bluetooth scan only. Production cannot open a Receiver, so no `ble-command`                             |
 | Account: log out                       | `apk/logout/` [2]                                                                                       |
@@ -775,6 +786,7 @@ Production has no route to customers, sites, tanks, alerts or pump control.
 `superadmin`, `technician`: no call from either app. The server must refuse them at sign-in.
 
 ### Points to check
+- **Server routes the apps do not call.** `apk/map-device/`, `apk/dashboard/`, `apk/create-tank/`, `apk/tank-device-config/`, `apk/gateway-command/`, `apk/transfer-ownership/` and `apk/device-delete/` exist on the server (`apps/apk/urls.py`) but no app calls them. The apps use the `/api/v1` equivalents (sections 4, 7). `device-delete/` (by `sl_no`, refused for an assigned or tank-linked device) is the server's way to remove a device without a failed registration; the app does not use it. Decide whether to retire these routes on the server.
 
 - **Alerts acknowledge** has no role check in the app. A family member can acknowledge alerts, but the permission table in section 7 gives them no writes. Decide whether family members may acknowledge. If not, the app must hide the button and the server must answer `403`.
 - **Production device calls** marked *not yet verified* are live on the server, but the app has not been tested against them. The server has the routes (`apps/apk/urls.py`). Until verified, the Bluetooth steps of these flows run with demo data only.

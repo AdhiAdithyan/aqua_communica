@@ -70,6 +70,18 @@ abstract class AuthRepository {
   /// Tells the server that the device holding [identity] was cleared: it
   /// leaves its mapping and becomes unregistered (dead). Safe to repeat.
   Future<void> resetDevice(CreatedDevice identity);
+
+  /// Reports the result of giving [serialNumber] its details. success keeps
+  /// the device registered. fail deletes the device row on the server: only
+  /// for a number the device never took (it still holds nothing).
+  /// A repeated report is accepted: 409 already_registered after success,
+  /// 404 after fail.
+  Future<void> reportRegistration({
+    required String serialNumber,
+    required String deviceType,
+    required bool success,
+    required String email,
+  });
 }
 
 /// A new customer's details. Only the GST number may be empty: not every
@@ -375,6 +387,28 @@ class HttpAuthRepository implements AuthRepository {
     '${AppConfig.apkPrefix}/reset-device/',
     {'date_time': _now(), 'device': identity.toJson()},
   );
+
+  @override
+  Future<void> reportRegistration({
+    required String serialNumber,
+    required String deviceType,
+    required bool success,
+    required String email,
+  }) async {
+    try {
+      await _post('${AppConfig.apkPrefix}/device-registration-status/', {
+        'serial_number': serialNumber,
+        'registration_status': success ? 'success' : 'fail',
+        'device_type': deviceType,
+        'email': email,
+      });
+    } on ApiError catch (e) {
+      // The first answer was lost and this is a repeat: the server already has it.
+      if (success && e.code == 'already_registered') return;
+      if (!success && e.status == 404) return;
+      rethrow;
+    }
+  }
 }
 
 /// Offline stand-in for demos and widget tests. Any email works; OTP is 1234.
@@ -588,6 +622,17 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> resetDevice(CreatedDevice identity) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     _devices.remove(identity.serialNumber);
+  }
+
+  @override
+  Future<void> reportRegistration({
+    required String serialNumber,
+    required String deviceType,
+    required bool success,
+    required String email,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (!success) _devices.remove(serialNumber);
   }
 
   @override
