@@ -323,12 +323,21 @@ class HttpAuthRepository implements AuthRepository {
   Future<RegisteredDevice> deviceDetails(String serialNumber) async {
     final d = await _postForDevice('device-details', {'sl_no': serialNumber});
     final address = '${d['bt_address'] ?? ''}'.trim();
+    final configurable = d['configurable'] != false;
+    final message = '${d['configure_message'] ?? ''}'.trim();
     return RegisteredDevice(
-      CreatedDevice.fromJson(d),
+      // Only a configurable device has the secret, enc_uid and proof to build.
+      configurable ? CreatedDevice.fromJson(d) : null,
       currentAddress: address.isEmpty ? null : address,
       assigned: d['assigned'] == true,
       tankLinked: d['tank_linked'] == true,
       canReset: d['can_reset'] != false,
+      configurable: configurable,
+      configureMessage: configurable
+          ? null
+          : (message.isEmpty
+                ? 'This device was made before secret codes. It must be re-issued.'
+                : message),
     );
   }
 

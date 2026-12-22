@@ -156,8 +156,17 @@ class RegisteredDevice {
     this.assigned = false,
     this.tankLinked = false,
     this.canReset = true,
+    this.configurable = true,
+    this.configureMessage,
   });
-  final CreatedDevice identity;
+
+  /// Null for a device that cannot be configured (made before secret codes):
+  /// the server sends no secret, enc_uid or proof for it. Check [configurable].
+  final CreatedDevice? identity;
+
+  /// False for a device that must be re-issued; [configureMessage] says so.
+  final bool configurable;
+  final String? configureMessage;
 
   /// Device-details flags. [assigned]: on a site; [tankLinked]: on a tank.
   /// [canReset] is false when the server would refuse a reset (409).
