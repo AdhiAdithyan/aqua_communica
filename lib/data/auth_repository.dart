@@ -326,6 +326,9 @@ class HttpAuthRepository implements AuthRepository {
     return RegisteredDevice(
       CreatedDevice.fromJson(d),
       currentAddress: address.isEmpty ? null : address,
+      assigned: d['assigned'] == true,
+      tankLinked: d['tank_linked'] == true,
+      canReset: d['can_reset'] != false,
     );
   }
 

@@ -370,6 +370,7 @@ class ConfigLink implements ActivationLink {
   static final _name = RegExp(r'^SIL(TX|RP|GW|RX)\d{4}$');
   static final _hex8 = RegExp(r'^[0-9A-F]{8}$');
   static final _hex64 = RegExp(r'^[0-9A-F]{64}$');
+  static final _hex24 = RegExp(r'^[0-9A-F]{24}$');
 
   static const _typeCode = {
     'transmitter': 'TX',
@@ -387,6 +388,7 @@ class ConfigLink implements ActivationLink {
     final code = _typeCode[identity.deviceType];
     final encUid = identity.encUid;
     final from = identity.validFrom, to = identity.validTo;
+    final proof = identity.proof;
     final problem = switch (true) {
       _ when code == null => 'The device type is not one the device accepts.',
       _ when encUid == null =>
@@ -409,10 +411,13 @@ class ConfigLink implements ActivationLink {
       _ when !_hex64.hasMatch(identity.secretCode) =>
         'The secret is not 64 hex digits.',
       _ when !_hex8.hasMatch(encUid) => 'The enc_uid is not 8 hex digits.',
-      _ when from == null || to == null =>
+      _ when identity.licStart == null && (from == null || to == null) =>
         'The server sent no validity dates for this device.',
       _ when identity.licenceCheck != 0 && identity.licenceCheck != 1 =>
         'The licence flag must be 0 or 1.',
+      _ when proof == null || !_hex24.hasMatch(proof) =>
+        'The server sent no proof for this device, or it is not 24 hex '
+            'digits. Tell the server team before trying again.',
       _ => null,
     };
     if (problem != null) throw MappingException(problem);
@@ -422,10 +427,12 @@ class ConfigLink implements ActivationLink {
         serial: identity.serialNumber,
         name: identity.bluetoothName,
         secret: identity.secretCode,
-        licStart: indiaDateToUtcSeconds(from!),
-        licEnd: indiaDateToUtcSeconds(to!, endOfDay: true),
+        // The server's seconds are the ones its proof was made from.
+        licStart: identity.licStart ?? indiaDateToUtcSeconds(from!),
+        licEnd: identity.licEnd ?? indiaDateToUtcSeconds(to!, endOfDay: true),
         flag: identity.licenceCheck,
         setTime: DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
+        proof: proof,
       ),
     );
   }

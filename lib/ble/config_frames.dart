@@ -58,9 +58,14 @@ class ConfigSet {
     required this.licEnd,
     required this.flag,
     required this.setTime,
+    this.proof,
   });
   final String encUid, serial, name, secret;
   final int licStart, licEnd, flag, setTime;
+
+  /// The server's proof (24 capital hex), the 12th field. Optional here; the
+  /// app's `_setFrame` requires it before a frame is sent.
+  final String? proof;
 }
 
 /// `$1,config,...,<checksum>#`: the checksum covers the text up to and
@@ -70,7 +75,8 @@ String configSetFrame(ConfigSet s) {
       r'$1,config,'
       '${s.encUid},${s.serial},${s.name},${s.secret},'
       '${s.licStart},${s.licEnd},${s.flag},${s.setTime},';
-  return '$body${crcHex(body)}#';
+  final text = s.proof == null ? body : '$body${s.proof},';
+  return '$text${crcHex(text)}#';
 }
 
 /// `$2,config_clear,<uid>,<serial>,<checksum>#`

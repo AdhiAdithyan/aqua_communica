@@ -51,18 +51,22 @@ class FakePort implements ConfigPort {
 
 final tx = NearbyDevice(address: 'AA:01', name: 'SILTX0002', rssi: -50);
 
-CreatedDevice txIdentity({String? encUid = '48D41E8F', String? secretHex}) =>
-    CreatedDevice(
-      id: 5,
-      deviceType: 'transmitter',
-      serialNumber: '202611TX00000002',
-      uid: '10000002',
-      secretCode: secretHex ?? secret,
-      bluetoothName: 'SILTX0002',
-      validFrom: '2026-11-12',
-      validTo: '2029-11-12',
-      encUid: encUid,
-    );
+CreatedDevice txIdentity({
+  String? encUid = '48D41E8F',
+  String? secretHex,
+  String? proof = '0123456789ABCDEF01234567',
+}) => CreatedDevice(
+  id: 5,
+  deviceType: 'transmitter',
+  serialNumber: '202611TX00000002',
+  uid: '10000002',
+  secretCode: secretHex ?? secret,
+  bluetoothName: 'SILTX0002',
+  validFrom: '2026-11-12',
+  validTo: '2029-11-12',
+  encUid: encUid,
+  proof: proof,
+);
 
 ConfigLink linkWith(FakePort port) => ConfigLink(
   newPort: () => port,

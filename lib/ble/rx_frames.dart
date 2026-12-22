@@ -110,6 +110,9 @@ bool isResultFor(List<int> v, int cmd) =>
 abstract final class RxCmd {
   static const pumpStart = 0x01;
   static const pumpStop = 0x02;
+
+  /// Restart the Receiver (signed by the server; writer roles only).
+  static const restart = 0x30;
 }
 
 /// Light sanity check on a server-built frame before writing it unchanged.
