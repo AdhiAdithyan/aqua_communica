@@ -14,7 +14,8 @@ CreatedDevice _device(String type, String serial, String uid, [String? name]) =>
       deviceType: type,
       serialNumber: serial,
       uid: uid,
-      secretCode: '4821',
+      secretCode:
+          '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',
       bluetoothName: name ?? 'SILBT1',
       validFrom: '2026-12-17',
       validTo: '2031-12-17',
@@ -35,7 +36,14 @@ void main() {
     final bytes = devicesCsv([tx, gw]);
     expect(bytes.take(3), [0xEF, 0xBB, 0xBF]);
     final text = utf8.decode(bytes);
-    expect(text, isNot(contains('4821')));
+    expect(
+      text,
+      isNot(
+        contains(
+          '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',
+        ),
+      ),
+    );
     final lines = text.trim().split('\r\n');
     expect(lines, hasLength(3));
     expect(

@@ -6,7 +6,7 @@ Source of the app change: `lib/ble/config_link.dart`, `clearIdentity` (PR #20).
 
 ## Setup
 
-- [ ] Customer app built with `--dart-define=BLE_CONFIG=true` and a live `API_ORIGIN`.
+- [ ] Staff app built with `--flavor staff --dart-define=BLE_CONFIG=true` and a live `API_ORIGIN`, signed in with a production user (Give Life, change details and reset are only in the staff app).
 - [ ] Server has `enc_uid`, a 16-character serial, a 9-character Bluetooth name and a 64-hex secret for the Gateway.
 - [ ] Gateway is blank (advertises `SILGW`). Note the time of each step.
 - [ ] Logs captured from the app and the Gateway serial console, if available.

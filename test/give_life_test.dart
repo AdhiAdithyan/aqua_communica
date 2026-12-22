@@ -332,7 +332,12 @@ void main() {
     await _tap(t, find.text('Gateway (1)'));
     expect(find.textContaining('Gateway ·'), findsOneWidget);
     await _tap(t, find.textContaining('Gateway ·'));
-    expect(find.text('4821'), findsOneWidget);
+    expect(
+      find.text(
+        '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',
+      ),
+      findsOneWidget,
+    );
     await _tap(t, find.byKey(const Key('printLabel')));
     expect(printer.sent, hasLength(1));
   });
@@ -638,9 +643,10 @@ void main() {
       CreatedDevice(
         id: 42,
         deviceType: 'transmitter',
-        serialNumber: 'TXDEC1620260001',
+        serialNumber: '202612TX00000001',
         uid: '10000001',
-        secretCode: '4821',
+        secretCode:
+            '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',
         bluetoothName: 'SILTX0001',
         validFrom: '2026-12-16',
         validTo: '2031-12-16',
@@ -656,11 +662,18 @@ void main() {
     test('fits 2-inch paper: 32 characters a line', () {
       final l = lines(device(uuid: '123e4567-e89b-12d3-a456-426614174000'));
       expect(l.every((x) => x.length <= 32), isTrue, reason: l.join('\n'));
-      expect(l.take(2), ['AQUA COMMUNICA', 'TXDEC1620260001']);
+      expect(l.take(2), ['AQUA COMMUNICA', '202612TX00000001']);
       expect(l, contains('Device UID              10000001'));
       // The secret code is not printed (the user writes it down by hand from
       // the screen).
-      expect(l.join(), isNot(contains('4821')));
+      expect(
+        l.join(),
+        isNot(
+          contains(
+            '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',
+          ),
+        ),
+      );
       expect(l.join(), isNot(contains('Secret code')));
       expect(l, contains('Bluetooth name         SILTX0001'));
       expect(l, contains('Set on          2026-12-16 10:30'));

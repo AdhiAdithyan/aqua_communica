@@ -88,12 +88,16 @@ class CreatedDevice {
     );
   }
 
-  /// Whether [o] is the same identity, as far as a device must hold it.
+  /// Whether [o] is the same identity, as far as a device must hold it: the
+  /// number, secret and name, the validity dates and the licence flag.
   bool matches(CreatedDevice o) =>
       serialNumber == o.serialNumber &&
       uid == o.uid &&
       secretCode == o.secretCode &&
-      bluetoothName == o.bluetoothName;
+      bluetoothName == o.bluetoothName &&
+      validFrom == o.validFrom &&
+      validTo == o.validTo &&
+      licenceCheck == o.licenceCheck;
 
   Map<String, dynamic> toJson() => {
     'id': id,

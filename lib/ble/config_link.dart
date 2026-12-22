@@ -9,6 +9,9 @@ import 'config_frames.dart';
 import 'device_activation.dart';
 import 'device_mapping.dart' show MappingException;
 
+/// Smallest MTU that carries the configured reply (about 159 bytes + 3 ATT).
+const configReplyMtu = 162;
+
 /// The Bluetooth wire under [ConfigLink]: one connection to one device, text
 /// frames out, whole reply frames in. Tests use a fake one.
 abstract class ConfigPort {
@@ -43,8 +46,12 @@ class ConfigLink implements ActivationLink {
   /// 3 s for TX and Receiver, 6 s for Repeater and Gateway.
   final Duration? replyTimeout;
 
-  /// Pause after `saved`: the device restarts and shows its new name.
+  /// Pause after `saved` and after `cleared`: the device restarts and shows its
+  /// new name, or its cleared state.
   final Duration settle;
+
+  /// Wait before the one more try after a `busy` reply.
+  static const busyWait = Duration(seconds: 1);
 
   @override
   bool get available => true;
@@ -103,6 +110,10 @@ class ConfigLink implements ActivationLink {
           'mismatch' => throw const MappingException(
             'The device holds inconsistent data. Clear it first.',
           ),
+          'format_error' => throw const MappingException(
+            'The device rejected the check: the format does not match. Tell '
+            'the server team.',
+          ),
           _ => throw _unexpected(r),
         };
       });
@@ -129,7 +140,15 @@ class ConfigLink implements ActivationLink {
           }
         case 'already_configured':
           final held = await _held(p, device);
-          if (held == null || !held.matches(identity)) {
+          // The check said blank, the set says configured: a factory record
+          // that clearing does not remove. Sending again only loops.
+          if (held == null) {
+            throw const MappingException(
+              'The device holds a record the app cannot read or clear. Stop '
+              'here and tell the support team; do not send it again.',
+            );
+          }
+          if (!held.matches(identity)) {
             throw const MappingException(
               'This device already has details. Clear it or use Reset Device.',
             );
@@ -251,6 +270,8 @@ class ConfigLink implements ActivationLink {
       try {
         await p.connect(device.address);
         return;
+      } on MappingException {
+        rethrow; // a clear reason from the link itself: no second try
       } catch (_) {
         if (i >= 1) throw MappingException(_unreachable(device.name));
         await Future<void>.delayed(const Duration(seconds: 1));
@@ -311,6 +332,16 @@ class ConfigLink implements ActivationLink {
         );
       }
       if (reply.status == 'checksum_error' && attempt == 0) continue;
+      // Busy: the device is occupied. Wait, then ask once more.
+      if (reply.status == 'busy') {
+        if (attempt == 0) {
+          await Future<void>.delayed(busyWait);
+          continue;
+        }
+        throw const MappingException(
+          'The device is busy. Wait a moment and try again.',
+        );
+      }
       return reply;
     }
   }
@@ -460,10 +491,17 @@ class BluePort implements ConfigPort {
       timeout: const Duration(seconds: 20),
     );
     if (defaultTargetPlatform == TargetPlatform.android) {
-      // Optional: long writes also work at the default size.
+      // Long writes also work at the default size, but the reply needs
+      // [configReplyMtu]: a smaller agreed size would cut it.
       try {
         await d.requestMtu(247);
       } catch (_) {}
+      if (d.mtuNow < configReplyMtu) {
+        throw const MappingException(
+          'The phone and the device agreed a packet size too small for the '
+          'answer. Stand closer and try again.',
+        );
+      }
     }
     final services = await d.discoverServices();
     final s = services.firstWhere(

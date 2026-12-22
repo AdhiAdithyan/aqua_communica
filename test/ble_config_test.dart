@@ -326,6 +326,76 @@ void main() {
       expect(port.sent.length, 1);
     });
 
+    test('busy is sent again once, then saved', () async {
+      final port = FakePort(
+        (f, n) => [
+          n == 1 ? r'$1,busy#' : r'$1,saved,10000002,202611TX00000002#',
+        ],
+      );
+      await linkWith(port).writeIdentity(tx, txIdentity());
+      expect(port.sent.length, 2);
+    });
+
+    test('busy twice: the user is asked to wait and try again', () async {
+      final port = FakePort((f, n) => [r'$1,busy#']);
+      await expectLater(
+        linkWith(port).writeIdentity(tx, txIdentity()),
+        throwsA(
+          isA<MappingException>().having(
+            (e) => e.message,
+            'message',
+            contains('busy'),
+          ),
+        ),
+      );
+      expect(port.sent.length, 2);
+    });
+
+    test('already_configured on a blank read stops: no loop', () async {
+      final port = FakePort(
+        (f, n) => [n == 1 ? r'$1,already_configured#' : r'$0,not_configured#'],
+      );
+      await expectLater(
+        linkWith(port).writeIdentity(tx, txIdentity()),
+        throwsA(
+          isA<MappingException>().having(
+            (e) => e.message,
+            'message',
+            contains('support'),
+          ),
+        ),
+      );
+      expect(port.sent.length, 2);
+    });
+
+    test('a read-back with other validity dates or flag does not match', () {
+      final sent = txIdentity();
+      expect(sent.matches(txIdentity()), isTrue);
+      final otherEnd = CreatedDevice(
+        id: 5,
+        deviceType: 'transmitter',
+        serialNumber: '202611TX00000002',
+        uid: '10000002',
+        secretCode: secret,
+        bluetoothName: 'SILTX0002',
+        validFrom: '2026-11-12',
+        validTo: '2030-11-12',
+      );
+      expect(sent.matches(otherEnd), isFalse);
+      final flagged = CreatedDevice(
+        id: 5,
+        deviceType: 'transmitter',
+        serialNumber: '202611TX00000002',
+        uid: '10000002',
+        secretCode: secret,
+        bluetoothName: 'SILTX0002',
+        validFrom: '2026-11-12',
+        validTo: '2029-11-12',
+        licenceCheck: 1,
+      );
+      expect(sent.matches(flagged), isFalse);
+    });
+
     test('writeIdentity: no answer twice fails with send again', () async {
       final port = FakePort((f, n) => const []);
       await expectLater(

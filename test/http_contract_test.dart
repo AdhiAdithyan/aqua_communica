@@ -503,9 +503,9 @@ void main() {
             'data': {
               'id': 42,
               'device_type': 'transmitter',
-              'sl_no': 'TXDEC1620260001',
+              'sl_no': '202612TX00000001',
               'uid': '10000001',
-              'secret_code': '4821',
+              'secret_code': '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',
               'bt_name': 'SILTX0001',
               'validity_from': '2026-12-16',
               'validity_to': '2031-12-16',
@@ -515,9 +515,12 @@ void main() {
         );
       });
       final d = await auth.createDevice('transmitter');
-      expect(d.serialNumber, 'TXDEC1620260001');
+      expect(d.serialNumber, '202612TX00000001');
       expect(d.uid, '10000001');
-      expect(d.secretCode, '4821');
+      expect(
+        d.secretCode,
+        '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',
+      );
       expect(d.bluetoothName, 'SILTX0001');
       expect(d.validTo, '2031-12-16');
     });
@@ -573,55 +576,53 @@ void main() {
       }
     });
 
-    test(
-      'device-details, recreate-, reset-, replace-device: what is sent',
-      () async {
-        await tokens.save(access: 'A1', refresh: 'R1');
-        Map<String, Object?> device(String serial) => {
-          'id': 42,
-          'device_type': 'transmitter',
-          'sl_no': serial,
-          'uid': '10000001',
-          'secret_code': '4821',
-          'bt_name': 'SILTX0001',
-        };
-        server.on('POST', '$apk/device-details/', (r) {
-          expect(r.body, {'sl_no': 'OLD1'});
-          return (
-            200,
-            {
-              'success': true,
-              'data': {...device('OLD1'), 'bt_address': 'AA:BB'},
-            },
-          );
-        });
-        server.on('POST', '$apk/recreate-device/', (r) {
-          expect(r.body['device_type'], 'transmitter');
-          expect(r.body['previous']['sl_no'], 'OLD1');
-          return (201, {'success': true, 'data': device('NEW1')});
-        });
-        server.on('POST', '$apk/reset-device/', (r) {
-          expect(r.body['device']['sl_no'], 'OLD1');
-          expect(r.body['device']['uid'], '10000001');
-          return (200, {'success': true, 'data': null});
-        });
-        server.on('POST', '$apk/replace-device/', (r) {
-          expect(r.body['device']['sl_no'], 'OLD1');
-          expect(r.body['bt_address'], 'CC:DD');
-          return (200, {'success': true, 'data': null});
-        });
-        final found = await auth.deviceDetails('OLD1');
-        expect(found.isReplaced('aa:bb'), isFalse);
-        expect(found.isReplaced('CC:DD'), isTrue);
-        expect(RegisteredDevice(found.identity).isReplaced('CC:DD'), isFalse);
-        final old = found.identity;
-        await auth.deviceReplaced(old, 'CC:DD');
-        final now = await auth.createDevice('transmitter', previous: old);
-        expect(now.serialNumber, 'NEW1');
-        await auth.resetDevice(old);
-        expect(server.log, hasLength(4));
-      },
-    );
+    test('device-details, recreate-, reset-, replace-device: what is sent', () async {
+      await tokens.save(access: 'A1', refresh: 'R1');
+      Map<String, Object?> device(String serial) => {
+        'id': 42,
+        'device_type': 'transmitter',
+        'sl_no': serial,
+        'uid': '10000001',
+        'secret_code':
+            '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',
+        'bt_name': 'SILTX0001',
+      };
+      server.on('POST', '$apk/device-details/', (r) {
+        expect(r.body, {'sl_no': 'OLD1'});
+        return (
+          200,
+          {
+            'success': true,
+            'data': {...device('OLD1'), 'bt_address': 'AA:BB'},
+          },
+        );
+      });
+      server.on('POST', '$apk/recreate-device/', (r) {
+        expect(r.body['device_type'], 'transmitter');
+        expect(r.body['previous']['sl_no'], 'OLD1');
+        return (201, {'success': true, 'data': device('NEW1')});
+      });
+      server.on('POST', '$apk/reset-device/', (r) {
+        expect(r.body['device']['sl_no'], 'OLD1');
+        expect(r.body['device']['uid'], '10000001');
+        return (200, {'success': true, 'data': null});
+      });
+      server.on('POST', '$apk/replace-device/', (r) {
+        expect(r.body['device']['sl_no'], 'OLD1');
+        expect(r.body['bt_address'], 'CC:DD');
+        return (200, {'success': true, 'data': null});
+      });
+      final found = await auth.deviceDetails('OLD1');
+      expect(found.isReplaced('aa:bb'), isFalse);
+      expect(found.isReplaced('CC:DD'), isTrue);
+      expect(RegisteredDevice(found.identity).isReplaced('CC:DD'), isFalse);
+      final old = found.identity;
+      await auth.deviceReplaced(old, 'CC:DD');
+      final now = await auth.createDevice('transmitter', previous: old);
+      expect(now.serialNumber, 'NEW1');
+      await auth.resetDevice(old);
+      expect(server.log, hasLength(4));
+    });
 
     test(
       'expired access token: refresh (rotating) and retry transparently',
