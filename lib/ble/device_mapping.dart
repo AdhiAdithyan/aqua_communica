@@ -191,7 +191,9 @@ class DeviceMapping {
       await save(stored);
     } on ApiError catch (e) {
       final conflict = e.status == 404 || e.status == 409;
-      if (!conflict || !await isSaved(stored)) rethrow;
+      // No answer (offline) may still mean the save went through: check too.
+      if (!(conflict || e.offline)) rethrow;
+      if (!await isSaved(stored)) rethrow;
     }
   }
 }
