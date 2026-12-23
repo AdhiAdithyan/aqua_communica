@@ -75,15 +75,23 @@ abstract class AuthRepository {
   /// the device registered. fail deletes the device row on the server: only
   /// for a number the device never took (it still holds nothing).
   /// A repeated report is accepted: 409 already_registered after success,
-  /// 404 after fail. Returns the old serial number when the server moved the
-  /// owner and tanks to this device (a re-issue), else null. Only then has
-  /// that move happened.
-  Future<String?> reportRegistration({
+  /// 404 after fail. See [RegistrationReply].
+  Future<RegistrationReply> reportRegistration({
     required String serialNumber,
     required String deviceType,
     required bool success,
     required String email,
   });
+}
+
+/// The server's answer to a registration report. [replaces] is the old serial
+/// number when the server moved owner and tanks to this device (a re-issue).
+/// [repeat] is set when an earlier report was already accepted, so the server
+/// does not repeat [replaces]: the move happened then.
+class RegistrationReply {
+  const RegistrationReply({this.replaces, this.repeat = false});
+  final String? replaces;
+  final bool repeat;
 }
 
 /// A new customer's details. Only the GST number may be empty: not every
@@ -391,7 +399,7 @@ class HttpAuthRepository implements AuthRepository {
   );
 
   @override
-  Future<String?> reportRegistration({
+  Future<RegistrationReply> reportRegistration({
     required String serialNumber,
     required String deviceType,
     required bool success,
@@ -411,13 +419,19 @@ class HttpAuthRepository implements AuthRepository {
       final data = body['data'];
       final replaces =
           body['replaces'] ?? (data is Map ? data['replaces'] : null);
-      return replaces is String && replaces.trim().isNotEmpty
-          ? replaces.trim()
-          : null;
+      return RegistrationReply(
+        replaces: replaces is String && replaces.trim().isNotEmpty
+            ? replaces.trim()
+            : null,
+      );
     } on ApiError catch (e) {
       // The first answer was lost and this is a repeat: the server already has it.
-      if (success && e.code == 'already_registered') return null;
-      if (!success && e.status == 404) return null;
+      if (success && e.code == 'already_registered') {
+        return const RegistrationReply(repeat: true);
+      }
+      if (!success && e.status == 404) {
+        return const RegistrationReply(repeat: true);
+      }
       rethrow;
     }
   }
@@ -637,7 +651,7 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<String?> reportRegistration({
+  Future<RegistrationReply> reportRegistration({
     required String serialNumber,
     required String deviceType,
     required bool success,
@@ -645,7 +659,7 @@ class FakeAuthRepository implements AuthRepository {
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     if (!success) _devices.remove(serialNumber);
-    return null;
+    return const RegistrationReply();
   }
 
   @override

@@ -643,7 +643,28 @@ void main() {
           success: true,
           email: 'prod@example.com',
         );
-        expect(old, 'OLD1');
+        expect(old.replaces, 'OLD1');
+        expect(old.repeat, isFalse);
+      },
+    );
+    test(
+      'device-registration-status: a repeated success is flagged as repeat',
+      () async {
+        await tokens.save(access: 'A1', refresh: 'R1');
+        server.on('POST', '$apk/device-registration-status/', (r) {
+          return (
+            409,
+            {'success': false, 'message': 'x', 'code': 'already_registered'},
+          );
+        });
+        final reply = await auth.reportRegistration(
+          serialNumber: 'NEW1',
+          deviceType: 'transmitter',
+          success: true,
+          email: 'prod@example.com',
+        );
+        expect(reply.replaces, isNull);
+        expect(reply.repeat, isTrue);
       },
     );
     test(
