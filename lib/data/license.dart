@@ -21,11 +21,13 @@ const appLicenseConfig = SilLicenseConfig(
   appVersion: AppConfig.appVersion,
   isLive: AppConfig.licenseLive,
   storageKeyPrefix: 'aqua_staff',
-  // As in SIL WhatsApp: HTTPS first, then HTTP, because the license servers'
-  // certificates do not match their addresses. No password or token is ever
-  // sent there, and the address it returns is not used.
-  allowHttpFallback: true,
-  httpFallbackOnCertificateError: true,
+  // The QA server is an IP address, so its HTTPS certificate never matches and
+  // HTTP is the only way to reach it: HTTP fallback stays for QA only. LIVE is
+  // HTTPS only, so the license answer cannot be read or changed on the network.
+  // No password or token is ever sent there, and the address it returns is
+  // not used.
+  allowHttpFallback: !AppConfig.licenseLive,
+  httpFallbackOnCertificateError: !AppConfig.licenseLive,
   connectTimeout: Duration(seconds: 12),
   receiveTimeout: Duration(seconds: 12),
 );

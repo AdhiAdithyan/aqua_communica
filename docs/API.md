@@ -633,7 +633,7 @@ Production registers devices (section 3) and nothing else here. The app hides th
 
 Used by the staff app before sign-in, on each start and each new day (`lib/data/license.dart`). Client: `packages/sil_license`, copied from the SIL WhatsApp app. It is separate from the AQUA server: no AQUA password or token is sent there. The `BaseUrl` the license server returns is not used.
 
-Base: QA `https://202.88.237.210:8093/LicenceMgmt/public/api/`, LIVE `https://licencemanagement.softlandindia.net/public/api/` (selected by `LICENSE_LIVE=true`). HTTPS is tried first, then HTTP, also when the certificate is not valid. On an untrusted network the license answer can therefore be read or changed.
+Base: QA `https://202.88.237.210:8093/LicenceMgmt/public/api/`, LIVE `https://licencemanagement.softlandindia.net/public/api/` (selected by `LICENSE_LIVE=true`). QA (IP address, certificate never matches): HTTPS is tried first, then HTTP, also when the certificate is not valid. LIVE: HTTPS only. On an untrusted network, QA's license answer can therefore be read or changed.
 
 ### `POST ProductRegistration`
 **Use:** Staff app, Register tab: register a company and get its Customer ID.
