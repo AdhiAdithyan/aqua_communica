@@ -184,7 +184,7 @@ Production uses these in the Register tab. The Bluetooth steps of these flows ar
 
 | Field             | Notes                                                                                                                                                            |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `device_type`     | `transmitter`, `repeater_l1`, `repeater_l2`, `gateway`, `receiver`, `pump_controller`                                                                            |
+| `device_type`     | `transmitter`, `repeater`, `gateway`, `receiver`                                                                            |
 | `label`           | Text shown to the user                                                                                                                                           |
 | `default_bt_name` | Prefix used as the Bluetooth scan filter. Items without one are left out. `SILRP` is shared by both repeater types, so the app asks the user to check the device |
 
@@ -365,7 +365,7 @@ Base `DATA_API_PATH`, default `/api/v1`. Spec v1.1 section 12. Customers see the
  "raisedAt": "…", "clearedAt": null, "ackAt": null, "ackBy": null, "note": null}
 ```
 
-`cls`: `TX` (transmitter), `GW` (gateway), `RX` (receiver), `FR` (repeater), `PC` (pump controller).
+`cls`: `TX` (transmitter), `GW` (gateway), `RX` (receiver), `FR` (repeater).
 
 ---
 
@@ -503,7 +503,7 @@ The customers API is on the server; the write calls are not yet verified against
 **200:** `SiteSettings`. **400:** a value out of range.
 
 ### `POST /sites/{siteId}/devices` (by serial number)
-**Use:** Assign device (customer page, site): attach a registered TX, GW, RX, repeater or pump controller to a site.
+**Use:** Assign device (customer page, site): attach a registered TX, GW, RX or repeater to a site.
 
 | Parameter       | In   | Type   | Required | Notes                                       |
 | --------------- | ---- | ------ | -------- | ------------------------------------------- |

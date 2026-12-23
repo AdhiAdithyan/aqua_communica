@@ -175,7 +175,7 @@ Register tab: company name, contact person, contact phone, email, phone, GST num
 │ │  └──────┘                      │ │
 │ │ TX-10000001 · Updated 30 s ago │ │
 │ └────────────────────────────────┘ │
-│ ┌ Pump controller ── RX-50000001 ┐ │
+│ ┌ Pump control ─── RX-50000001  ┐ │
 │ │ State     Time left  Last cmd  │ │
 │ │ RUNNING   9:44       OK        │ │
 │ │ [ Start pump ]  [ Stop pump ]  │ │

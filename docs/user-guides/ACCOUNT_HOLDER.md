@@ -50,7 +50,7 @@ For another tank at the same place, tap **Add tank** next to the place name. Eac
 Open the site → **Edit** in Site details → change the name, place or tank details → **Save**.
 
 ### Add devices to a site
-A site needs a Transmitter (TX) and a Receiver (RX). A Gateway (GW), repeaters and a pump controller are optional: without a Gateway the Receiver takes the Transmitter's data directly.
+A site needs a Transmitter (TX) and a Receiver (RX). A Gateway (GW) and repeaters are optional: without a Gateway the Receiver takes the Transmitter's data directly.
 1. Open the site → **Assign device**.
 2. Choose the device type and enter the serial number from the carton label.
 3. Tap **Assign**. Repeat for each device. Until the site is complete, the Devices card says what is missing (for example "Add Receiver to finish this site.").
