@@ -122,17 +122,24 @@ class FakeAquaApi implements AquaApi {
     },
   ];
 
-  String _siteOfRx(String rx) {
+  Future<String> _siteOfRx(String rx) async {
     // With staff data, it is the source of truth: a Receiver replaced or
     // removed there must not keep taking commands from the hard-coded sites.
     final s = staff;
     if (s != null) {
-      final id = s.siteOfDevice(rx);
-      if (id == null) throw ApiError('Device not found', status: 404);
-      return id;
+      // Only a Receiver takes pump commands, not a Transmitter or Gateway.
+      for (final c in await s.customers()) {
+        for (final site in c.sites) {
+          if (site.devices.any((d) => d.uid == rx && d.cls == 'RX')) {
+            return site.siteId;
+          }
+        }
+      }
+      throw ApiError('Device not found', status: 404);
     }
     for (final s in _sites) {
-      if ((s['devices'] as List).any((d) => (d as Map)['uid'] == rx)) {
+      final devices = s['devices'] as List;
+      if (devices.any((d) => (d as Map)['uid'] == rx && d['cls'] == 'RX')) {
         return s['siteId'] as String;
       }
     }
@@ -181,6 +188,7 @@ class FakeAquaApi implements AquaApi {
   @override
   Future<DeviceInfo> device(String uid) async {
     await _lag();
+    if (uid.isEmpty) throw ApiError('Device not found', status: 404);
     final offline = uid.startsWith('2');
     return DeviceInfo.fromJson({
       'uid': uid,
@@ -259,9 +267,12 @@ class FakeAquaApi implements AquaApi {
     required String idempotencyKey,
   }) async {
     await _lag();
+    if (cmd != 'PUMP_START' && cmd != 'PUMP_STOP') {
+      throw ApiError('Unknown command', status: 400);
+    }
     final existing = _byKey[idempotencyKey];
     if (existing != null) return existing;
-    final site = _siteOfRx(rxUid);
+    final site = await _siteOfRx(rxUid);
     _inScope(site);
     final t = _tank(site);
     final id = 'C${++_seq}';

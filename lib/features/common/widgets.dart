@@ -17,6 +17,11 @@ String errorText(Object e) =>
 
 /// Message for a failed Bluetooth step with a Receiver.
 String bleErrorText(Object e) => switch (e) {
+  // A pump command that was sent says whether the pump is running (rx_link).
+  TimeoutException(:final message)
+      when message != null &&
+          message.startsWith('No answer from the receiver. The pump') =>
+    message,
   TimeoutException() =>
     'No answer from the receiver. Move closer and try again.',
   // The server signs every command: Bluetooth control needs the internet.
@@ -114,6 +119,8 @@ class ErrorView extends StatelessWidget {
 
 String ago(DateTime t) {
   final d = DateTime.now().difference(t);
+  // A server time ahead of the phone clock is not "-42 s ago".
+  if (d.isNegative) return 'just now';
   if (d.inSeconds < 60) return '${d.inSeconds} s ago';
   if (d.inMinutes < 60) return '${d.inMinutes} min ago';
   if (d.inHours < 24) return '${d.inHours} h ago';

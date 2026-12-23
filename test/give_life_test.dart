@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -111,6 +112,19 @@ class _WrongDevice extends DummyActivationLink {
   Future<void> clearIdentity(NearbyDevice device) {
     clears++;
     return super.clearIdentity(device);
+  }
+}
+
+/// Each scan waits for its own answer, so a test can finish them in any order.
+class _ScanLink extends DummyActivationLink {
+  _ScanLink(this.scans);
+  final List<Completer<List<NearbyDevice>>> scans;
+
+  @override
+  Future<List<NearbyDevice>> scan(String bluetoothName) {
+    final c = Completer<List<NearbyDevice>>();
+    scans.add(c);
+    return c.future;
   }
 }
 
@@ -245,6 +259,30 @@ void main() {
     // The finished device no longer shows as blank.
     await _tap(t, find.text('Next device'));
     expect(find.textContaining('SILGW ·'), findsNWidgets(2));
+  });
+
+  testWidgets('an older scan of the same type does not overwrite a newer one', (
+    t,
+  ) async {
+    final scans = <Completer<List<NearbyDevice>>>[];
+    await _open(t, _Repo(), _ScanLink(scans), user: _signedInUser);
+    await t.tap(find.byKey(const Key('type-gateway')));
+    await t.pump();
+    await t.tap(find.text('Change type'));
+    await t.pump();
+    await t.tap(find.byKey(const Key('type-gateway')));
+    await t.pump();
+    expect(scans, hasLength(2));
+    scans[1].complete([
+      const NearbyDevice(address: 'AA:02', name: 'SILGW0002', rssi: -40),
+    ]);
+    await t.pump();
+    scans[0].complete([
+      const NearbyDevice(address: 'AA:01', name: 'SILGW0001', rssi: -60),
+    ]);
+    await t.pump();
+    expect(find.textContaining('SILGW0002'), findsOneWidget);
+    expect(find.textContaining('SILGW0001'), findsNothing);
   });
 
   testWidgets('a failed write is sent again without a second number', (

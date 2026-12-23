@@ -46,6 +46,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   /// create is not sent again on this screen; only a definite refusal (4xx)
   /// leaves creating open.
   bool _createUncertain = false;
+  int _scanCount = 0;
 
   /// Set once the device has confirmed.
   GivenDevice? _given;
@@ -97,6 +98,9 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   }
 
   Future<void> _scan(ActivationType type) async {
+    // Each scan has a number: a result of an earlier scan (the same type
+    // chosen again meanwhile) must not overwrite the newer one.
+    final scan = ++_scanCount;
     setState(() {
       _type = type;
       _found = null;
@@ -116,8 +120,9 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
     } catch (e) {
       error = deviceErrorText(e);
     }
-    // Another type was chosen meanwhile: its own scan reports.
-    if (!mounted || _type != type) return;
+    // Another type was chosen meanwhile, or a newer scan started: that one
+    // reports.
+    if (!mounted || _type != type || scan != _scanCount) return;
     setState(() {
       _found = found;
       _error = error;

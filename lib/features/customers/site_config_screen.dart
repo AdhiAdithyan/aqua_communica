@@ -102,11 +102,24 @@ class SiteConfigScreen extends ConsumerWidget {
 /// Refreshes the customer after a change. Takes the container, read before
 /// the await, so it still works when the screen closed meanwhile (a widget's
 /// `ref` must not be used after unmount).
-void _changed(ProviderContainer c, String customerId) {
+void _changed(
+  ProviderContainer c,
+  String customerId, {
+  CustomerSite? site,
+  Iterable<String> uids = const [],
+}) {
   c.invalidate(customerProvider(customerId));
   c.invalidate(customersProvider);
   c.invalidate(myAccountProvider);
   c.invalidate(sitesProvider);
+  // Live readings of the site and its devices (and of a device just replaced
+  // or removed) would otherwise show the old data until the next poll.
+  if (site != null) {
+    c.invalidate(levelProvider(site.siteId));
+    for (final uid in {...site.devices.map((d) => d.uid), ...uids}) {
+      c.invalidate(deviceProvider(uid));
+    }
+  }
 }
 
 ProviderContainer _container(BuildContext context) =>
@@ -170,7 +183,7 @@ class _DetailsCard extends ConsumerWidget {
                         context: context,
                         builder: (_) => _EditSiteDialog(site: site),
                       );
-                      if (ok == true) _changed(c, customerId);
+                      if (ok == true) _changed(c, customerId, site: site);
                     },
                     child: const Text('Edit'),
                   ),
@@ -236,23 +249,34 @@ class _EditSiteDialogState extends ConsumerState<_EditSiteDialog> {
           );
       if (mounted) Navigator.pop(context, true);
     } on ApiError catch (e) {
-      if (mounted) setState(() => _error = _apiText(e));
+      // No connection or no answer in time: the server may have saved the
+      // site, so it is not an error to show. Close and refresh instead.
+      if (!mounted) return;
+      if (e.offline) {
+        _unconfirmed();
+        return;
+      }
+      setState(() => _error = _apiText(e));
     } catch (_) {
       // Not an API answer: the server may have saved. Close and let the
       // screen refresh, so a retry does not save the change twice.
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not confirm the save. The site list is refreshed; check it before saving again.',
-            ),
-          ),
-        );
-        Navigator.pop(context, true);
-      }
+      if (mounted) _unconfirmed();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// The save may or may not have reached the server: say so, close, and let
+  /// the caller refresh. Never offer to save again from here.
+  void _unconfirmed() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Could not confirm the save. The site list is refreshed; check it before saving again.',
+        ),
+      ),
+    );
+    Navigator.pop(context, true);
   }
 
   @override
@@ -365,11 +389,11 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
         sharedWith: _sharedWith(d),
       ),
     );
-    if (ok == true) _mapped(c);
+    if (ok == true) _mapped(c, replaced: d.uid);
   }
 
-  void _mapped(ProviderContainer c) {
-    _changed(c, widget.customerId);
+  void _mapped(ProviderContainer c, {String? replaced}) {
+    _changed(c, widget.customerId, site: widget.site, uids: [?replaced]);
     if (mounted) _snack(context, 'Device mapped successfully.');
   }
 
@@ -401,7 +425,7 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
     final c = _container(context);
     try {
       await ref.read(staffApiProvider).removeDevice(widget.site.siteId, d.uid);
-      _changed(c, widget.customerId);
+      _changed(c, widget.customerId, site: widget.site, uids: [d.uid]);
     } on ApiError catch (e) {
       if (mounted) _snack(context, _apiText(e));
     } finally {
@@ -503,7 +527,9 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
                       devices: shareable,
                     ),
                   );
-                  if (ok == true) _changed(c, widget.customerId);
+                  if (ok == true) {
+                    _changed(c, widget.customerId, site: s);
+                  }
                 },
                 icon: const Icon(Icons.share_outlined),
                 label: const Text('Use another tank\'s device'),
@@ -711,6 +737,12 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
               : _apiText(e),
         );
       }
+    } catch (_) {
+      // Not a known answer: nothing more is known, so say so and let the
+      // user check before trying again.
+      if (mounted) {
+        setState(() => _error = 'Something went wrong. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _step = null);
     }
@@ -901,7 +933,7 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
     final c = _container(context);
     try {
       await ref.read(staffApiProvider).saveSettings(widget.site.siteId, _s);
-      _changed(c, widget.customerId);
+      _changed(c, widget.customerId, site: widget.site);
       if (mounted) _snack(context, 'Settings saved for ${widget.site.name}.');
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = _apiText(e));

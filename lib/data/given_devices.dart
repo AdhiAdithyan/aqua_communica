@@ -68,8 +68,9 @@ abstract class GivenDeviceStore {
   Future<void> add(GivenDevice d);
 
   /// Marks the device in use under [serial] as ended. One that was replaced
-  /// before stays so.
-  Future<void> markEnded(String serial, GivenEnd end);
+  /// before stays so. Only the newest such record is marked; returns false
+  /// when there is none.
+  Future<bool> markEnded(String serial, GivenEnd end);
 
   /// Newest first.
   Future<List<GivenDevice>> all();
@@ -91,14 +92,17 @@ class SecureGivenDeviceStore implements GivenDeviceStore {
   );
 
   @override
-  Future<void> markEnded(String serial, GivenEnd end) async {
+  Future<bool> markEnded(String serial, GivenEnd end) async {
     final now = DateTime.now();
+    // all() is newest first: the first match is the newest record in use.
     for (final d in await all()) {
       // The same key: writes over the entry.
       if (d.end == null && d.identity.serialNumber == serial) {
         await add(d.ended(end, now));
+        return true;
       }
     }
+    return false;
   }
 
   @override
@@ -121,12 +125,15 @@ class MemoryGivenDeviceStore implements GivenDeviceStore {
   @override
   Future<void> add(GivenDevice d) async => _all.insert(0, d);
   @override
-  Future<void> markEnded(String serial, GivenEnd end) async {
+  Future<bool> markEnded(String serial, GivenEnd end) async {
+    // add() inserts at 0: the first match is the newest record in use.
     for (final (i, d) in _all.indexed) {
       if (d.end == null && d.identity.serialNumber == serial) {
         _all[i] = d.ended(end, DateTime.now());
+        return true;
       }
     }
+    return false;
   }
 
   @override

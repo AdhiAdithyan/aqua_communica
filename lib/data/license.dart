@@ -216,9 +216,15 @@ final autoTimeProvider = Provider<Future<bool> Function()>(
 /// `2026-09-30 00:00:00` or `2026-09-30`, as a calendar day. Null when
 /// missing or unreadable.
 DateTime? parseLicenseDate(String? raw) {
-  final d = DateTime.tryParse((raw ?? '').trim());
-  return d == null ? null : DateTime(d.year, d.month, d.day);
+  // The date as written: a time zone offset must not move the day.
+  final m = _licenseDate.firstMatch((raw ?? '').trim());
+  if (m == null) return null;
+  final y = int.parse(m[1]!), mo = int.parse(m[2]!), da = int.parse(m[3]!);
+  final d = DateTime(y, mo, da);
+  return d.month == mo && d.day == da ? d : null;
 }
+
+final _licenseDate = RegExp(r'^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$');
 
 /// Days left; 0 on the last valid day, negative when expired.
 int licenseDaysLeft(DateTime now, DateTime expiry) =>
@@ -391,7 +397,19 @@ class LicenseNotifier extends Notifier<LicenseState> {
 
   Future<void> _accept(int id, LicenseValidationResult r) async {
     final info = LicenseInfo.fromValidationResult(customerId: id, result: r);
-    await _store.save(info);
+    try {
+      await _store.save(info);
+    } catch (_) {
+      // Unsaved license: do not unlock on it, and say why.
+      _midnight?.cancel();
+      _set(
+        LicenseRequired(
+          customerId: id,
+          message: 'The license could not be saved on this phone. Try again.',
+        ),
+      );
+      return;
+    }
     if (ref.mounted) await _evaluate(info);
   }
 

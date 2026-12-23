@@ -107,7 +107,23 @@ Future<(RxResult, RxStatus)> runPumpCommand(
       message: 'No answer from the receiver',
     );
     await writeAwaiting(t, frame, resultF);
-    final result = await resultF;
+    final RxResult result;
+    try {
+      result = await resultF;
+    } on TimeoutException {
+      // The frame went out, so the pump may have started: say what the
+      // Receiver reports. If the read fails too, the timeout stands.
+      RxStatus? now;
+      try {
+        now = RxStatus.parse(await t.readStatusBytes());
+      } catch (_) {}
+      if (now == null) rethrow;
+      throw TimeoutException(
+        'No answer from the receiver. The pump is '
+        '${now.pumpRunning ? 'running' : 'not running'}.',
+        timeout,
+      );
+    }
     if ((result.result == 4 || result.result == 5) && attempt == 0) continue;
     final after = RxStatus.parse(await t.readStatusBytes());
     return (result, after);

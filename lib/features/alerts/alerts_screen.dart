@@ -88,6 +88,8 @@ class _AlertTile extends ConsumerWidget {
   };
 
   Future<void> _ack(BuildContext context, WidgetRef ref) async {
+    // Kept before the awaits: the tile may be gone by the time the ack ends.
+    final container = ProviderScope.containerOf(context, listen: false);
     // The dialog owns its controller: it is disposed with the dialog, not
     // while the dialog is still on screen.
     final text = await showDialog<String>(
@@ -97,7 +99,7 @@ class _AlertTile extends ConsumerWidget {
     if (text == null) return;
     try {
       await ref.read(aquaApiProvider).ackAlert(a.id, note: text);
-      ref.invalidate(alertsProvider);
+      container.invalidate(alertsProvider);
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
