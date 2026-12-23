@@ -68,11 +68,43 @@ class CustomerDetailScreen extends ConsumerWidget {
     final role = ref.watch(currentUserProvider)?.role;
     final editSites = role?.canEditSites ?? false;
     final family = role?.canManageFamily ?? false;
+    // A family member has no Account tab: log out from here.
+    final auth = ref.read(authProvider.notifier);
     return Scaffold(
       appBar: AppBar(
         title: own
             ? AquaTitle('My home', subtitle: name, mark: false)
             : AquaTitle(name, subtitle: 'Customer', mark: false),
+        actions: [
+          if (own && role == UserRole.childUser)
+            IconButton(
+              key: const Key('childLogout'),
+              tooltip: 'Log out',
+              icon: const Icon(Icons.logout),
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (c) => AlertDialog(
+                    title: const Text('Log out?'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(c, false),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Aqua.error,
+                        ),
+                        onPressed: () => Navigator.pop(c, true),
+                        child: const Text('Log out'),
+                      ),
+                    ],
+                  ),
+                );
+                if (ok == true) await auth.logout();
+              },
+            ),
+        ],
       ),
       body: async.when(
         // A failed refresh keeps the account shown, with a note.

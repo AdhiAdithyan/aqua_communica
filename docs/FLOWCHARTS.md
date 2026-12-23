@@ -72,7 +72,8 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-  U{Role} -- parent_user / child_user --> C[Tanks · Home · Alerts · Nearby · Account]
+  U{Role} -- parent_user --> C[Tanks · Home · Alerts · Nearby · Account]
+  U -- child_user --> H[Home only]
   U -- dealer / executive / dealer_executive --> D[Customers · Alerts · Nearby · Account]
   U -- production --> P[Register · Nearby · Account]
 ```
@@ -187,7 +188,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-  A[child_user opens Home] --> B[Same pages, read-only:<br/>note + greyed controls]
+  A[child_user opens Home] --> B[Read-only:<br/>note + greyed controls, logout button]
   B --> C[Open live tank] --> D[Start / Stop pump allowed]
   B -.-> E[Add site, devices, settings,<br/>family: hidden]
 ```

@@ -103,7 +103,12 @@ void main() {
       await login(t, 'family@x.in');
       expect(find.text('Verify login'), findsOneWidget);
       await otp(t, '1234');
-      expect(find.text('My tanks'), findsOneWidget);
+      // Home only: no Tanks, Alerts, Nearby or Account tabs. (The Home data
+      // does not load in this test, so its log out button is not checked here.)
+      await settle(t);
+      expect(find.text('My home'), findsOneWidget);
+      expect(find.text('Tanks'), findsNothing);
+      expect(find.text('Account'), findsNothing);
       await done(t);
     });
 
@@ -386,7 +391,11 @@ void main() {
       await tapText(t, 'Level history');
       await tapText(t, '30 days');
       // The 30-day history is fetched in 7-day pieces, one after another.
-      for (var i = 0; i < 40 && find.byType(LineChart).evaluate().isEmpty; i++) {
+      for (
+        var i = 0;
+        i < 40 && find.byType(LineChart).evaluate().isEmpty;
+        i++
+      ) {
         await t.pump(const Duration(milliseconds: 250));
       }
       final month = t
@@ -480,10 +489,9 @@ void main() {
       await boot(t);
       await login(t, 'family@x.in');
       await otp(t, '1234');
-      expect(find.text('My tanks'), findsOneWidget);
-      await t.tap(find.text('Account'));
       await settle(t);
-      expect(find.text('Customer (family member)'), findsOneWidget);
+      expect(find.text('My home'), findsOneWidget);
+      expect(find.text('Account'), findsNothing);
       await done(t);
     });
   });

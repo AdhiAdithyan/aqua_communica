@@ -158,7 +158,9 @@ void main() {
       await settle(t);
       await t.enterText(find.byKey(const Key('otp')), '1234');
       await settle(t);
-      await tap(t, find.text('Home'));
+      // A family member has no tab bar: Home is the only page.
+      final home = find.text('Home');
+      if (home.evaluate().isNotEmpty) await tap(t, home);
     }
 
     Future<void> done(WidgetTester t) async {
