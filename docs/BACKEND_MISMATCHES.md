@@ -1,0 +1,53 @@
+# Backend and app mismatches
+
+Compares the Django web server source (`Backend.zip`, the version supplied on 2026-12-23) with this app on `main`. Scope: `apps/apk`, `apps/core`, `apps/data_api`. `apps/frontend` (the web dashboard) is not used by the app. `apps/mqtt` was not reviewed.
+
+Method: every app HTTP call (method and path) matched to the server URLconf and view class; request keys matched to the server serializers; response keys matched to the server builders.
+
+Status of each item is as of this document. Fixed items keep their row so the history stays visible.
+
+## 1. Summary
+
+| Severity     | Count | Meaning                                                    |
+| ------------ | ----- | ---------------------------------------------------------- |
+| High         | 1     | A value the app accepts is refused by the server (fixed)   |
+| Medium       | 2     | Behaviour or contract gap that changes what the user sees  |
+| Low          | 2     | Dead code path or documentation drift                      |
+| Info         | 1     | Design difference, no break today                          |
+| Not verified | 5     | Checked by name only; payload or response not yet compared |
+
+## 2. Mismatches
+
+| ID   | Severity | Area                                     | Mobile app                                                                       | Server                                                                                                | Effect                                                                            | Status / fix                                                                      |
+| ---- | -------- | ---------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| M-01 | High     | Site settings: pump run limit            | `SiteSettings.validate()`: 5–60 min (was 5–120)                                  | `SettingsInput.pumpMaxRunMin`: 5–60                                                                   | Values 61–120 got a 400 `Validation failed.`                                      | Fixed in PR #70                                                                   |
+| M-03 | Medium   | Tank form limits                         | `heightCm`, `capacityL`, `widthCm` limits not read in this pass                  | `TankInput`: `heightCm` 10–3000, `widthCm` 10–3000, `capacityL` 1–1000000, `sensorCount` 1–4          | A value the app allows and the server rejects shows as a generic validation error | Open. Compare app form limits to `TankInput` (see N-01)                           |
+| M-04 | Medium   | Ownership transfer                       | `POST customers/{id}/transfer-ownership`: one step, immediate, `Idempotency-Key` | Data API: one step (`transfer_now`). apk `transfer-ownership/{pk}/` and `verify/`: two steps with OTP | Two transfer paths with different rules; the app only has the one-step path       | Open. Confirm one step is the product rule; if OTP is required, use the apk route |
+| M-05 | Low      | Unused route `devices/{uid}/ble-profile` | No call in the app                                                               | `BleProfileView` POST                                                                                 | Dead server route, or an unbuilt feature                                          | Open. Remove, or document as unused                                               |
+| M-06 | Low      | Docs drift: device routes                | `docs/API.md` lists reset, replace and recreate as covered                       | Routes exist; app not verified against them (N-03)                                                    | Docs claim more verification than the app has                                     | Open. Mark those routes unverified in `docs/API.md`                               |
+| M-07 | Info     | Family member add                        | `POST customers/{id}/users` (data API)                                           | Data API `CustomerUsersView` and apk `create-child-user/` both create a child_user                    | Two creation paths with different validation; both return child_user              | Open. Keep the data API path; retire or document the apk one                      |
+
+## 3. Not verified
+
+| ID   | Item                                                                                                   | Why not verified                                    |
+| ---- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| N-01 | App tank numeric limits (`heightCm`, `capacityL`, `widthCm`, `materialName` length)                    | Server ranges read; app form limits not read        |
+| N-02 | App `cmd` values and `arg1`/`arg2` rules for `ble-command`                                             | Call site read; the caller that sets `cmd` not read |
+| N-03 | Production `reset-device`, `replace-device`, `device-registration-status` bodies                       | Built by a shared helper with a variable path       |
+| N-04 | App level state mapping (`WAIT_FRESH`, `COMM_LOSS`, `SENSOR_FAULT`, `OK`); `lvl` null on pattern fault | Mapping code not read                               |
+| N-05 | Alert severity values the server sends                                                                 | `alert_json` read; severity choices not             |
+
+## 4. Matches
+
+No mismatch found in these:
+
+- Every app method and path pair exists on the server.
+- The error envelope (`success`, `message`, `errors`, `code`) is read correctly by the app.
+- Pump command names (`PUMP_START`, `PUMP_STOP`) and the Bluetooth `ble-command` body keys (`cmd`, `arg1`, `arg2`, `challenge`) match.
+- Customer response keys (`id`, `name`, `email`, `phone`, `address`, `sites`, `users`) match.
+- Token refresh path (`web/core/token/refresh/`) matches.
+
+## 5. Related
+
+- `docs/SRS.md` F-SITE-5 still says the pump run limit is 5–120 min. It is the spec, so it was not changed. Decide whether the spec or the server is right.
+- `docs/MISMATCH_REPORT.md` is an earlier report on other items.
