@@ -1,6 +1,13 @@
 // Data shapes. Auth follows the live APK API; the rest follows
 // AQUA API Specification v1.1 section 12.
 
+/// Server numbers may arrive as numbers or as numeric strings.
+int? _int(Object? v) => (v is num ? v : num.tryParse('${v ?? ''}'))?.toInt();
+
+/// A device or site entry that is not a JSON object is a bad response.
+Map _map(Object? v) =>
+    v is Map ? v : throw const FormatException('Bad server entry.');
+
 enum UserRole {
   superadmin,
   executive,
@@ -87,11 +94,11 @@ class AppUser {
   }
 
   factory AppUser.fromJson(Map j) => AppUser(
-    id: (j['id'] as num?)?.toInt() ?? 0,
+    id: _int(j['id']) ?? 0,
     email: '${j['email'] ?? ''}',
     firstName: '${j['first_name'] ?? ''}',
     lastName: '${j['last_name'] ?? ''}',
-    role: UserRole.parse(j['role'] as String?),
+    role: UserRole.parse(j['role'] == null ? null : '${j['role']}'),
   );
 
   Map<String, dynamic> toJson() => {
@@ -262,15 +269,15 @@ class TankInfo {
       : TankInfo(
           type: j['type'] as String?,
           typeName: j['type'] == otherType ? _text(j['typeName']) : null,
-          heightCm: (j['heightCm'] as num?)?.toInt(),
-          capacityL: (j['capacityL'] as num?)?.toInt(),
-          sensorCount: (j['sensorCount'] as num?)?.toInt(),
+          heightCm: _int(j['heightCm']),
+          capacityL: _int(j['capacityL']),
+          sensorCount: _int(j['sensorCount']),
           material: j['material'] as String?,
           materialName: j['material'] == otherMaterial
               ? _text(j['materialName'])
               : null,
           shape: j['shape'] as String?,
-          widthCm: (j['widthCm'] as num?)?.toInt(),
+          widthCm: _int(j['widthCm']),
         );
 
   static String? _text(Object? v) {
@@ -311,16 +318,22 @@ class Site {
     return null;
   }
 
-  factory Site.fromJson(Map j) => Site(
-    siteId: '${j['siteId']}',
-    name: '${j['name'] ?? ''}',
-    location: j['location'] as String?,
-    devices: [
-      for (final d in (j['devices'] as List? ?? const []))
-        SiteDevice.fromJson(d as Map),
-    ],
-    tank: TankInfo.fromJson(j['tank'] as Map?),
-  );
+  factory Site.fromJson(Map j) {
+    final siteId = j['siteId'];
+    if (siteId == null || '$siteId'.isEmpty) {
+      throw const FormatException('Site without siteId.');
+    }
+    return Site(
+      siteId: '$siteId',
+      name: '${j['name'] ?? ''}',
+      location: j['location']?.toString(),
+      devices: [
+        for (final d in (j['devices'] as List? ?? const []))
+          SiteDevice.fromJson(_map(d)),
+      ],
+      tank: TankInfo.fromJson(j['tank'] as Map?),
+    );
+  }
 }
 
 enum PumpPhase { idle, running, stopping, unknown }
@@ -336,7 +349,7 @@ class PumpState {
         'RUNNING' => PumpPhase.running,
         'STOPPING' => PumpPhase.stopping,
         _ => PumpPhase.unknown,
-      }, (j?['leftS'] as num?)?.toInt() ?? 0);
+      }, _int(j?['leftS']) ?? 0);
 }
 
 /// GET /sites/{siteId}/level
@@ -366,14 +379,14 @@ class TankLevel {
 
   factory TankLevel.fromJson(Map j) => TankLevel(
     tx: '${j['tx'] ?? ''}',
-    lvl: (j['lvl'] as num?)?.toInt(),
+    lvl: _int(j['lvl']),
     flow: j['flow'] == true,
     patFault: j['patFault'] == true,
     lowAlarm: j['lowAlarm'] == true,
-    batt: (j['batt'] as num?)?.toInt(),
-    battMv: (j['battMv'] as num?)?.toInt(),
+    batt: _int(j['batt']),
+    battMv: _int(j['battMv']),
     at: j['at'] == null ? null : DateTime.tryParse('${j['at']}'),
-    ageS: (j['ageS'] as num?)?.toInt() ?? 1 << 30,
+    ageS: _int(j['ageS']) ?? 1 << 30,
     state: '${j['state'] ?? 'UNKNOWN'}',
     pump: PumpState.fromJson(j['pump'] as Map?),
   );
@@ -417,7 +430,7 @@ class LevelPoint {
 
   factory LevelPoint.fromJson(Map j) => LevelPoint(
     DateTime.parse('${j['t']}'),
-    (j['lvl'] as num?)?.toInt(),
+    _int(j['lvl']),
     j['flow'] == true,
   );
 }
@@ -494,8 +507,8 @@ class CommandStatus {
       'EXPIRED' => CommandState.expired,
       _ => CommandState.sent,
     },
-    res: (j['res'] as num?)?.toInt(),
+    res: _int(j['res']),
     code: j['code'] as String?,
-    leftS: (j['leftS'] as num?)?.toInt(),
+    leftS: _int(j['leftS']),
   );
 }

@@ -19,6 +19,51 @@ Stream<RxStatus> parseStatusStream(Stream<List<int>> raw) => raw.expand((v) {
   }
 });
 
+/// The first event of [s], or a [TimeoutException] after [timeout]. On timeout
+/// (or a stream that ends first) the listener is cancelled, so a late event
+/// cannot complete it and no listener is left behind on the characteristic.
+Future<T> firstWithin<T>(
+  Stream<T> s,
+  Duration timeout, {
+  String message = 'No answer',
+}) {
+  final done = Completer<T>();
+  StreamSubscription<T>? sub;
+  Timer? timer;
+  void finish() {
+    timer?.cancel();
+    sub?.cancel();
+  }
+
+  sub = s.listen(
+    (v) {
+      if (done.isCompleted) return;
+      done.complete(v);
+      finish();
+    },
+    onError: (Object e, StackTrace st) {
+      if (done.isCompleted) return;
+      done.completeError(e, st);
+      finish();
+    },
+    onDone: () {
+      if (done.isCompleted) return;
+      done.completeError(StateError('The stream ended with no event'));
+      finish();
+    },
+  );
+  if (done.isCompleted) {
+    sub.cancel(); // answered while listening: no timer needed
+  } else {
+    timer = Timer(timeout, () {
+      if (done.isCompleted) return;
+      done.completeError(TimeoutException(message, timeout));
+      finish();
+    });
+  }
+  return done.future;
+}
+
 /// What the pump flow needs from a Receiver. [RxLink] is the Bluetooth one;
 /// tests use a fake device.
 abstract class RxTransport {
@@ -56,15 +101,11 @@ Future<(RxResult, RxStatus)> runPumpCommand(
     checkCommandFrame(frame, before.rxUid);
 
     // Only this command's answer: another result can arrive meanwhile.
-    final resultF = t.resultBytes
-        .where((v) => isResultFor(v, cmd))
-        .map(RxResult.parse)
-        .first
-        .timeout(
-          timeout,
-          onTimeout: () =>
-              throw TimeoutException('No answer from the receiver'),
-        );
+    final resultF = firstWithin(
+      t.resultBytes.where((v) => isResultFor(v, cmd)).map(RxResult.parse),
+      timeout,
+      message: 'No answer from the receiver',
+    );
     await writeAwaiting(t, frame, resultF);
     final result = await resultF;
     if ((result.result == 4 || result.result == 5) && attempt == 0) continue;

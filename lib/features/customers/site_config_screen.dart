@@ -222,7 +222,7 @@ class _EditSiteDialogState extends ConsumerState<_EditSiteDialog> {
           .read(staffApiProvider)
           .updateSite(
             widget.site.siteId,
-            name: _name.text,
+            name: _name.text.trim(),
             location: _place.text.trim().isEmpty ? null : _place.text.trim(),
             tank: _tank.value,
           );
@@ -927,7 +927,7 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
             max: 120,
             divisions: 23,
             label: '${_s.pumpMaxRunMin} min',
-            onChanged: !widget.edit
+            onChanged: !widget.edit || _busy
                 ? null
                 : (v) => setState(
                     () => _s = _s.copyWith(pumpMaxRunMin: v.round()),
@@ -943,7 +943,7 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
               ButtonSegment(value: 50, label: Text('50 %')),
             ],
             selected: {_s.lowAlarmPct},
-            onSelectionChanged: !widget.edit
+            onSelectionChanged: !widget.edit || _busy
                 ? null
                 : (v) => setState(() => _s = _s.copyWith(lowAlarmPct: v.first)),
           ),
@@ -959,7 +959,7 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
             max: 120,
             divisions: 22,
             label: '${_s.offlineAlertMin} min',
-            onChanged: !widget.edit
+            onChanged: !widget.edit || _busy
                 ? null
                 : (v) => setState(
                     () => _s = _s.copyWith(offlineAlertMin: v.round()),

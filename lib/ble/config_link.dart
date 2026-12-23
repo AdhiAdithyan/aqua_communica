@@ -8,6 +8,7 @@ import '../core/config.dart';
 import 'config_frames.dart';
 import 'device_activation.dart';
 import 'device_mapping.dart' show MappingException;
+import 'rx_link.dart' show firstWithin;
 
 /// Smallest MTU that carries the configured reply (about 159 bytes + 3 ATT).
 const configReplyMtu = 162;
@@ -97,7 +98,17 @@ class ConfigLink implements ActivationLink {
     });
     try {
       await FlutterBluePlus.startScan(timeout: scanTime);
-      await FlutterBluePlus.isScanning.where((s) => !s).first;
+      try {
+        await firstWithin(
+          FlutterBluePlus.isScanning.where((s) => !s),
+          scanTime + const Duration(seconds: 5),
+        );
+      } on TimeoutException {
+        // The end of the scan was not reported: stop it, keep what was seen.
+        try {
+          await FlutterBluePlus.stopScan();
+        } catch (_) {}
+      }
     } on MappingException {
       rethrow;
     } catch (_) {
@@ -310,10 +321,10 @@ class ConfigLink implements ActivationLink {
   ) async {
     final timeout = replyTimeout ?? timeoutFor(device.name);
     for (var attempt = 0; ; attempt++) {
-      final answer = p.replies
-          .where((t) => t.startsWith('\$$cmd,'))
-          .first
-          .timeout(timeout);
+      final answer = firstWithin(
+        p.replies.where((t) => t.startsWith('\$$cmd,')),
+        timeout,
+      );
       try {
         await p.send(frame);
       } catch (_) {
@@ -516,6 +527,14 @@ class ConfigLink implements ActivationLink {
         'The device holds a serial number of an unknown type.',
       );
     }
+    final start = int.tryParse(f[4]), end = int.tryParse(f[5]);
+    final flag = int.tryParse(f[6]);
+    bool inRange(int? v) => v != null && v >= 0 && v <= 4294967295;
+    if (!inRange(start) || !inRange(end) || flag == null) {
+      throw const MappingException(
+        'The device sent a validity date or flag that is not a number.',
+      );
+    }
     return CreatedDevice(
       id: 0,
       deviceType: type,
@@ -523,9 +542,9 @@ class ConfigLink implements ActivationLink {
       uid: f[0],
       secretCode: f[3],
       bluetoothName: f[2],
-      validFrom: utcSecondsToIndiaDate(int.parse(f[4])),
-      validTo: utcSecondsToIndiaDate(int.parse(f[5])),
-      licenceCheck: int.parse(f[6]),
+      validFrom: utcSecondsToIndiaDate(start!),
+      validTo: utcSecondsToIndiaDate(end!),
+      licenceCheck: flag,
     );
   }
 
@@ -542,6 +561,8 @@ class ConfigLink implements ActivationLink {
 }
 
 /// The real Bluetooth wire, through flutter_blue_plus.
+/// One connection only: [ConfigLink] makes a new port for each use, so the
+/// reply controller is closed for good in [disconnect].
 class BluePort implements ConfigPort {
   BluePort();
 
@@ -571,15 +592,23 @@ class BluePort implements ConfigPort {
       checkReplyMtu(d.mtuNow);
     }
     final services = await d.discoverServices();
+    // A MappingException, not a StateError: _connect would try again and then
+    // report "Could not reach" instead of the real cause.
+    const missing = MappingException(
+      'This device has no configuration service. Check that it is the right '
+      'device and try again.',
+    );
     final s = services.firstWhere(
       (x) => x.uuid == Guid(configServiceUuid),
-      orElse: () => throw StateError('no configuration service'),
+      orElse: () => throw missing,
     );
     final w = s.characteristics.firstWhere(
       (x) => x.uuid == Guid(configWriteUuid),
+      orElse: () => throw missing,
     );
     final r = s.characteristics.firstWhere(
       (x) => x.uuid == Guid(configReplyUuid),
+      orElse: () => throw missing,
     );
     _write = w;
     // Listen before notify is on, so no reply is missed.
@@ -600,6 +629,7 @@ class BluePort implements ConfigPort {
   Future<void> disconnect() async {
     await _sub?.cancel();
     _sub = null;
+    await _replies.close();
     try {
       await _device?.disconnect();
     } catch (_) {}

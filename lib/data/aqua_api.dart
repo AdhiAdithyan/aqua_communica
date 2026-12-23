@@ -61,10 +61,16 @@ class HttpAquaApi implements AquaApi {
       return map((await f()).data);
     } on DioException catch (e) {
       throw ApiError.fromDio(e);
+    } on FormatException {
+      throw ApiError('Server returned a bad response.');
     }
   }
 
-  List _items(dynamic d) => d is List ? d : (d as Map)['items'] as List;
+  List _items(dynamic d) {
+    final items = d is List ? d : (d is Map ? d['items'] : null);
+    if (items is! List) throw ApiError('Server returned a bad response.');
+    return items;
+  }
 
   @override
   Future<List<Site>> sites() => _call(
@@ -128,7 +134,13 @@ class HttpAquaApi implements AquaApi {
       data: {'cmd': cmd, 'args': {}},
       options: Options(headers: {'Idempotency-Key': idempotencyKey}),
     ),
-    (d) => '${(d as Map)['cmdId']}',
+    (d) {
+      final id = (d as Map)['cmdId'];
+      if (id == null || '$id'.isEmpty) {
+        throw ApiError('Server returned no command id.');
+      }
+      return '$id';
+    },
   );
 
   @override
@@ -157,7 +169,12 @@ class HttpAquaApi implements AquaApi {
       options: Options(headers: {'Idempotency-Key': idempotencyKey}),
     ),
     (d) {
-      final f = fromHex('${(d as Map)['frame']}');
+      final List<int> f;
+      try {
+        f = fromHex('${(d as Map)['frame']}');
+      } on FormatException {
+        throw ApiError('Server returned a bad frame.');
+      }
       if (f.length != 32) throw ApiError('Server returned a bad frame.');
       return f;
     },

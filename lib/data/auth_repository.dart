@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:intl/intl.dart';
@@ -253,18 +254,27 @@ class HttpAuthRepository implements AuthRepository {
       'email': email.trim(),
       'otp': otp,
     }, auth: false);
-    return _signedIn(body['data'] as Map);
+    final data = body['data'];
+    if (data is! Map) throw ApiError('The server sent no session.');
+    return _signedIn(data);
   }
 
   /// Stores tokens and user from `{user, tokens}`.
   Future<AppUser> _signedIn(Map data) async {
     final tokens = data['tokens'] as Map;
+    // Parse the user before anything is saved.
+    final user = AppUser.fromJson(data['user'] as Map);
     await _tokens.save(
       access: tokens['access'] as String,
       refresh: tokens['refresh'] as String,
     );
-    final user = AppUser.fromJson(data['user'] as Map);
-    await _store.write(key: _kUser, value: jsonEncode(user.toJson()));
+    try {
+      await _store.write(key: _kUser, value: jsonEncode(user.toJson()));
+    } catch (_) {
+      // New tokens with the old account's user record would show the wrong user.
+      await _tokens.clear();
+      rethrow;
+    }
     return user;
   }
 
@@ -471,13 +481,26 @@ class FakeAuthRepository implements AuthRepository {
   static const _kAccounts = 'aqua.demoAccounts';
   bool _accountsLoaded = false;
 
+  /// Salted (by email) hash of each demo account's password. Only the hash is
+  /// stored; a plain password in an older store is hashed on load.
+  final _passwordHashes = <String, String>{};
+
+  static String _hashOf(String email, String password) =>
+      sha256.convert(utf8.encode('$email\n$password')).toString();
+
   Future<void> _loadAccounts() async {
     if (_accountsLoaded) return;
     final raw = await store?.read(key: _kAccounts);
     if (raw != null) {
       for (final j in jsonDecode(raw) as List) {
-        final r = CustomerRegistration.fromJson(j as Map);
+        final m = j as Map;
+        final r = CustomerRegistration.fromJson(m);
         _registered[r.email] = r;
+        final legacy = m['password'];
+        final hash =
+            m['password_hash'] ??
+            (legacy is String ? _hashOf(r.email, legacy) : null);
+        if (hash is String) _passwordHashes[r.email] = hash;
       }
     }
     _accountsLoaded = true;
@@ -503,9 +526,21 @@ class FakeAuthRepository implements AuthRepository {
       );
     }
     _registered[email] = r;
+    if (r.password != null) {
+      _passwordHashes[email] = _hashOf(email, r.password!);
+    }
     await store?.write(
       key: _kAccounts,
-      value: jsonEncode([for (final a in _registered.values) a.toJson()]),
+      value: jsonEncode([
+        for (final a in _registered.entries)
+          {
+            ...(a.value.toJson()
+              ..remove('password')
+              ..remove('confirm_password')),
+            if (_passwordHashes[a.key] != null)
+              'password_hash': _passwordHashes[a.key],
+          },
+      ]),
     );
     return email;
   }
@@ -522,10 +557,11 @@ class FakeAuthRepository implements AuthRepository {
       throw ApiError('Invalid email or password.', status: 401);
     }
     await _loadAccounts();
-    final account = registrationOf(email);
+    final key = email.trim().toLowerCase();
+    final expected = _passwordHashes[key];
     if (password == 'wrong' ||
         // A new owner's password was only "emailed": any password works.
-        (account?.password != null && account!.password != password)) {
+        (expected != null && expected != _hashOf(key, password))) {
       throw ApiError(
         'Invalid email or password.',
         status: 401,

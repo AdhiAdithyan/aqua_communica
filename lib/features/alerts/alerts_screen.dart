@@ -18,7 +18,9 @@ class AlertsScreen extends ConsumerWidget {
         title: const AquaTitle('Alerts', subtitle: 'Active alerts first'),
       ),
       body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(alertsProvider),
+        // A failed refresh keeps the last list on screen.
+        onRefresh: () =>
+            ref.refresh(alertsProvider.future).then((_) {}, onError: (_) {}),
         // A failed refresh keeps the last list on screen.
         child: alerts.when(
           skipError: true,
@@ -86,33 +88,15 @@ class _AlertTile extends ConsumerWidget {
   };
 
   Future<void> _ack(BuildContext context, WidgetRef ref) async {
-    final note = TextEditingController();
-    final ok = await showDialog<bool>(
+    // The dialog owns its controller: it is disposed with the dialog, not
+    // while the dialog is still on screen.
+    final text = await showDialog<String>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Acknowledge alert'),
-        content: TextField(
-          controller: note,
-          decoration: const InputDecoration(labelText: 'Note (optional)'),
-          maxLines: 2,
-          // The server keeps at most 300 characters (views.py ack).
-          maxLength: 300,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Acknowledge'),
-          ),
-        ],
-      ),
+      builder: (_) => const _AckDialog(),
     );
-    if (ok != true) return;
+    if (text == null) return;
     try {
-      await ref.read(aquaApiProvider).ackAlert(a.id, note: note.text.trim());
+      await ref.read(aquaApiProvider).ackAlert(a.id, note: text);
       ref.invalidate(alertsProvider);
     } catch (e) {
       if (context.mounted) {
@@ -175,6 +159,49 @@ class _AlertTile extends ConsumerWidget {
               child: const Text('Ack'),
             )
           : null,
+    );
+  }
+}
+
+/// Asks for the optional note of an acknowledgement. Pops the note ('' when
+/// none) on Acknowledge, and nothing on Cancel.
+class _AckDialog extends StatefulWidget {
+  const _AckDialog();
+
+  @override
+  State<_AckDialog> createState() => _AckDialogState();
+}
+
+class _AckDialogState extends State<_AckDialog> {
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Acknowledge alert'),
+      content: TextField(
+        controller: _note,
+        decoration: const InputDecoration(labelText: 'Note (optional)'),
+        maxLines: 2,
+        // The server keeps at most 300 characters (views.py ack).
+        maxLength: 300,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _note.text.trim()),
+          child: const Text('Acknowledge'),
+        ),
+      ],
     );
   }
 }

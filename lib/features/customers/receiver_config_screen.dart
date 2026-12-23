@@ -103,7 +103,9 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
         content: Text(
           'RX-$_rxUid: start-hold ${_c.startHold ? 'on' : 'off'}, '
           'stop-until-start ${_c.stopUntilStart ? 'on' : 'off'}, '
-          'pulse ${_c.pulseS} s.',
+          'pulse ${_c.pulseS} s.'
+          '${_fromReceiver ? '' : '\n\nThe receiver\'s current settings could '
+                    'not be read: these are defaults, not the receiver\'s.'}',
         ),
         actions: [
           TextButton(

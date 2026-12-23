@@ -150,6 +150,7 @@ class AccountScreen extends ConsumerWidget {
               final note = ref.read(flavorProvider).usesOtp
                   ? 'You will need your password and a new email code to sign in again.'
                   : 'You will need your password to sign in again.';
+              final auth = ref.read(authProvider.notifier);
               final ok = await showDialog<bool>(
                 context: context,
                 builder: (c) => AlertDialog(
@@ -170,7 +171,9 @@ class AccountScreen extends ConsumerWidget {
                   ],
                 ),
               );
-              if (ok == true) await ref.read(authProvider.notifier).logout();
+              // The screen can be gone once the dialog closes: keep the notifier
+              // from before the await, not ref.
+              if (ok == true) await auth.logout();
             },
           ),
         ],

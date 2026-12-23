@@ -19,6 +19,12 @@ Dio buildDio({
   HttpClientAdapter? adapter,
   List<Duration> retryDelays = RetryInterceptor.defaultDelays,
 }) {
+  if (AppConfig.originMissingInRelease && baseUrl == AppConfig.apiOrigin) {
+    throw StateError(
+      'API_ORIGIN is not set for this release build: '
+      'add --dart-define=API_ORIGIN=https://<server>',
+    );
+  }
   final dio = Dio(
     BaseOptions(
       baseUrl: baseUrl,
@@ -144,9 +150,15 @@ class AuthInterceptor extends Interceptor {
       return handler.next(err);
     }
     try {
+      final access = await _tokens.access;
+      if (access == null) {
+        // Signed out while the refresh ran: nothing to retry with.
+        _onExpired();
+        return handler.next(err);
+      }
       // Same RequestOptions, so the Idempotency-Key header is reused.
       req.extra[_retried] = true;
-      req.headers['Authorization'] = 'Bearer ${await _tokens.access}';
+      req.headers['Authorization'] = 'Bearer $access';
       handler.resolve(await _dio.fetch(req));
     } on DioException catch (e) {
       handler.next(e);
@@ -177,11 +189,17 @@ class AuthInterceptor extends Interceptor {
       final tokens = data['tokens'] is Map ? data['tokens'] as Map : data;
       final access = tokens['access'];
       if (access is! String || access.isEmpty) return _Refresh.offline;
+      final rotated = tokens['refresh'];
+      if (rotated != null && rotated is! String) return _Refresh.offline;
       // Rotation: the server blacklists the old refresh token.
-      await _tokens.save(access: access, refresh: tokens['refresh'] as String?);
+      await _tokens.save(access: access, refresh: rotated as String?);
       return _Refresh.ok;
     } on DioException catch (e) {
       if (isRefusal(e.response)) return _signOut();
+      return _Refresh.offline;
+    } catch (_) {
+      // Not a server answer (e.g. a storage error): keep the session and let
+      // the next request try again, instead of failing the shared refresh.
       return _Refresh.offline;
     }
   }
