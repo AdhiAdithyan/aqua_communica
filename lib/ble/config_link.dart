@@ -214,7 +214,10 @@ class ConfigLink implements ActivationLink {
               }
               return true;
             case 'not_configured':
-              return false;
+              // It was configured at the check, so an earlier clear went
+              // through and its `cleared` reply was lost: the device restarts
+              // as after a clear, so the settle wait is needed.
+              return true;
             case 'wrong_device':
               throw const MappingException(
                 'The device does not hold the number that was asked to clear.',

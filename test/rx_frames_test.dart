@@ -1,4 +1,5 @@
 import 'package:aqua_communica/ble/rx_frames.dart';
+import 'package:aqua_communica/ble/rx_link.dart' show parseStatusStream;
 import 'package:flutter_test/flutter_test.dart';
 
 List<int> le32(int v) => [
@@ -44,6 +45,17 @@ void main() {
       () => RxStatus.parse(status().sublist(0, 31)),
       throwsA(isA<FrameException>()),
     );
+  });
+
+  test('a bad status notify is skipped; the stream goes on', () async {
+    final raw = Stream<List<int>>.fromIterable([
+      status(),
+      status(version: 2), // bad version: skipped
+      status().sublist(0, 31), // bad length: skipped
+      status(state: 4),
+    ]);
+    final out = await parseStatusStream(raw).toList();
+    expect(out, hasLength(2));
   });
 
   test('no fresh data gives null level and age', () {

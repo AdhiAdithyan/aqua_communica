@@ -223,24 +223,43 @@ abstract class ActivationLink {
   Future<void> clearIdentity(NearbyDevice device);
 }
 
+/// The device confirmed the write, so it holds the identity, but the read-back
+/// failed. The number is in use: it must never be reported as unused.
+class WrittenNotVerified extends MappingException {
+  const WrittenNotVerified(super.message);
+}
+
 /// Writes [identity], then reads the device back. Returns what the device
 /// holds, so the screen and the label show the device's own answer.
+///
+/// A failure of the write itself throws [MappingException]. Once the device
+/// has confirmed the write, any later failure throws [WrittenNotVerified]:
+/// the device may hold the number, so the caller must keep it.
 Future<CreatedDevice> writeAndReadBack(
   ActivationLink link,
   NearbyDevice device,
   CreatedDevice identity,
 ) async {
   await link.writeIdentity(device, identity);
-  // The device restarts and shows its new name, maybe at a new address: find
-  // it again by that name before the read-back.
-  final again = await _afterRestart(link, identity.bluetoothName);
-  final now = await link.readIdentity(again);
-  if (now == null || !now.matches(identity)) {
-    throw const MappingException(
-      'The device does not show the details that were sent. Send again.',
+  try {
+    // The device restarts and shows its new name, maybe at a new address:
+    // find it again by that name before the read-back.
+    final again = await _afterRestart(link, identity.bluetoothName);
+    final now = await link.readIdentity(again);
+    if (now == null || !now.matches(identity)) {
+      throw const MappingException(
+        'The device does not show the details that were sent. Send again.',
+      );
+    }
+    return now;
+  } on MappingException catch (e) {
+    throw WrittenNotVerified(e.message);
+  } catch (e) {
+    throw WrittenNotVerified(
+      'The device took the details, but they could not be read back. Send '
+      'again to check them.',
     );
   }
-  return now;
 }
 
 /// The device under its new exact name, found by a new scan.

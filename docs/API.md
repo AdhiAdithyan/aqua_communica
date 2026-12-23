@@ -211,7 +211,7 @@ Production uses these in the Register tab. The Bluetooth steps of these flows ar
 **201:** `{"data": {"id", "device_type", "sl_no", "uid", "secret_code", "bt_name", "validity_from", "validity_to", "licence_check_enable", "uuid"}}`. `uuid` is optional and shown when the server sends it.
 **400:** field errors in `data`. **403:** not production. **409:** no UID left, or a number clash.
 
-Every success uses up a number. The app never repeats this call by itself; a retry after a lost answer would make a second device.
+Every success uses up a number. The app never repeats this call by itself; a retry after a lost answer would make a second device. After a create with no clear answer (no connection, timeout, 5xx, 408, 429 or an unreadable reply) the Give Life screen does not send it again; only a 4xx refusal allows another try. The server has no `Idempotency-Key` for this call.
 
 ### `POST /AQUACOMMUNICA/apk/recreate-device/` *(route on the server; not yet verified against the app)*
 **Use:** Give Life To Device, "change details" on a device that already has details. The user confirms. The server deletes the old identity and creates a new one. Bearer token, production only.
