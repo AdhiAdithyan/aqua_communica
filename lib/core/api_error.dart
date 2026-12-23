@@ -2,6 +2,22 @@ import 'dart:io' show SocketException, TlsException;
 
 import 'package:dio/dio.dart';
 
+/// Text for the codes the server sends on pump and Bluetooth control (task
+/// A-6). The server message is kept for any other code.
+const _codeTexts = <String, String>{
+  'receiver_offline':
+      'The Receiver is not connected to the server. Use Bluetooth next to it.',
+  'pump_command_not_sent': 'The command could not be sent. Try again.',
+  'pump_control_disabled':
+      'Pump control over the internet is not available yet.',
+  'profile_transmitter_mismatch':
+      'This receiver follows another transmitter. Check its profile.',
+  'pump_limit_out_of_range': 'Change the run limit in the site settings first.',
+  'ble_signing_disabled':
+      'Bluetooth control is not available on this server yet.',
+  'receiver_not_on_site': 'This receiver is not on your sites.',
+};
+
 /// One error type for the UI. [message] is what the server said, ready to show.
 class ApiError implements Exception {
   ApiError(
@@ -50,9 +66,10 @@ class ApiError implements Exception {
     if (body is Map) {
       if (body['error'] is Map) {
         final err = body['error'] as Map;
+        final code = err['code']?.toString();
         return ApiError(
-          '${err['message'] ?? 'Request failed'}',
-          code: err['code']?.toString(),
+          _codeTexts[code] ?? '${err['message'] ?? 'Request failed'}',
+          code: code,
           status: res?.statusCode,
         );
       }
@@ -68,9 +85,10 @@ class ApiError implements Exception {
       }
       final msg = body['message'] ?? body['detail'];
       if (msg != null) {
+        final code = body['code']?.toString();
         return ApiError(
-          '$msg',
-          code: body['code']?.toString(),
+          _codeTexts[code] ?? '$msg',
+          code: code,
           status: res?.statusCode,
           fieldErrors: fields,
         );
