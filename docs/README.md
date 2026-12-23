@@ -12,6 +12,7 @@ Documents for the AQUA COMMUNICA mobile app (Flutter, Android and iOS). They des
 | [API.md](API.md)                                 | Developers, server team  | Every server call the app makes, with request and response shapes                 |
 | [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md) | Server team              | Contract for the customers API that the server still has to build                 |
 | [BACKEND_MISMATCHES.md](BACKEND_MISMATCHES.md)   | Developers, server team  | Differences between the web server source and the app, with status              |
+| [DEVELOPER_HANDOFF.md](DEVELOPER_HANDOFF.md)     | Developers, server team  | Handoff: task status, open items, hardware checks, commands                    |
 | [TESTING.md](TESTING.md)                         | Developers, test         | Automated tests, demo accounts, manual test checklist                             |
 | [BUILD_AND_RELEASE.md](BUILD_AND_RELEASE.md)     | Developers               | Flavors, build commands, settings, release steps                                  |
 | [user-guides/](user-guides/)                     | End users, support       | How each kind of user works with the app                                          |
