@@ -34,7 +34,7 @@ Customer → **Add site** → tank or site name, place (optional), tank type (fo
 For another tank at the same place, tap **Add tank** next to the place name. Each tank needs its own Transmitter and Receiver. Tanks can share a Gateway or repeater: open the second tank and tap **Use another tank's device**.
 
 ### 4.2 Assign the devices
-Open the site → **Assign device** → type and serial number (as registered by production) → **Assign**. A site needs a Transmitter and a Receiver; a Gateway, repeaters and a pump controller are optional. Once the TX and RX are there, the site card on the customer page shows **Devices complete** and **Open live tank** works. Remove a device with the unlink icon next to it.
+Open the site → **Assign device** → type and serial number (as registered by production) → **Assign**. A site needs a Transmitter and a Receiver; a Gateway and repeaters are optional. Once the TX and RX are there, the site card on the customer page shows **Devices complete** and **Open live tank** works. Remove a device with the unlink icon next to it.
 
 - "No registered device has this serial number.": production has not registered that serial.
 - "This device is already assigned to another site.": the device is in use elsewhere; remove it there first.

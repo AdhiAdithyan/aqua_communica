@@ -52,7 +52,7 @@ flutter run --flavor staff    --dart-define=USE_FAKE_AUTH=true
 | `dealer_executive@demo.in` | dealer_executive (same rights as a dealer) | AQUA Staff     | any password           |
 | `production@demo.in`       | production                                 | AQUA Staff     | any password           |
 
-Demo rules: a site takes at most one TX, one GW and one RX (repeaters and pump controllers are not limited) and is complete with a TX and an RX; serials starting `USED` are on another site (409), `NONE` are not registered (404). Demo data makes no network calls, so weak-network behaviour is tested only by the automated tests. Demo data also refuses Bluetooth frame signing (501), so Bluetooth pump control and Receiver pump mode need `USE_FAKE_DATA=false` and the real server.
+Demo rules: a site takes at most one TX, one GW and one RX (repeaters are not limited) and is complete with a TX and an RX; serials starting `USED` are on another site (409), `NONE` are not registered (404). Demo data makes no network calls, so weak-network behaviour is tested only by the automated tests. Demo data also refuses Bluetooth frame signing (501), so Bluetooth pump control and Receiver pump mode need `USE_FAKE_DATA=false` and the real server.
 
 ## Live server tests
 
