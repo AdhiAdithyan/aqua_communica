@@ -11,12 +11,21 @@ import '../../data/providers.dart';
 import '../common/theme.dart';
 import '../common/widgets.dart';
 
+/// True when the connected Receiver [connected] is the one registered at the
+/// site ([siteRxUid]). A site with no Receiver (null) matches nothing.
+bool isSiteReceiver(String? siteRxUid, String? connected) =>
+    siteRxUid != null && connected == siteRxUid;
+
 /// Staff and the account holder: set the Receiver's pump mode over Bluetooth
 /// (AQRC CONFIG 0x03).
 /// The server signs the frame; the app holds no key.
 class ReceiverConfigScreen extends ConsumerStatefulWidget {
-  const ReceiverConfigScreen({super.key, required this.device});
+  const ReceiverConfigScreen({super.key, required this.device, this.siteRxUid});
   final BluetoothDevice device;
+
+  /// The Receiver registered at the site this screen was opened from. A
+  /// Receiver with another uid, or no uid (no Receiver at the site), is refused.
+  final String? siteRxUid;
 
   @override
   ConsumerState<ReceiverConfigScreen> createState() =>
@@ -61,6 +70,16 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
         // Left the screen while connecting: dispose ran before the link was
         // up, so drop it now.
         await _link.disconnect();
+        return;
+      }
+      if (!isSiteReceiver(widget.siteRxUid, st.rxUid)) {
+        // Not this site's Receiver: do not read or change its settings.
+        await _link.disconnect();
+        setState(() {
+          _error =
+              'This is not the Receiver registered at this site. Connect to '
+              "the site's own Receiver.";
+        });
         return;
       }
       RxConfig? current;

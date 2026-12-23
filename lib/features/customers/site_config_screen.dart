@@ -1127,7 +1127,8 @@ class _ReceiverCard extends StatelessWidget {
                 ? null
                 : () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => const NearbyScreen(standalone: true),
+                      builder: (_) =>
+                          NearbyScreen(standalone: true, siteRxUid: rx.uid),
                     ),
                   ),
             icon: const Icon(Icons.bluetooth_searching),

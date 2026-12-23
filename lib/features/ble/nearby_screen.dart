@@ -14,10 +14,13 @@ import 'rx_control_screen.dart';
 /// Scans for transmitter adverts (0x2ED0 Origin24, legacy 0x01D9) and
 /// AQRX- receivers.
 class NearbyScreen extends ConsumerStatefulWidget {
-  const NearbyScreen({super.key, this.standalone = false});
+  const NearbyScreen({super.key, this.standalone = false, this.siteRxUid});
 
   /// Pushed from a site (back arrow, no brand mark) rather than a home tab.
   final bool standalone;
+
+  /// The site's registered Receiver uid, passed on to the config screen.
+  final String? siteRxUid;
 
   @override
   ConsumerState<NearbyScreen> createState() => _NearbyScreenState();
@@ -235,7 +238,10 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => settings
-                        ? ReceiverConfigScreen(device: device)
+                        ? ReceiverConfigScreen(
+                            device: device,
+                            siteRxUid: widget.siteRxUid,
+                          )
                         : RxControlScreen(device: device),
                   ),
                 );
