@@ -12,9 +12,9 @@
 | ID  | Title                                                             | Owner   | Severity | Status                            |
 | --- | ----------------------------------------------------------------- | ------- | -------- | --------------------------------- |
 | S-1 | Offline-alert delay now drives COMM_LOSS                          | Server  | High     | Resolved (verify, see S-1)        |
-| S-2 | Pump run limit stored but not enforced                            | Server  | High     | Open (documented as not enforced) |
-| S-3 | Receiver always reports offline                                   | Server  | Medium   | Partly resolved (repeaters fixed) |
-| S-4 | Pump phase and time left never reported                           | Server  | Medium   | Open (documented as unknown)      |
+| S-2 | Pump run limit stored but not enforced                            | Server  | High     | Server done, waiting for firmware |
+| S-3 | Receiver always reports offline                                   | Server  | Medium   | Server done, waiting for firmware |
+| S-4 | Pump phase and time left never reported                           | Server  | Medium   | Server done, waiting for firmware |
 | S-5 | Pump controller device type                                       | Product | Medium   | Decided: not a product (confirm)  |
 | S-6 | Repeater FR#1/FR#2 names rejected outside assign and replace      | Server  | Low      | Resolved                          |
 | S-7 | Unused server routes                                              | Server  | Low      | Partly resolved                   |
@@ -40,22 +40,22 @@
 - **Remaining design point:** The level is shown as "No data" after 10 minutes (spec 15). Between 10 minutes and the configured delay, the app shows "No data" with no alert. Confirm this matches spec 15.
 - **Verify:** Run the server test that changes `offlineAlertMin` and checks alert timing (`apps/data_api/test_alerts_commands.py`).
 
-### S-2: Pump run limit stored but not enforced (open, high)
+### S-2: Pump run limit stored but not enforced (server done, waiting for firmware, high)
 
 - **Where:** `apps/core/models/tank.py` (`pump_max_run_min`, help text now says "Stored only: NOT enforced yet"). Migration `0052_pump_limit_help_text.py` is help text only. `apps/data_api/views.py` pump command takes no arguments.
-- **Status:** Documented as not enforced in the server code, `APK_API_REFERENCE.md` and the app help text. The mismatch with the product's intent is still open.
-- **Expected fix:** Product decision. Either the Receiver gets a run-limit setting (BLE CONFIG frame, spec 16) and the server sends it, or the setting is removed from the app and the API.
+- **Status:** Server done, waiting for firmware. The server signs the site's run limit into the Receiver profile (`devices/{uid}/ble-profile`, `restartRequired: true`). The app writes it over Bluetooth and asks for a restart (PRs #74, #76). The Receiver applies it after a restart, which needs the Receiver connected and the firmware to act on the profile.
+- **Expected fix:** None on the server or app side. Verify on hardware: the limit is active after a restart.
 
-### S-3: Receiver always reports offline (partly resolved, medium)
+### S-3: Receiver always reports offline (server done, waiting for firmware, medium)
 
 - **Server change:** `device_json` now returns `reporting` (false for Receiver, true for others). Repeaters are seen when a `GatewayRecord` names them as `source_uid`, so they now get `lastSeen` and `online`.
-- **Still open:** Receivers send nothing the server stores, so `online` stays `false` and `lastSeen` stays `null`. The app does not read `reporting` (see M-3).
+- **Status:** Server done, waiting for firmware. Receivers send nothing the server stores until the Receiver connects to the server, so `online` stays `false` and `lastSeen` stays `null` until then. The app reads `reporting` (`DeviceInfo.reporting`) and shows "Not reported" for a Receiver, not "Offline".
 
-### S-4: Pump phase and time left never reported (open, medium)
+### S-4: Pump phase and time left never reported (server done, waiting for firmware, medium)
 
 - **Where:** `apps/data_api/services.py` `level_json` returns `pump = {"phase": "UNKNOWN", "leftS": 0}`.
-- **Status:** `APK_API_REFERENCE.md` documents this as unknown. The app shows "—" for `UNKNOWN` (`tank_detail_screen.dart:405,473`), so the display is correct.
-- **Expected fix:** Report pump state from the Receiver uplink or command results. Until then this stays as documented.
+- **Status:** Server done, waiting for firmware. The pump phase comes from the Receiver's uplink once the Receiver connects. Until then the server reports `UNKNOWN`, and the app shows "—" for it (`tank_detail_screen.dart:405,473`).
+- **Expected fix:** None on the server or app side. Confirm the phase on hardware.
 
 ### S-5: Pump controller device type (decided, confirm with product, medium)
 
@@ -80,7 +80,7 @@
 
 - **Where:** `lib/data/customers.dart` line 27 says "Saved on the server; not yet used there (the server uses a fixed 10 min)."
 - **Mismatch:** The server now uses `offlineAlertMin` for the COMM_LOSS alert (S-1).
-- **Expected fix:** Replace the comment with "Delay before the no-data alert, 10–120 min." Pump run limit text (line 21) stays as is until S-2 is decided.
+- **Expected fix:** Replace the comment with "Delay before the no-data alert, 10–120 min." Pump run limit text (line 21) is unchanged: S-2 is server done.
 
 ### M-2: Repeater FR#1/FR#2 labels (low, resolved PR #50)
 
