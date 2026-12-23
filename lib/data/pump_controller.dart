@@ -25,6 +25,11 @@ class PumpController extends Notifier<PumpUiState> {
   static const pollEvery = Duration(seconds: 2);
   static const maxWait = Duration(seconds: 70);
 
+  // Key of the last command that is not confirmed yet. A manual retry of the
+  // same command reuses it, so a reply lost after the server accepted the
+  // command does not start the pump twice.
+  String? _pendingCmd, _pendingKey;
+
   @override
   PumpUiState build() => const PumpUiState();
 
@@ -41,8 +46,13 @@ class PumpController extends Notifier<PumpUiState> {
       return;
     }
     final api = ref.read(aquaApiProvider);
-    // One key per press; dio retries reuse the same RequestOptions.
-    final key = const Uuid().v4();
+    // One key per command until it is confirmed; dio retries reuse the same
+    // RequestOptions, and a manual retry of the same command reuses the key.
+    final key = _pendingCmd == cmd && _pendingKey != null
+        ? _pendingKey!
+        : const Uuid().v4();
+    _pendingCmd = cmd;
+    _pendingKey = key;
     state = PumpUiState(
       busy: true,
       message: cmd == 'PUMP_START' ? 'Starting…' : 'Stopping…',
@@ -51,7 +61,19 @@ class PumpController extends Notifier<PumpUiState> {
       // The deadline covers the POST too: its HTTP retries count toward 70 s.
       final deadline = DateTime.now().add(maxWait);
       // The HTTP client retries a dropped request with the same key.
-      final id = await api.sendCommand(rxUid, cmd, idempotencyKey: key);
+      final String id;
+      try {
+        id = await api.sendCommand(rxUid, cmd, idempotencyKey: key);
+      } on ApiError catch (e) {
+        // A definite refusal (4xx other than timeout or rate limit) did not
+        // start the pump: the next press is a new command with a new key.
+        final s = e.status;
+        if (s != null && s >= 400 && s < 500 && s != 408 && s != 429) {
+          _pendingCmd = null;
+          _pendingKey = null;
+        }
+        rethrow;
+      }
       while (DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(pollEvery);
         if (!ref.mounted) return;
@@ -79,6 +101,9 @@ class PumpController extends Notifier<PumpUiState> {
         if (!ref.mounted) return;
         if (st.state == CommandState.sent) continue;
         final res = st.state == CommandState.expired ? 11 : (st.res ?? 11);
+        // Confirmed: the next press is a new command.
+        _pendingCmd = null;
+        _pendingKey = null;
         state = PumpUiState(
           ok: res == 0,
           message: resultText(res),

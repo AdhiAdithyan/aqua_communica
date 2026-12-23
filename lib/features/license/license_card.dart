@@ -20,7 +20,12 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
   Future<void> _refresh() async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
-    final problem = await ref.read(licenseProvider.notifier).refresh();
+    String? problem;
+    try {
+      problem = await ref.read(licenseProvider.notifier).refresh();
+    } catch (_) {
+      problem = 'The license could not be checked. Please try again.';
+    }
     // Refused: the license page has replaced this one.
     if (!mounted) return;
     setState(() => _busy = false);

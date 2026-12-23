@@ -158,130 +158,136 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final sub = t.bodySmall?.copyWith(color: Aqua.onSurfaceVariant);
-    return Scaffold(
-      appBar: AppBar(
-        title: AquaTitle(
-          'Receiver settings',
-          subtitle: _rxUid == null ? widget.device.platformName : 'RX-$_rxUid',
-          mark: false,
+    return PopScope(
+      // No leaving while a change is sent: the result must reach the screen.
+      canPop: !_busy,
+      child: Scaffold(
+        appBar: AppBar(
+          title: AquaTitle(
+            'Receiver settings',
+            subtitle: _rxUid == null
+                ? widget.device.platformName
+                : 'RX-$_rxUid',
+            mark: false,
+          ),
         ),
-      ),
-      body: _connecting
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? ErrorView(_error!, onRetry: _connect, retryLabel: 'Reconnect')
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                AquaCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('Pump mode', style: t.titleMedium),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Match the customer\'s starter panel. '
-                        'The receiver reads the values back after saving.',
-                        style: sub,
-                      ),
-                      if (!_fromReceiver) ...[
-                        const SizedBox(height: 12),
-                        const NoteBox(
-                          'Could not read the receiver\'s current settings. '
-                          'The values below are defaults, not the '
-                          'receiver\'s: check each one before sending.',
-                          icon: Icons.warning_amber_rounded,
-                          tone: Tone.warning,
+        body: _connecting
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+            ? ErrorView(_error!, onRetry: _connect, retryLabel: 'Reconnect')
+            : ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  AquaCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('Pump mode', style: t.titleMedium),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Match the customer\'s starter panel. '
+                          'The receiver reads the values back after saving.',
+                          style: sub,
                         ),
+                        if (!_fromReceiver) ...[
+                          const SizedBox(height: 12),
+                          const NoteBox(
+                            'Could not read the receiver\'s current settings. '
+                            'The values below are defaults, not the '
+                            'receiver\'s: check each one before sending.',
+                            icon: Icons.warning_amber_rounded,
+                            tone: Tone.warning,
+                          ),
+                        ],
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Start-hold'),
+                          subtitle: const Text(
+                            'Keep the start contact closed while the pump runs',
+                          ),
+                          value: _c.startHold,
+                          onChanged: _busy
+                              ? null
+                              : (v) => setState(
+                                  () => _c = RxConfig(
+                                    startHold: v,
+                                    stopUntilStart: _c.stopUntilStart,
+                                    pulseS: _c.pulseS,
+                                  ),
+                                ),
+                        ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Stop-until-start'),
+                          subtitle: const Text(
+                            'Keep the stop contact closed until the next start',
+                          ),
+                          value: _c.stopUntilStart,
+                          onChanged: _busy
+                              ? null
+                              : (v) => setState(
+                                  () => _c = RxConfig(
+                                    startHold: _c.startHold,
+                                    stopUntilStart: v,
+                                    pulseS: _c.pulseS,
+                                  ),
+                                ),
+                        ),
+                        const SizedBox(height: 8),
+                        FieldLabel(
+                          'Starter pulse',
+                          trailing: Text('${_c.pulseS} s', style: Aqua.monoSm),
+                        ),
+                        Slider(
+                          value: _c.pulseS.toDouble(),
+                          min: 1,
+                          max: 10,
+                          divisions: 9,
+                          label: '${_c.pulseS} s',
+                          onChanged: _busy
+                              ? null
+                              : (v) => setState(
+                                  () => _c = RxConfig(
+                                    startHold: _c.startHold,
+                                    stopUntilStart: _c.stopUntilStart,
+                                    pulseS: v.round(),
+                                  ),
+                                ),
+                        ),
+                        const SizedBox(height: 8),
+                        FilledButton.icon(
+                          onPressed: _busy ? null : _send,
+                          icon: const Icon(Icons.bluetooth),
+                          label: const Text('Send to receiver'),
+                        ),
+                        if (_result != null) ...[
+                          const SizedBox(height: 12),
+                          NoteBox(
+                            _result!,
+                            icon: _ok == null
+                                ? Icons.sync
+                                : _ok!
+                                ? Icons.check_circle_outline
+                                : Icons.error_outline,
+                            tone: _ok == null
+                                ? Tone.neutral
+                                : _ok!
+                                ? Tone.success
+                                : Tone.error,
+                          ),
+                        ],
                       ],
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Start-hold'),
-                        subtitle: const Text(
-                          'Keep the start contact closed while the pump runs',
-                        ),
-                        value: _c.startHold,
-                        onChanged: _busy
-                            ? null
-                            : (v) => setState(
-                                () => _c = RxConfig(
-                                  startHold: v,
-                                  stopUntilStart: _c.stopUntilStart,
-                                  pulseS: _c.pulseS,
-                                ),
-                              ),
-                      ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Stop-until-start'),
-                        subtitle: const Text(
-                          'Keep the stop contact closed until the next start',
-                        ),
-                        value: _c.stopUntilStart,
-                        onChanged: _busy
-                            ? null
-                            : (v) => setState(
-                                () => _c = RxConfig(
-                                  startHold: _c.startHold,
-                                  stopUntilStart: v,
-                                  pulseS: _c.pulseS,
-                                ),
-                              ),
-                      ),
-                      const SizedBox(height: 8),
-                      FieldLabel(
-                        'Starter pulse',
-                        trailing: Text('${_c.pulseS} s', style: Aqua.monoSm),
-                      ),
-                      Slider(
-                        value: _c.pulseS.toDouble(),
-                        min: 1,
-                        max: 10,
-                        divisions: 9,
-                        label: '${_c.pulseS} s',
-                        onChanged: _busy
-                            ? null
-                            : (v) => setState(
-                                () => _c = RxConfig(
-                                  startHold: _c.startHold,
-                                  stopUntilStart: _c.stopUntilStart,
-                                  pulseS: v.round(),
-                                ),
-                              ),
-                      ),
-                      const SizedBox(height: 8),
-                      FilledButton.icon(
-                        onPressed: _busy ? null : _send,
-                        icon: const Icon(Icons.bluetooth),
-                        label: const Text('Send to receiver'),
-                      ),
-                      if (_result != null) ...[
-                        const SizedBox(height: 12),
-                        NoteBox(
-                          _result!,
-                          icon: _ok == null
-                              ? Icons.sync
-                              : _ok!
-                              ? Icons.check_circle_outline
-                              : Icons.error_outline,
-                          tone: _ok == null
-                              ? Tone.neutral
-                              : _ok!
-                              ? Tone.success
-                              : Tone.error,
-                        ),
-                      ],
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                const NoteBox(
-                  'Stay next to the receiver until the result shows. '
-                  'Internet is needed: the server signs every change.',
-                  icon: Icons.info_outline,
-                ),
-              ],
-            ),
+                  const SizedBox(height: 12),
+                  const NoteBox(
+                    'Stay next to the receiver until the result shows. '
+                    'Internet is needed: the server signs every change.',
+                    icon: Icons.info_outline,
+                  ),
+                ],
+              ),
+      ),
     );
   }
 }

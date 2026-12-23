@@ -410,7 +410,8 @@ class _PumpCardState extends ConsumerState<_PumpCard> {
     final t = Theme.of(context).textTheme;
     final ps = ref.watch(pumpProvider(widget.rxUid));
     final ctl = ref.read(pumpProvider(widget.rxUid).notifier);
-    final phase = widget.v.l.pump.phase;
+    // Stale or faulty data says nothing about the pump: show it unknown.
+    final phase = widget.v.fresh ? widget.v.l.pump.phase : PumpPhase.unknown;
     final (label, tone) = switch (phase) {
       PumpPhase.running => ('RUNNING  ${mmss(_left)}', Tone.success),
       PumpPhase.stopping => ('STOPPING (stop hold)', Tone.warning),

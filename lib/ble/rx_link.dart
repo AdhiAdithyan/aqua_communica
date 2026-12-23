@@ -125,7 +125,14 @@ Future<(RxResult, RxStatus)> runPumpCommand(
       );
     }
     if ((result.result == 4 || result.result == 5) && attempt == 0) continue;
-    final after = RxStatus.parse(await t.readStatusBytes());
+    // The RESULT is in: a failed status read must not turn it into an error
+    // (the user would tap START again). The last known status stands in.
+    final RxStatus after;
+    try {
+      after = RxStatus.parse(await t.readStatusBytes());
+    } catch (_) {
+      return (result, before);
+    }
     return (result, after);
   }
 }
@@ -166,6 +173,7 @@ class RxLink implements RxTransport {
     try {
       await _connectOnce();
     } on FrameException {
+      await _drop(); // the GATT link is open: close it before the error
       rethrow; // not an AQUA receiver: trying again will not help
     } catch (_) {
       // The screen closed (disconnect) during the first try: leave the
@@ -174,7 +182,12 @@ class RxLink implements RxTransport {
       await _drop();
       await Future<void>.delayed(const Duration(seconds: 1));
       if (_closed) rethrow;
-      await _connectOnce();
+      try {
+        await _connectOnce();
+      } catch (_) {
+        await _drop();
+        rethrow;
+      }
     }
   }
 

@@ -35,7 +35,9 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
     return Scaffold(
       appBar: AppBar(title: AquaTitle('My customers', subtitle: user?.name)),
       body: RefreshIndicator(
-        onRefresh: () => ref.refresh(customersProvider.future),
+        // A failed refresh keeps the last list on screen.
+        onRefresh: () =>
+            ref.refresh(customersProvider.future).then((_) {}, onError: (_) {}),
         child: async.when(
           // A failed refresh keeps the last list on screen.
           skipError: true,

@@ -125,36 +125,33 @@ void main() {
       },
     );
 
-    test(
-      'a refresh answer with a non-string refresh is no answer, not a crash',
-      () async {
-        final tokens = MemoryTokenStore();
-        await tokens.save(access: 'A1', refresh: 'R1');
-        final adapter = _Adapter(refreshBody: {'access': 'A2', 'refresh': 123});
-        var expired = 0;
-        final dio = buildDio(
-          tokens: tokens,
-          onSessionExpired: () => expired++,
-          baseUrl: 'https://x',
-          adapter: adapter,
-          retryDelays: const [Duration.zero],
-        );
-        await expectLater(
-          dio.get('/a'),
-          throwsA(
-            isA<DioException>().having(
-              (e) => e.type,
-              'type',
-              DioExceptionType.connectionError,
-            ),
+    test('a refresh answer with a non-string refresh is a server error, and keeps the session', () async {
+      final tokens = MemoryTokenStore();
+      await tokens.save(access: 'A1', refresh: 'R1');
+      final adapter = _Adapter(refreshBody: {'access': 'A2', 'refresh': 123});
+      var expired = 0;
+      final dio = buildDio(
+        tokens: tokens,
+        onSessionExpired: () => expired++,
+        baseUrl: 'https://x',
+        adapter: adapter,
+        retryDelays: const [Duration.zero],
+      );
+      await expectLater(
+        dio.get('/a'),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.type,
+            'type',
+            DioExceptionType.badResponse,
           ),
-        );
-        expect(adapter.refreshCalls, 1);
-        expect(expired, 0);
-        expect(await tokens.access, 'A1');
-        expect(await tokens.refresh, 'R1');
-      },
-    );
+        ),
+      );
+      expect(adapter.refreshCalls, 1);
+      expect(expired, 0);
+      expect(await tokens.access, 'A1');
+      expect(await tokens.refresh, 'R1');
+    });
   });
 
   group('verifyOtp session', () {
@@ -203,7 +200,7 @@ void main() {
             'tokens': {'access': 'NEW', 'refresh': 'NEWR'},
           },
         }).verifyOtp(email: 'a@b.in', otp: '1234'),
-        throwsA(isA<TypeError>()),
+        throwsA(isA<ApiError>()),
       );
       expect(await tokens.access, 'OLD');
       expect(await tokens.refresh, 'OLDR');
@@ -220,7 +217,7 @@ void main() {
             'tokens': {'access': 'NEW', 'refresh': 'NEWR'},
           },
         }).verifyOtp(email: 'a@b.in', otp: '1234'),
-        throwsA(isA<PlatformException>()),
+        throwsA(isA<ApiError>()),
       );
       expect(await tokens.access, isNull);
       expect(await tokens.refresh, isNull);
@@ -270,15 +267,15 @@ void main() {
 
     Future<bool> autoTime() => ProviderContainer().read(autoTimeProvider)();
 
-    test('a timeout on Android is not shown to be automatic', () async {
+    test('a timeout is asked once more, then not blocked', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
             channel,
             (_) => Completer<Object?>().future,
           );
-      expect(await autoTime(), isFalse);
-    });
+      expect(await autoTime(), isTrue);
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
     test('the answer is used when given', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

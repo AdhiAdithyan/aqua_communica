@@ -132,6 +132,9 @@ String _apiText(ApiError e) => e.fieldErrors.isEmpty
 void _snack(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
+const _unconfirmedText =
+    'Could not confirm the change. The list is refreshed; check it.';
+
 class _CardTitle extends StatelessWidget {
   const _CardTitle(this.icon, this.title, {this.trailing});
   final IconData icon;
@@ -427,7 +430,17 @@ class _DevicesCardState extends ConsumerState<_DevicesCard> {
       await ref.read(staffApiProvider).removeDevice(widget.site.siteId, d.uid);
       _changed(c, widget.customerId, site: widget.site, uids: [d.uid]);
     } on ApiError catch (e) {
-      if (mounted) _snack(context, _apiText(e));
+      if (e.offline) {
+        // The server may have removed it: refresh, do not keep a stale row.
+        _changed(c, widget.customerId, site: widget.site, uids: [d.uid]);
+        if (mounted) _snack(context, _unconfirmedText);
+      } else if (mounted) {
+        _snack(context, _apiText(e));
+      }
+    } catch (_) {
+      // Not an API answer: the removal may have gone through, so refresh.
+      _changed(c, widget.customerId, site: widget.site, uids: [d.uid]);
+      if (mounted) _snack(context, _unconfirmedText);
     } finally {
       if (mounted) setState(() => _removing = null);
     }
@@ -570,10 +583,27 @@ class _ShareDialogState extends ConsumerState<_ShareDialog> {
       await ref.read(staffApiProvider).shareDevice(widget.site.siteId, d.uid);
       if (mounted) Navigator.pop(context, true);
     } on ApiError catch (e) {
-      if (mounted) setState(() => _error = _apiText(e));
+      if (!mounted) return;
+      // No connection: the share may have been saved. Close and refresh.
+      if (e.offline) {
+        _unconfirmed();
+        return;
+      }
+      setState(() => _error = _apiText(e));
+    } catch (_) {
+      // Not an API answer: the share may have been saved. Close and refresh.
+      if (mounted) _unconfirmed();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// The share may or may not have reached the server: say so, close, and let
+  /// the caller refresh. Never offer to share again from here.
+  void _unconfirmed() {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text(_unconfirmedText)));
+    Navigator.pop(context, true);
   }
 
   @override
@@ -600,8 +630,12 @@ class _ShareDialogState extends ConsumerState<_ShareDialog> {
                 leading: IconTile(_clsIcon(d.cls), size: 36),
                 title: Text('${d.cls}-${d.uid}', style: Aqua.monoMd),
                 subtitle: Text(
-                  '${_clsName(d.cls)} · '
-                  '${widget.customer.sharedWith(widget.site, d.uid).map((s) => s.name).join(', ')}',
+                  [
+                    _clsName(d.cls),
+                    if (widget.customer.sharedWith(widget.site, d.uid)
+                        case final others when others.isNotEmpty)
+                      others.map((s) => s.name).join(', '),
+                  ].join(' · '),
                 ),
                 onTap: () => _share(d),
               ),
@@ -656,6 +690,8 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
       ? _firstMissingType()
       : _types.containsKey(widget.replacing!.type)
       ? widget.replacing!.type!
+      : _types.isEmpty
+      ? ''
       : _types.keys.first;
   late final _link = ref.read(deviceLinkProvider);
   late final _mapping = DeviceMapping(ref.read(staffApiProvider), _link);
@@ -800,7 +836,14 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
               ),
               const SizedBox(height: 12),
             ],
-            if (_types.length > 1) ...[
+            if (_types.isEmpty) ...[
+              const NoteBox(
+                'No device types are available to choose from. Try again later.',
+                icon: Icons.error_outline,
+                tone: Tone.error,
+              ),
+              const SizedBox(height: 12),
+            ] else if (_types.length > 1) ...[
               DropdownButtonFormField<String>(
                 key: const Key('assignType'),
                 initialValue: _type,
@@ -860,7 +903,7 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
         ),
         FilledButton(
           key: const Key('dialogSave'),
-          onPressed: _busy ? null : _save,
+          onPressed: _busy || _types.isEmpty ? null : _save,
           child: _busy
               ? const SizedBox(
                   width: 18,
@@ -902,7 +945,11 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
   bool _busy = false;
   String? _error;
 
-  bool get _dirty => _differs(widget.site.settings, _s);
+  /// The values last saved here. Used when the re-fetch after a save fails,
+  /// so the card does not keep offering a save that already went through.
+  SiteSettings? _savedAs;
+
+  bool get _dirty => _differs(_savedAs ?? widget.site.settings, _s);
 
   static bool _differs(SiteSettings a, SiteSettings b) =>
       a.pumpMaxRunMin != b.pumpMaxRunMin ||
@@ -912,6 +959,8 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
   @override
   void didUpdateWidget(_SettingsCard old) {
     super.didUpdateWidget(old);
+    // A re-fetch with new stored settings replaces the local saved mark.
+    if (_differs(old.site.settings, widget.site.settings)) _savedAs = null;
     // Compare with the settings this card was showing (the old widget's),
     // not the new ones: untouched values then follow a re-fetch, while the
     // user's unsaved edits are kept.
@@ -931,12 +980,18 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
       _error = null;
     });
     final c = _container(context);
+    final saving = _s;
     try {
-      await ref.read(staffApiProvider).saveSettings(widget.site.siteId, _s);
+      await ref.read(staffApiProvider).saveSettings(widget.site.siteId, saving);
+      _savedAs = saving;
       _changed(c, widget.customerId, site: widget.site);
       if (mounted) _snack(context, 'Settings saved for ${widget.site.name}.');
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = _apiText(e));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Something went wrong. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

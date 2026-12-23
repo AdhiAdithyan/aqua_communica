@@ -595,10 +595,19 @@ class BluePort implements ConfigPort {
     if (defaultTargetPlatform == TargetPlatform.android) {
       // Long writes also work at the default size, but the reply needs
       // [configReplyMtu]: a smaller agreed size would cut it.
-      try {
-        await d.requestMtu(247);
-      } catch (_) {}
-      checkReplyMtu(d.mtuNow);
+      // A refused request is often a busy link: ask once more.
+      for (var i = 0; i < 2 && d.mtuNow < configReplyMtu; i++) {
+        try {
+          await d.requestMtu(247);
+        } catch (_) {}
+      }
+      // Still small: the packet size, not the distance, is the cause.
+      if (d.mtuNow < configReplyMtu) {
+        throw const MappingException(
+          'The phone and the device could not agree a large enough packet '
+          'size. Turn Bluetooth off and on, then try again.',
+        );
+      }
     }
     final services = await d.discoverServices();
     // A MappingException, not a StateError: _connect would try again and then

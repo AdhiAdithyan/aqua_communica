@@ -157,15 +157,27 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
           final replaced = await _wasReplaced(held, device);
           if (!mounted) return;
           setState(() => _replaced = replaced);
-          if (replaced || seen == null || !held.matches(seen)) return;
+          if (replaced || seen == null || !held.matches(seen)) {
+            if (!replaced && seen != null && mounted) {
+              setState(
+                () => _notice =
+                    'The device holds different details than the ones you '
+                    'confirmed (serial ${held.serialNumber}). Check them below, '
+                    'then confirm again.',
+              );
+            }
+            return;
+          }
         }
         setState(() => _busy = _Busy.create);
       }
       // Change details: a device that holds details refuses a new set, so it
       // is cleared first; only then is the new number asked from the server.
+      var cleared = false;
       if (_created == null && _previous != null) {
         await link.clearIdentity(device);
         if (!mounted) return;
+        cleared = true;
       }
       final CreatedDevice created;
       if (_created != null) {
@@ -180,6 +192,14 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
             // Never send this create again from this screen: a second call
             // would make a second number.
             if (mounted) setState(() => _createUncertain = true);
+          } else if (cleared && mounted) {
+            // Refused: no number was made, but the device is already blank
+            // while the server still lists its old serial. Try again is safe.
+            setState(
+              () => _notice =
+                  'The device was cleared, but no new number was made. Its old '
+                  'serial is still registered. Change details again to retry.',
+            );
           }
           rethrow;
         }

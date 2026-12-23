@@ -274,21 +274,47 @@ class HttpAuthRepository implements AuthRepository {
 
   /// Stores tokens and user from `{user, tokens}`.
   Future<AppUser> _signedIn(Map data) async {
-    final tokens = data['tokens'] as Map;
+    const unexpected = 'The server sent an unexpected reply.';
+    final tokens = data['tokens'];
+    final access = tokens is Map ? tokens['access'] : null;
+    final refresh = tokens is Map ? tokens['refresh'] : null;
+    if (access is! String || access.isEmpty) throw ApiError(unexpected);
+    if (refresh is! String || refresh.isEmpty) throw ApiError(unexpected);
     // Parse the user before anything is saved.
-    final user = AppUser.fromJson(data['user'] as Map);
-    await _tokens.save(
-      access: tokens['access'] as String,
-      refresh: tokens['refresh'] as String,
-    );
+    final userJson = data['user'];
+    if (userJson is! Map) throw ApiError(unexpected);
+    final AppUser user;
+    try {
+      user = AppUser.fromJson(userJson);
+    } catch (_) {
+      throw ApiError(unexpected);
+    }
+    try {
+      await _tokens.save(access: access, refresh: refresh);
+    } catch (_) {
+      await _clearQuietly();
+      throw ApiError(
+        'The sign-in could not be saved on this phone. Try again.',
+      );
+    }
     try {
       await _store.write(key: _kUser, value: jsonEncode(user.toJson()));
     } catch (_) {
       // New tokens with the old account's user record would show the wrong user.
-      await _tokens.clear();
-      rethrow;
+      await _clearQuietly();
+      throw ApiError(
+        'The sign-in could not be saved on this phone. Try again.',
+      );
     }
     return user;
+  }
+
+  Future<void> _clearQuietly() async {
+    try {
+      await _tokens.clear();
+    } catch (_) {
+      // Nothing more to do: the caller reports the failed sign-in.
+    }
   }
 
   @override
@@ -320,7 +346,9 @@ class HttpAuthRepository implements AuthRepository {
 
   @override
   Future<AppUser?> restore() async {
-    if (await _tokens.refresh == null) return null;
+    final refresh = await _tokens.refresh;
+    // An expired refresh token would be refused: no session to restore.
+    if (refresh == null || AuthInterceptor.jwtExpired(refresh)) return null;
     final raw = await _store.read(key: _kUser);
     return raw == null ? null : AppUser.fromJson(jsonDecode(raw) as Map);
   }

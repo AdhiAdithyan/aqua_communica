@@ -43,10 +43,17 @@ abstract class AquaApi {
 String toHex(List<int> b) =>
     b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
 
-List<int> fromHex(String h) => [
-  for (var i = 0; i + 1 < h.length; i += 2)
-    int.parse(h.substring(i, i + 2), radix: 16),
-];
+/// Throws [FormatException] for anything but an even number of hex digits
+/// (int.parse would take a sign, and an odd length drops the last digit).
+List<int> fromHex(String h) {
+  if (!RegExp(r'^([0-9a-fA-F]{2})*$').hasMatch(h)) {
+    throw const FormatException('Not hex.');
+  }
+  return [
+    for (var i = 0; i + 1 < h.length; i += 2)
+      int.parse(h.substring(i, i + 2), radix: 16),
+  ];
+}
 
 class HttpAquaApi implements AquaApi {
   HttpAquaApi(this._dio);
@@ -84,13 +91,13 @@ class HttpAquaApi implements AquaApi {
 
   @override
   Future<TankLevel> level(String siteId) => _call(
-    () => _dio.get('$_p/sites/$siteId/level'),
+    () => _dio.get('$_p/sites/${Uri.encodeComponent(siteId)}/level'),
     (d) => TankLevel.fromJson(d as Map),
   );
 
   @override
   Future<DeviceInfo> device(String uid) => _call(
-    () => _dio.get('$_p/devices/$uid'),
+    () => _dio.get('$_p/devices/${Uri.encodeComponent(uid)}'),
     (d) => DeviceInfo.fromJson(d as Map),
   );
 
@@ -102,7 +109,7 @@ class HttpAquaApi implements AquaApi {
     String bucket,
   ) => _call(
     () => _dio.get(
-      '$_p/devices/$txUid/levels',
+      '$_p/devices/${Uri.encodeComponent(txUid)}/levels',
       queryParameters: {
         'from': from.toUtc().toIso8601String(),
         'to': to.toUtc().toIso8601String(),
@@ -121,7 +128,7 @@ class HttpAquaApi implements AquaApi {
   @override
   Future<void> ackAlert(String id, {String? note}) => _call(
     () => _dio.post(
-      '$_p/alerts/$id/ack',
+      '$_p/alerts/${Uri.encodeComponent(id)}/ack',
       data: {if (note != null && note.isNotEmpty) 'note': note},
     ),
     (_) {},
@@ -134,7 +141,7 @@ class HttpAquaApi implements AquaApi {
     required String idempotencyKey,
   }) => _call(
     () => _dio.post(
-      '$_p/devices/$rxUid/commands',
+      '$_p/devices/${Uri.encodeComponent(rxUid)}/commands',
       data: {'cmd': cmd, 'args': {}},
       options: Options(headers: {'Idempotency-Key': idempotencyKey}),
     ),
@@ -149,7 +156,7 @@ class HttpAquaApi implements AquaApi {
 
   @override
   Future<CommandStatus> command(String cmdId) => _call(
-    () => _dio.get('$_p/commands/$cmdId'),
+    () => _dio.get('$_p/commands/${Uri.encodeComponent(cmdId)}'),
     (d) => CommandStatus.fromJson(d as Map),
   );
 
@@ -163,7 +170,7 @@ class HttpAquaApi implements AquaApi {
     required String idempotencyKey,
   }) => _call(
     () => _dio.post(
-      '$_p/devices/$rxUid/ble-command',
+      '$_p/devices/${Uri.encodeComponent(rxUid)}/ble-command',
       data: {
         'cmd': cmd,
         'arg1': arg1,
