@@ -13,8 +13,12 @@ import '../common/widgets.dart';
 /// Pump START/STOP next to the Receiver over Bluetooth, with the frame
 /// signed by the server. Needs internet; the app holds no key.
 class RxControlScreen extends ConsumerStatefulWidget {
-  const RxControlScreen({super.key, required this.device});
+  const RxControlScreen({super.key, required this.device, this.siteRxUid});
   final BluetoothDevice device;
+
+  /// The Receiver registered at the site this screen was opened from. Null
+  /// when opened from a home tab, which has no site to match against.
+  final String? siteRxUid;
 
   @override
   ConsumerState<RxControlScreen> createState() => _RxControlScreenState();
@@ -61,6 +65,16 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
         // Left the screen while connecting: dispose ran before the link was
         // up, so drop it now.
         await _link.disconnect();
+        return;
+      }
+      if (widget.siteRxUid != null && st.rxUid != widget.siteRxUid) {
+        // Not this site's Receiver: no pump command is sent to it.
+        await _link.disconnect();
+        setState(() {
+          _error =
+              'This is not the Receiver registered at this site. Connect to '
+              "the site's own Receiver.";
+        });
         return;
       }
       _sub = _link.statusUpdates.listen((s) {

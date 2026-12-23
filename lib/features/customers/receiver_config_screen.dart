@@ -12,7 +12,8 @@ import '../common/theme.dart';
 import '../common/widgets.dart';
 
 /// True when the connected Receiver [connected] is the one registered at the
-/// site ([siteRxUid]). A site with no Receiver (null) matches nothing.
+/// site ([siteRxUid]). Only asked when a site was given; a site with no
+/// Receiver (null) matches nothing.
 bool isSiteReceiver(String? siteRxUid, String? connected) =>
     siteRxUid != null && connected == siteRxUid;
 
@@ -23,8 +24,8 @@ class ReceiverConfigScreen extends ConsumerStatefulWidget {
   const ReceiverConfigScreen({super.key, required this.device, this.siteRxUid});
   final BluetoothDevice device;
 
-  /// The Receiver registered at the site this screen was opened from. A
-  /// Receiver with another uid, or no uid (no Receiver at the site), is refused.
+  /// The Receiver registered at the site this screen was opened from. Null
+  /// when opened from a home tab, which has no site to match against.
   final String? siteRxUid;
 
   @override
@@ -72,7 +73,8 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
         await _link.disconnect();
         return;
       }
-      if (!isSiteReceiver(widget.siteRxUid, st.rxUid)) {
+      if (widget.siteRxUid != null &&
+          !isSiteReceiver(widget.siteRxUid, st.rxUid)) {
         // Not this site's Receiver: do not read or change its settings.
         await _link.disconnect();
         setState(() {

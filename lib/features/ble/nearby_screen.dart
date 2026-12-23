@@ -242,7 +242,10 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
                             device: device,
                             siteRxUid: widget.siteRxUid,
                           )
-                        : RxControlScreen(device: device),
+                        : RxControlScreen(
+                            device: device,
+                            siteRxUid: widget.siteRxUid,
+                          ),
                   ),
                 );
               },
