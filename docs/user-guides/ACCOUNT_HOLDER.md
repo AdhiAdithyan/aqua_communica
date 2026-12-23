@@ -69,7 +69,7 @@ Open the site → the unlink icon next to the device (tooltip "Remove TX-…") �
 
 ### Pump and alarm settings
 On the site page:
-- **Pump run limit** (5–120 min): the server stops the pump after this long.
+- **Pump run limit** (5–60 min): the server stops the pump after this long.
 - **Low-water alert**: Off, 25 % or 50 %.
 - **Offline alert after** (10–120 min): warn when a device stops reporting.
 

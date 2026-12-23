@@ -1031,12 +1031,12 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
           Text('The server stops the pump after this long.', style: sub),
           Slider(
             key: const Key('runLimit'),
-            // A stored value outside 5–120 (legacy row) must not break the
+            // A stored value outside 5–60 (legacy row) must not break the
             // card: the slider shows the nearest end, the note says why.
-            value: _s.pumpMaxRunMin.clamp(5, 120).toDouble(),
+            value: _s.pumpMaxRunMin.clamp(5, 60).toDouble(),
             min: 5,
-            max: 120,
-            divisions: 23,
+            max: 60,
+            divisions: 11,
             label: '${_s.pumpMaxRunMin} min',
             onChanged: !widget.edit || _busy
                 ? null

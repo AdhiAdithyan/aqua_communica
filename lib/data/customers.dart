@@ -18,7 +18,7 @@ class SiteSettings {
     this.offlineAlertMin = 15,
   });
 
-  /// Longest pump run per start, 5–120 min. Saved on the server; not yet enforced there.
+  /// Longest pump run per start, 5–60 min (the Receiver holds at most 60).
   final int pumpMaxRunMin;
 
   /// Low-water alert at or below this level: 0 (off), 25 or 50 %.
@@ -31,8 +31,8 @@ class SiteSettings {
 
   /// First problem, or null when the values are in range.
   String? validate() {
-    if (pumpMaxRunMin < 5 || pumpMaxRunMin > 120) {
-      return 'Pump run limit must be 5–120 minutes.';
+    if (pumpMaxRunMin < 5 || pumpMaxRunMin > 60) {
+      return 'Pump run limit must be 5–60 minutes.';
     }
     if (!lowAlarmChoices.contains(lowAlarmPct)) {
       return 'Low-water alert must be off, 25 % or 50 %.';

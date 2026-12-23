@@ -55,7 +55,7 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 
 // SiteSettings
 {
-  "pumpMaxRunMin": 30,   // 5–120: stored; the server does not enforce it yet
+  "pumpMaxRunMin": 30,   // 5–60 (the Receiver holds at most 60)
   "lowAlarmPct": 25,     // 0 (off), 25 or 50: raise LOW_WATER at or below this level
   "offlineAlertMin": 15  // 10–120: stored; the server does not use it yet (COMM_LOSS is raised after a fixed 10 min)
 }

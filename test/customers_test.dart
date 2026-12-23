@@ -400,6 +400,10 @@ void main() {
 
     test('settings are range-checked', () async {
       expect(const SiteSettings(pumpMaxRunMin: 4).validate(), isNotNull);
+      // The server caps the run limit at 60 min (SettingsInput).
+      expect(const SiteSettings(pumpMaxRunMin: 61).validate(), isNotNull);
+      expect(const SiteSettings(pumpMaxRunMin: 120).validate(), isNotNull);
+      expect(const SiteSettings(pumpMaxRunMin: 60).validate(), isNull);
       expect(const SiteSettings(lowAlarmPct: 30).validate(), isNotNull);
       expect(const SiteSettings(offlineAlertMin: 121).validate(), isNotNull);
       await api.saveSettings('S1', const SiteSettings(pumpMaxRunMin: 60));
