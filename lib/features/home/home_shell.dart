@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../account/account_screen.dart';
 import '../alerts/alerts_screen.dart';
@@ -92,6 +93,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         ),
       ),
     ];
+    // A family member (child_user) sees the Home tab only; the pump is opened
+    // from it ("Open live tank"), and log out is on that page.
+    if (user?.role == UserRole.childUser) {
+      pages.removeWhere((p) => p.$2.label != 'Home');
+    }
     var i = _tabLabel == null
         ? 0
         : pages.indexWhere((p) => p.$2.label == _tabLabel);
@@ -106,17 +112,19 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             TickerMode(enabled: k == i, child: p.$1),
         ],
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: Aqua.outlineVariant)),
-        ),
-        child: NavigationBar(
-          selectedIndex: i,
-          onDestinationSelected: (v) =>
-              setState(() => _tabLabel = pages[v].$2.label),
-          destinations: [for (final p in pages) p.$2],
-        ),
-      ),
+      bottomNavigationBar: pages.length < 2
+          ? null
+          : DecoratedBox(
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: Aqua.outlineVariant)),
+              ),
+              child: NavigationBar(
+                selectedIndex: i,
+                onDestinationSelected: (v) =>
+                    setState(() => _tabLabel = pages[v].$2.label),
+                destinations: [for (final p in pages) p.$2],
+              ),
+            ),
     );
   }
 }

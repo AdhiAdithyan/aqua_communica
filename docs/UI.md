@@ -43,7 +43,8 @@ The bottom `NavigationBar` is built in `lib/features/home/home_shell.dart`. Tabs
 
 | Role                                | Tabs, left to right                  |
 | ----------------------------------- | ------------------------------------ |
-| parent_user, child_user (customer)  | Tanks, Home, Alerts, Nearby, Account |
+| parent_user (customer)              | Tanks, Home, Alerts, Nearby, Account |
+| child_user (family member)          | Home only (logout button on Home)    |
 | dealer, executive, dealer_executive | Customers, Alerts, Nearby, Account   |
 | production                          | Register, Nearby, Account            |
 
