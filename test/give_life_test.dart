@@ -129,6 +129,32 @@ class _LostReadBack extends DummyActivationLink {
       writes > 0 ? const [] : super.scan(bluetoothName);
 }
 
+/// The first write lands on the device, but its answer is lost: the device
+/// holds the details although the app saw no confirmation.
+class _LandedWrite extends DummyActivationLink {
+  int writes = 0;
+  String? landedAt;
+  CreatedDevice? landed;
+
+  /// The second write (the Replace one) lands on its device, then loses its
+  /// answer: the device reads back the details, the app saw no confirmation.
+  @override
+  Future<void> writeIdentity(
+    NearbyDevice device,
+    CreatedDevice identity,
+  ) async {
+    writes++;
+    if (writes != 2) return super.writeIdentity(device, identity);
+    landedAt = device.address;
+    landed = identity;
+    throw const MappingException('The device did not confirm. Send again.');
+  }
+
+  @override
+  Future<CreatedDevice?> readIdentity(NearbyDevice device) async =>
+      device.address == landedAt ? landed : super.readIdentity(device);
+}
+
 /// The device whose address ends with [stuck] cannot be cleared.
 class _StuckDevice extends DummyActivationLink {
   String? stuck;
@@ -562,6 +588,20 @@ void main() {
       expect(printer.sent, isEmpty);
       await _tap(t, find.byKey(const Key('printLabel')));
       expect(printer.sent.single.$2, contains(serial));
+    });
+
+    testWidgets('replace: a write that may have landed blocks another device', (
+      t,
+    ) async {
+      final repo = _Repo();
+      final link = _LandedWrite();
+      await start(t, repo, link, 'replaceDevice');
+      await _tap(t, find.textContaining('Weak signal'));
+      await _tap(t, run);
+      expect(find.textContaining('did not confirm'), findsOneWidget);
+      // Another blank device must not take the serial while the first may hold it.
+      await _tap(t, find.textContaining('Strong signal'));
+      expect(find.textContaining('may still hold'), findsOneWidget);
     });
 
     testWidgets('replace: the phone changes only once the server knows', (

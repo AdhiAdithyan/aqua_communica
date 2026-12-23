@@ -63,6 +63,10 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   /// Replace: a write to the chosen device was started, so it may already
   /// hold the details although it did not confirm.
   bool _sent = false;
+
+  /// The device the write was started on. While it may hold the details, no
+  /// other device can take them: see [_pick].
+  NearbyDevice? _sentTo;
   GivenDevice? _given;
 
   /// Replace: the server knows which device took over.
@@ -119,6 +123,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     _given = null;
     _saveProblem = null;
     _resetDone = _oldCleared = _replaceDone = _sent = false;
+    _sentTo = null;
     _error = null;
   });
 
@@ -181,7 +186,6 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     setState(() {
       _found = null;
       _device = null;
-      _sent = false;
     });
     final all = await ref.read(activationLinkProvider).scan(_name);
     if (!mounted) return;
@@ -338,6 +342,36 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     }
   });
 
+  /// Chooses [d]. After a write that may have landed on another device, only a
+  /// device that holds nothing frees the serial: the old one is read first.
+  Future<void> _pick(NearbyDevice d) async {
+    final sentTo = _sentTo;
+    if (_sent && sentTo != null && sentTo.address != d.address) {
+      final CreatedDevice? held;
+      try {
+        held = await ref.read(activationLinkProvider).readIdentity(sentTo);
+      } catch (e) {
+        if (mounted) setState(() => _error = deviceErrorText(e));
+        return;
+      }
+      if (!mounted) return;
+      if (held case final h?) {
+        setState(
+          () => _error =
+              '${sentTo.name} may still hold ${h.serialNumber}. Send again '
+              'to it, or reset it first.',
+        );
+        return;
+      }
+      _sent = false;
+      _sentTo = null;
+    }
+    setState(() {
+      _device = d;
+      _error = null;
+    });
+  }
+
   Future<void> _writeReplacement(
     CreatedDevice details,
     NearbyDevice device,
@@ -352,6 +386,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
         );
       }
       _sent = true;
+      _sentTo = device;
     }
     final given = GivenDevice(
       await writeAndReadBack(link, device, details),
@@ -417,13 +452,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
             title: '${d.name} · ${signalText(d.rssi)}${_role(d)}',
             subtitle: '${d.address} · ${d.rssi} dBm',
             selected: d == _device,
-            onTap: locked
-                ? null
-                : () => setState(() {
-                    if (d != _device) _sent = false;
-                    _device = d;
-                    _error = null;
-                  }),
+            onTap: locked ? null : () => _pick(d),
           ),
       if (!locked && _busy == null)
         Align(
