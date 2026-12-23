@@ -102,11 +102,18 @@ class SecureGivenDeviceStore implements GivenDeviceStore {
   }
 
   @override
-  Future<List<GivenDevice>> all() async => [
-    for (final e in (await _s.readAll()).entries)
-      if (e.key.startsWith(_prefix))
-        GivenDevice.fromJson(jsonDecode(e.value) as Map),
-  ]..sort((a, b) => b.at.compareTo(a.at));
+  Future<List<GivenDevice>> all() async {
+    final out = <GivenDevice>[];
+    for (final e in (await _s.readAll()).entries) {
+      if (!e.key.startsWith(_prefix)) continue;
+      // A corrupt or old-schema entry is skipped, not deleted: one bad record
+      // must not hide the others or stop markEnded.
+      try {
+        out.add(GivenDevice.fromJson(jsonDecode(e.value) as Map));
+      } catch (_) {}
+    }
+    return out..sort((a, b) => b.at.compareTo(a.at));
+  }
 }
 
 class MemoryGivenDeviceStore implements GivenDeviceStore {

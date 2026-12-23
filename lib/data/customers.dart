@@ -340,7 +340,14 @@ class HttpStaffApi implements StaffApi {
     T Function(dynamic) map,
   ) async {
     try {
-      return map((await f()).data);
+      final data = (await f()).data;
+      try {
+        return map(data);
+      } on TypeError {
+        throw ApiError('Unexpected reply from server.');
+      } on FormatException {
+        throw ApiError('Unexpected reply from server.');
+      }
     } on DioException catch (e) {
       throw ApiError.fromDio(e);
     }
