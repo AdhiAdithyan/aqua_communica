@@ -27,11 +27,16 @@ class PrinterDevice {
   /// are offered too.
   final bool looksLikePrinter;
 
-  factory PrinterDevice.fromMap(Map m) => PrinterDevice(
-    '${m['address']}',
-    '${m['name']}',
-    looksLikePrinter: m['printer'] == true,
-  );
+  /// Null when the map has no address: such a device cannot be paired or used.
+  static PrinterDevice? fromMap(Map m) {
+    final address = m['address'];
+    if (address == null || '$address'.isEmpty) return null;
+    return PrinterDevice(
+      '$address',
+      '${m['name']}',
+      looksLikePrinter: m['printer'] == true,
+    );
+  }
 }
 
 /// 2-inch (58 mm) ESC/POS printer over classic Bluetooth. Android only: iOS
@@ -87,13 +92,15 @@ class BluetoothLabelPrinter implements LabelPrinter {
   @override
   Future<List<PrinterDevice>> paired() async => [
     for (final m in await _channel.invokeListMethod<Map>('paired') ?? const [])
-      PrinterDevice.fromMap(m),
+      ?PrinterDevice.fromMap(m),
   ];
 
   @override
   Stream<PrinterDevice> search() => _found
       .receiveBroadcastStream()
       .map((m) => PrinterDevice.fromMap(m as Map))
+      .where((p) => p != null)
+      .map((p) => p!)
       .handleError(
         (Object e) => throw PrinterException(
           e is PlatformException && e.code == 'location_off'
@@ -189,11 +196,14 @@ const labelColumns = 32;
 Uint8List labelBytes(GivenDevice g) {
   final out = BytesBuilder();
   void cmd(List<int> b) => out.add(b);
-  // Printers start in their own code page: plain ASCII only.
-  void line(String s) =>
-      out.add(ascii.encode('${s.replaceAll(RegExp(r'[^\x20-\x7E]'), '?')}\n'));
+  // Printers start in their own code page: plain ASCII only. One '?' per
+  // character (a surrogate pair is one character), so the widths below count
+  // what the printer prints.
+  String plain(String s) =>
+      s.replaceAll(RegExp(r'[^\x20-\x7E]', unicode: true), '?');
+  void line(String s) => out.add(ascii.encode('${plain(s)}\n'));
 
-  final serial = g.identity.serialNumber;
+  final serial = plain(g.identity.serialNumber);
   cmd([0x1B, 0x40]); // reset
   cmd([0x1B, 0x61, 1]); // centre
   cmd([0x1B, 0x45, 1]); // bold
@@ -206,7 +216,9 @@ Uint8List labelBytes(GivenDevice g) {
   cmd([0x1B, 0x61, 0]); // left
   line('-' * labelColumns);
   void rows(Iterable<(String, String)> all) {
-    for (final (title, value) in all) {
+    for (final (rawTitle, rawValue) in all) {
+      final title = plain(rawTitle);
+      final value = plain(rawValue);
       final gap = labelColumns - title.length - value.length;
       if (gap > 0) {
         line('$title${' ' * gap}$value');

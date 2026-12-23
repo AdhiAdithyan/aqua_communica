@@ -33,7 +33,7 @@ class PumpController extends Notifier<PumpUiState> {
     // The screen hides the buttons from roles without pump rights; this also
     // stops a call that bypasses the screen (production cannot control pumps).
     final user = ref.read(currentUserProvider);
-    if (user != null && !user.role.canControlPumps) {
+    if (user == null || !user.role.canControlPumps) {
       state = const PumpUiState(
         ok: false,
         message: 'This account cannot control pumps.',
@@ -48,9 +48,10 @@ class PumpController extends Notifier<PumpUiState> {
       message: cmd == 'PUMP_START' ? 'Starting…' : 'Stopping…',
     );
     try {
+      // The deadline covers the POST too: its HTTP retries count toward 70 s.
+      final deadline = DateTime.now().add(maxWait);
       // The HTTP client retries a dropped request with the same key.
       final id = await api.sendCommand(rxUid, cmd, idempotencyKey: key);
-      final deadline = DateTime.now().add(maxWait);
       while (DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(pollEvery);
         if (!ref.mounted) return;

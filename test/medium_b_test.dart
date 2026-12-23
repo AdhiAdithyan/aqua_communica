@@ -24,11 +24,22 @@ class StatusFailApi extends FakeAquaApi {
   }
 }
 
+// send() refuses a call without a signed-in customer who may control pumps.
+final _asParent = currentUserProvider.overrideWithValue(
+  AppUser(
+    id: 1,
+    email: 'x@example.in',
+    firstName: 'X',
+    lastName: 'Y',
+    role: UserRole.parentUser,
+  ),
+);
+
 void main() {
   test('a 500 on a status poll does not fail an accepted command', () async {
     final api = StatusFailApi(500);
     final c = ProviderContainer(
-      overrides: [aquaApiProvider.overrideWithValue(api)],
+      overrides: [aquaApiProvider.overrideWithValue(api), _asParent],
     );
     addTearDown(c.dispose);
     final p = pumpProvider('50000001');
@@ -42,7 +53,10 @@ void main() {
 
   test('a 401 on a status poll still ends the command', () async {
     final c = ProviderContainer(
-      overrides: [aquaApiProvider.overrideWithValue(StatusFailApi(401))],
+      overrides: [
+        aquaApiProvider.overrideWithValue(StatusFailApi(401)),
+        _asParent,
+      ],
     );
     addTearDown(c.dispose);
     final p = pumpProvider('50000001');

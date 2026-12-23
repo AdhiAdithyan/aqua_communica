@@ -42,10 +42,22 @@ class GateApi extends FakeAquaApi {
   }
 }
 
+// The pump screen is used by a signed-in customer; send() refuses a call
+// without a user.
+final _asParent = currentUserProvider.overrideWithValue(
+  AppUser(
+    id: 1,
+    email: 'x@example.in',
+    firstName: 'X',
+    lastName: 'Y',
+    role: UserRole.parentUser,
+  ),
+);
+
 void main() {
   test('a dropped status poll does not fail an accepted command', () async {
     final c = ProviderContainer(
-      overrides: [aquaApiProvider.overrideWithValue(FlakyApi(1))],
+      overrides: [aquaApiProvider.overrideWithValue(FlakyApi(1)), _asParent],
     );
     addTearDown(c.dispose);
     final p = pumpProvider('50000001');
@@ -60,7 +72,10 @@ void main() {
 
   test('a busy gateway does not fail an accepted command', () async {
     final c = ProviderContainer(
-      overrides: [aquaApiProvider.overrideWithValue(FlakyApi(1, status: 503))],
+      overrides: [
+        aquaApiProvider.overrideWithValue(FlakyApi(1, status: 503)),
+        _asParent,
+      ],
     );
     addTearDown(c.dispose);
     final p = pumpProvider('50000001');
@@ -73,7 +88,10 @@ void main() {
 
   test('a refusal still fails the command at once', () async {
     final c = ProviderContainer(
-      overrides: [aquaApiProvider.overrideWithValue(FlakyApi(1, status: 403))],
+      overrides: [
+        aquaApiProvider.overrideWithValue(FlakyApi(1, status: 403)),
+        _asParent,
+      ],
     );
     addTearDown(c.dispose);
     final p = pumpProvider('50000001');
@@ -87,7 +105,7 @@ void main() {
   test('leaving the screen during a status poll is not an error', () async {
     final api = GateApi();
     final c = ProviderContainer(
-      overrides: [aquaApiProvider.overrideWithValue(api)],
+      overrides: [aquaApiProvider.overrideWithValue(api), _asParent],
     );
     addTearDown(c.dispose);
     final p = pumpProvider('50000001');

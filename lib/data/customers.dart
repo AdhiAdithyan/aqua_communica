@@ -64,14 +64,24 @@ class SiteSettings {
       if (v is! num) {
         throw ApiError('Site setting $k is missing from the server reply.');
       }
+      if (v % 1 != 0) {
+        throw ApiError('Site setting $k must be a whole number.');
+      }
       return v.toInt();
     }
 
-    return SiteSettings(
+    final s = SiteSettings(
       pumpMaxRunMin: field('pumpMaxRunMin'),
       lowAlarmPct: field('lowAlarmPct'),
       offlineAlertMin: field('offlineAlertMin'),
     );
+    final problem = s.validate();
+    if (problem != null) {
+      throw ApiError(
+        'Site settings in the server reply are not valid: $problem',
+      );
+    }
+    return s;
   }
 
   Map<String, dynamic> toJson() => {
@@ -114,17 +124,24 @@ class CustomerSite {
       if (!devices.any((d) => d.cls == c)) c,
   ];
 
-  factory CustomerSite.fromJson(Map j) => CustomerSite(
-    siteId: '${j['siteId']}',
-    name: '${j['name'] ?? ''}',
-    location: j['location'] as String?,
-    devices: [
-      for (final d in (j['devices'] as List? ?? const []))
-        SiteDevice.fromJson(d as Map),
-    ],
-    settings: SiteSettings.fromJson(j['settings'] as Map?),
-    tank: TankInfo.fromJson(j['tank'] as Map?),
-  );
+  factory CustomerSite.fromJson(Map j) {
+    // The id goes into /sites/{id} URLs: a missing one must not turn into "null".
+    final id = j['siteId'];
+    if (id == null || '$id'.isEmpty) {
+      throw ApiError('Site in the server reply has no siteId.');
+    }
+    return CustomerSite(
+      siteId: '$id',
+      name: '${j['name'] ?? ''}',
+      location: j['location'] as String?,
+      devices: [
+        for (final d in (j['devices'] as List? ?? const []))
+          SiteDevice.fromJson(d as Map),
+      ],
+      settings: SiteSettings.fromJson(j['settings'] as Map?),
+      tank: TankInfo.fromJson(j['tank'] as Map?),
+    );
+  }
 }
 
 class CustomerUser {
@@ -1025,7 +1042,7 @@ class FakeStaffApi implements StaffApi {
     }
     final u = CustomerUser(
       id: _nextUser++,
-      email: email.trim(),
+      email: e,
       name: [
         firstName.trim(),
         lastName.trim(),
