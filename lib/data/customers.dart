@@ -363,11 +363,8 @@ class HttpStaffApi implements StaffApi {
   }) => _call(
     () => _dio.post(
       '$_p/customers/$customerId/sites',
-      data: {
-        'name': name,
-        'location': ?location,
-        if (!tank.isEmpty) 'tank': tank.toJson(),
-      },
+      // The server requires the tank on a new site.
+      data: {'name': name, 'location': ?location, 'tank': tank.toJson()},
     ),
     (d) => CustomerSite.fromJson(d as Map),
   );

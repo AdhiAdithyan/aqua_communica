@@ -385,6 +385,10 @@ void main() {
       await tapText(t, 'Home – overhead tank');
       await tapText(t, 'Level history');
       await tapText(t, '30 days');
+      // The 30-day history is fetched in 7-day pieces, one after another.
+      for (var i = 0; i < 40 && find.byType(LineChart).evaluate().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 250));
+      }
       final month = t
           .widget<LineChart>(find.byType(LineChart))
           .data

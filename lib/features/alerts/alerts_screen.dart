@@ -80,7 +80,7 @@ class _AlertTile extends ConsumerWidget {
   static String title(String type) => switch (type) {
     'DEVICE_OFFLINE' => 'Device offline',
     'LOW_WATER' => 'Low water',
-    'LOW_BATTERY' => 'Low battery',
+    'BATTERY_LOW' || 'LOW_BATTERY' => 'Low battery',
     'SENSOR_FAULT' => 'Sensor fault',
     'COMM_LOSS' => 'No data from transmitter',
     _ => type.replaceAll('_', ' '),
@@ -96,6 +96,8 @@ class _AlertTile extends ConsumerWidget {
           controller: note,
           decoration: const InputDecoration(labelText: 'Note (optional)'),
           maxLines: 2,
+          // The server keeps at most 300 characters (views.py ack).
+          maxLength: 300,
         ),
         actions: [
           TextButton(

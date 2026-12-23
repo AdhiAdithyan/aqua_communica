@@ -138,7 +138,9 @@ void main() {
           overrides: [
             flavorProvider.overrideWithValue(AppFlavor.customer),
             // The footer's device ID would wait on platform timers in tests.
-            licenseDeviceIdProvider.overrideWith((ref) async => 'TEST-DEVICE-ID'),
+            licenseDeviceIdProvider.overrideWith(
+              (ref) async => 'TEST-DEVICE-ID',
+            ),
             authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
             deviceLinkProvider.overrideWithValue(
               const DummyDeviceLink(delay: Duration.zero),

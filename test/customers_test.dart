@@ -274,7 +274,7 @@ void main() {
           'capacityL': 1000,
         },
       },
-      {'name': 'B'},
+      {'name': 'B', 'tank': none},
       {'name': 'A', 'location': null, 'tank': none},
     ]);
   });

@@ -313,11 +313,25 @@ enum HistoryPeriod {
 
 typedef HistoryKey = ({String tx, HistoryPeriod period});
 
+/// The server answers at most 8 days of history a call (`MAX_RANGE`), so a
+/// longer period is asked for in pieces and joined.
+const historyMaxCall = Duration(days: 7);
+
 final historyProvider = FutureProvider.autoDispose
-    .family<List<LevelPoint>, HistoryKey>((ref, k) {
-      final to = DateTime.now();
-      final from = to.subtract(k.period.span);
-      return ref.watch(aquaApiProvider).levels(k.tx, from, to, k.period.bucket);
+    .family<List<LevelPoint>, HistoryKey>((ref, k) async {
+      final api = ref.watch(aquaApiProvider);
+      final end = DateTime.now();
+      final start = end.subtract(k.period.span);
+      final points = <LevelPoint>[];
+      for (var from = start; from.isBefore(end);) {
+        final to = from.add(historyMaxCall).isAfter(end)
+            ? end
+            : from.add(historyMaxCall);
+        points.addAll(await api.levels(k.tx, from, to, k.period.bucket));
+        from = to;
+      }
+      points.sort((a, b) => a.t.compareTo(b.t));
+      return points;
     });
 
 // ---- Staff: allocated customers -----------------------------------------------
