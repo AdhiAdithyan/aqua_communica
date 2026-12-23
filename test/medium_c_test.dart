@@ -130,6 +130,7 @@ void main() {
       await t.enterText(find.byKey(const Key('userFirst')), 'Mary');
       await t.enterText(find.byKey(const Key('userEmail')), 'mary@example.in');
       await tap(t, find.byKey(const Key('dialogSave')));
+      expect(t.takeException(), isNotNull); // reported, not swallowed
       expect(staff.userCalls, 1);
       expect(find.textContaining('Could not confirm the save'), findsOneWidget);
       expect(find.byKey(const Key('userFirst')), findsNothing);
@@ -144,6 +145,7 @@ void main() {
       await tap(t, find.text('Home – overhead tank'));
       await tap(t, find.byKey(const Key('editSite')));
       await tap(t, find.byKey(const Key('dialogSave')));
+      expect(t.takeException(), isNotNull); // reported, not swallowed
       expect(staff.siteCalls, 1);
       expect(find.textContaining('Could not confirm the save'), findsOneWidget);
       expect(find.text('Edit site'), findsNothing);

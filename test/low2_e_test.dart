@@ -109,6 +109,7 @@ void main() {
     final serial = find.byKey(const Key('assignSerial'));
     await t.enterText(serial, 'SN-TX-9');
     await tap(t, find.byKey(const Key('dialogSave')));
+    expect(t.takeException(), isNotNull); // reported, not swallowed
     expect(
       find.text('Something went wrong. Please try again.'),
       findsOneWidget,
