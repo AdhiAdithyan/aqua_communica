@@ -118,7 +118,15 @@ class BluetoothLabelPrinter implements LabelPrinter {
   @override
   Future<PrinterDevice?> get chosen async {
     final raw = await _s.read(key: _key);
-    return raw == null ? null : PrinterDevice.fromMap(jsonDecode(raw) as Map);
+    if (raw == null) return null;
+    try {
+      return PrinterDevice.fromMap(jsonDecode(raw) as Map);
+    } on FormatException {
+      return null;
+    } on TypeError {
+      // Stored value is not a JSON object: treat as no printer chosen.
+      return null;
+    }
   }
 
   @override

@@ -53,13 +53,26 @@ class SiteSettings {
     offlineAlertMin: offlineAlertMin ?? this.offlineAlertMin,
   );
 
-  factory SiteSettings.fromJson(Map? j) => j == null
-      ? const SiteSettings()
-      : SiteSettings(
-          pumpMaxRunMin: (j['pumpMaxRunMin'] as num?)?.toInt() ?? 30,
-          lowAlarmPct: (j['lowAlarmPct'] as num?)?.toInt() ?? 25,
-          offlineAlertMin: (j['offlineAlertMin'] as num?)?.toInt() ?? 15,
-        );
+  /// The contract lists all three fields as required, so a missing one is an
+  /// error: a default here would show a value the server never sent.
+  factory SiteSettings.fromJson(Map? j) {
+    if (j == null) {
+      throw ApiError('Site settings are missing from the server reply.');
+    }
+    int field(String k) {
+      final v = j[k];
+      if (v is! num) {
+        throw ApiError('Site setting $k is missing from the server reply.');
+      }
+      return v.toInt();
+    }
+
+    return SiteSettings(
+      pumpMaxRunMin: field('pumpMaxRunMin'),
+      lowAlarmPct: field('lowAlarmPct'),
+      offlineAlertMin: field('offlineAlertMin'),
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     'pumpMaxRunMin': pumpMaxRunMin,

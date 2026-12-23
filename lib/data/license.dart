@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -199,8 +201,12 @@ final autoTimeProvider = Provider<Future<bool> Function()>(
           .invokeMethod<bool>('isAutoTimeEnabled')
           .timeout(const Duration(seconds: 2));
       return on ?? true;
-    } catch (_) {
+    } on MissingPluginException {
       return true; // not available here (iOS)
+    } on TimeoutException {
+      return false; // no answer in time: not shown to be automatic
+    } catch (_) {
+      return defaultTargetPlatform == TargetPlatform.iOS;
     }
   },
 );

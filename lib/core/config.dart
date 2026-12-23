@@ -52,6 +52,12 @@ class AppConfig {
     defaultValue: 'https://aqua.example.in',
   );
 
+  /// True in a release build that did not set API_ORIGIN: the placeholder
+  /// origin above must never ship. Checked by `buildDio`.
+  static const originMissingInRelease =
+      bool.fromEnvironment('dart.vm.product') &&
+      !bool.hasEnvironment('API_ORIGIN');
+
   /// Base path of the data API (sites, levels, alerts, commands, customers).
   static const dataApiPath = String.fromEnvironment(
     'DATA_API_PATH',

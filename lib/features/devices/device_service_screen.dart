@@ -135,7 +135,10 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       final registered = await repo.deviceDetails(serial);
       if (!registered.configurable) {
         if (mounted) setState(() => _needsReissue = true);
-        throw ApiError(registered.configureMessage!);
+        throw ApiError(
+          registered.configureMessage ??
+              'This device must be re-issued before it can be changed.',
+        );
       }
       if (_reset && !registered.canReset) {
         throw ApiError(
@@ -146,7 +149,12 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
                     'reset.',
         );
       }
-      final details = registered.identity!;
+      final details = registered.identity;
+      if (details == null) {
+        throw const MappingException(
+          'The server sent no details for this device. Try again later.',
+        );
+      }
       var name = details.bluetoothName;
       if (!_reset) {
         final types = await repo.activationTypes();
@@ -321,7 +329,13 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     await ref
         .read(authRepositoryProvider)
         .deviceReplaced(_given!.identity, device.address);
-    if (mounted) setState(() => _replaceDone = true);
+    final problem = await _saveReplacement(_given!, _details!.serialNumber);
+    if (mounted) {
+      setState(() {
+        _replaceDone = true;
+        _saveProblem = problem;
+      });
+    }
   });
 
   Future<void> _writeReplacement(
@@ -343,21 +357,20 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       await writeAndReadBack(link, device, details),
       DateTime.now(),
     );
-    String? problem;
+    if (mounted) setState(() => _given = given);
+  }
+
+  /// Saves the replacement on this phone once the server knows it, so a
+  /// failed report never leaves the phone saying the old device was replaced.
+  Future<String?> _saveReplacement(GivenDevice given, String serial) async {
     try {
       final store = ref.read(givenDeviceStoreProvider);
-      await store.markEnded(details.serialNumber, GivenEnd.replaced);
+      await store.markEnded(serial, GivenEnd.replaced);
       await store.add(given);
+      return null;
     } catch (_) {
-      problem =
-          'The device is ready, but its details could not be saved on this '
+      return 'The device is ready, but its details could not be saved on this '
           'phone. Print the label or write them down now.';
-    }
-    if (mounted) {
-      setState(() {
-        _given = given;
-        _saveProblem = problem;
-      });
     }
   }
 

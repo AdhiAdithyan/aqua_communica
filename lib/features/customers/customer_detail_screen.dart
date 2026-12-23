@@ -537,7 +537,7 @@ class _SiteDialogState extends _FormDialogState<_SiteDialog> {
       .read(staffApiProvider)
       .addSite(
         widget.customerId,
-        name: _name.text,
+        name: _name.text.trim(),
         location: _place.text.trim().isEmpty ? null : _place.text.trim(),
         tank: _tank.value,
       );
@@ -600,7 +600,7 @@ class _UserDialogState extends _FormDialogState<_UserDialog> {
       .addUser(
         widget.customerId,
         email: _email.text,
-        firstName: _first.text,
+        firstName: _first.text.trim(),
         lastName: _last.text,
       );
 }

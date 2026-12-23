@@ -99,14 +99,11 @@ Future<(RxResult, RxConfig?)> runRxConfig(
     checkCommandFrame(frame, st.rxUid);
     // Only the CONFIG answer: a pump result (auto-stop, an earlier STOP)
     // can arrive on the same characteristic meanwhile.
-    final rawF = t.resultBytes
-        .where((v) => isResultFor(v, rxCmdConfig))
-        .first
-        .timeout(
-          timeout,
-          onTimeout: () =>
-              throw TimeoutException('No answer from the receiver'),
-        );
+    final rawF = firstWithin(
+      t.resultBytes.where((v) => isResultFor(v, rxCmdConfig)),
+      timeout,
+      message: 'No answer from the receiver',
+    );
     await writeAwaiting(t, frame, rawF);
     final raw = await rawF;
     final res = RxResult.parse(raw);

@@ -256,7 +256,20 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   Future<void> _sendReport() async {
     final given = _given, type = _type;
     final email = ref.read(currentUserProvider)?.email;
-    if (given == null || type == null || email == null) return;
+    if (given == null || type == null) return;
+    if (email == null) {
+      // No signed-in email: the report cannot be sent now, so it stays pending
+      // and the button offers it again.
+      if (mounted) {
+        setState(() {
+          _reportPending = true;
+          _error =
+              'The device is ready, but the report could not be sent: no '
+              'signed-in email. Send it again below.';
+        });
+      }
+      return;
+    }
     try {
       final reply = await ref
           .read(authRepositoryProvider)

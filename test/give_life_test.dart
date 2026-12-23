@@ -6,6 +6,7 @@ import 'package:aqua_communica/ble/device_mapping.dart' show MappingException;
 import 'package:aqua_communica/core/api_error.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
 import 'package:aqua_communica/data/given_devices.dart';
+import 'package:aqua_communica/data/models.dart';
 import 'package:aqua_communica/data/label_printer.dart';
 import 'package:aqua_communica/data/providers.dart';
 import 'package:aqua_communica/features/devices/register_device_screen.dart';
@@ -18,6 +19,7 @@ class _Repo extends FakeAuthRepository {
   final replaced = <String?>[];
   final replacedAt = <String>[];
   ApiError? error, resetError, replaceError, detailsError;
+  RegisteredDevice? details;
 
   @override
   Future<CreatedDevice> createDevice(
@@ -33,6 +35,7 @@ class _Repo extends FakeAuthRepository {
   @override
   Future<RegisteredDevice> deviceDetails(String serialNumber) {
     if (detailsError != null) throw detailsError!;
+    if (details != null) return Future.value(details);
     return super.deviceDetails(serialNumber);
   }
 
@@ -139,11 +142,21 @@ class _StuckDevice extends DummyActivationLink {
   }
 }
 
+/// A signed-in user: a finished device's report goes to this email.
+final _signedInUser = AppUser(
+  id: 1,
+  email: 'staff@example.com',
+  firstName: 'Test',
+  lastName: 'Staff',
+  role: UserRole.production,
+);
+
 Future<_Printer> _open(
   WidgetTester t,
   _Repo repo,
   ActivationLink link, {
   GivenDeviceStore? store,
+  AppUser? user,
 }) async {
   final printer = _Printer();
   t.view.physicalSize = const Size(1080, 6000);
@@ -158,6 +171,7 @@ Future<_Printer> _open(
         givenDeviceStoreProvider.overrideWithValue(
           store ?? MemoryGivenDeviceStore(),
         ),
+        currentUserProvider.overrideWith((ref) => user),
       ],
       child: const MaterialApp(home: RegisterDeviceScreen()),
     ),
@@ -186,7 +200,7 @@ void main() {
     t,
   ) async {
     final repo = _Repo();
-    await _open(t, repo, DummyActivationLink());
+    await _open(t, repo, DummyActivationLink(), user: _signedInUser);
     expect(create, findsNothing);
     // One repeater type (server migration 0037): its name is not shared.
     final shared = find.textContaining('Other device types also use');
@@ -294,7 +308,12 @@ void main() {
   });
 
   testWidgets('prints only on a tap; the printer is asked once', (t) async {
-    final printer = await _open(t, _Repo(), DummyActivationLink());
+    final printer = await _open(
+      t,
+      _Repo(),
+      DummyActivationLink(),
+      user: _signedInUser,
+    );
     await _tap(t, find.byKey(const Key('type-transmitter')));
     await _tap(t, find.textContaining('Strong signal'));
     await _tap(t, create);
@@ -405,7 +424,12 @@ void main() {
     t,
   ) async {
     final repo = _Repo();
-    final printer = await _open(t, repo, DummyActivationLink());
+    final printer = await _open(
+      t,
+      repo,
+      DummyActivationLink(),
+      user: _signedInUser,
+    );
     printer._chosen = const PrinterDevice('00:11', 'Printer A');
     await _tap(t, find.byKey(const Key('type-gateway')));
     await _tap(t, find.textContaining('Strong signal'));
@@ -456,9 +480,10 @@ void main() {
       WidgetTester t,
       _Repo repo,
       DummyActivationLink link,
-      String button,
-    ) async {
-      final printer = await _open(t, repo, link);
+      String button, {
+      GivenDeviceStore? store,
+    }) async {
+      final printer = await _open(t, repo, link, store: store);
       printer._chosen = const PrinterDevice('00:11', 'Printer A');
       await _tap(t, find.byKey(const Key('type-gateway')));
       await _tap(t, find.textContaining('Strong signal'));
@@ -539,6 +564,27 @@ void main() {
       expect(printer.sent.single.$2, contains(serial));
     });
 
+    testWidgets('replace: the phone changes only once the server knows', (
+      t,
+    ) async {
+      final repo = _Repo()..replaceError = ApiError('No connection.');
+      final link = DummyActivationLink();
+      final store = MemoryGivenDeviceStore();
+      await start(t, repo, link, 'replaceDevice', store: store);
+      await _tap(t, find.textContaining('Medium signal'));
+      await _tap(t, run);
+      expect(find.text('No connection.'), findsOneWidget);
+      // Only the first device is on the phone: nothing marked replaced yet.
+      expect(await store.all(), hasLength(1));
+      expect((await store.all()).single.end, isNull);
+
+      repo.replaceError = null;
+      await _tap(t, find.text('Tell the server again'));
+      final all = await store.all();
+      expect(all, hasLength(2));
+      expect(all.where((d) => d.end == GivenEnd.replaced), hasLength(1));
+    });
+
     testWidgets('a replaced device is only cleared, the new one is reset', (
       t,
     ) async {
@@ -616,6 +662,34 @@ void main() {
       await _tap(t, find.text('Change details'));
       await _tap(t, find.byKey(const Key('confirmChange')));
       expect(repo.asked, hasLength(2));
+    });
+
+    testWidgets('a device without details: the server message, no crash', (
+      t,
+    ) async {
+      final repo = _Repo()
+        ..details = const RegisteredDevice(null, configurable: false);
+      await _open(t, repo, DummyActivationLink());
+      await _tap(t, find.byType(BackButton));
+      await _tap(t, find.byKey(const Key('resetDevice')));
+      await t.enterText(find.byKey(const Key('serialNumber')), 'SILGW0001');
+      await _tap(t, find.byKey(const Key('findDevice')));
+      expect(find.textContaining('must be re-issued'), findsOneWidget);
+
+      repo.details = const RegisteredDevice(null);
+      await _tap(t, find.byKey(const Key('findDevice')));
+      expect(find.textContaining('The server sent no details'), findsOneWidget);
+    });
+
+    testWidgets('a report without a signed-in email stays pending', (t) async {
+      final repo = _Repo();
+      await _open(t, repo, DummyActivationLink());
+      await _tap(t, find.byKey(const Key('type-transmitter')));
+      await _tap(t, find.textContaining('Strong signal'));
+      await _tap(t, create);
+      expect(find.byKey(const Key('sendReport')), findsOneWidget);
+      expect(find.textContaining('no signed-in email'), findsOneWidget);
+      expect(repo.asked, hasLength(1));
     });
 
     testWidgets('Completed devices marks replaced and reset devices', (

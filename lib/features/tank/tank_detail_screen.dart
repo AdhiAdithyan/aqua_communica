@@ -23,7 +23,10 @@ class TankDetailScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: AquaTitle(site.name, subtitle: site.location)),
       body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(levelProvider(site.siteId)),
+        // A failed refresh keeps the last reading on screen.
+        onRefresh: () => ref
+            .refresh(levelProvider(site.siteId).future)
+            .then((_) {}, onError: (_) {}),
         // A failed refresh keeps the last reading on screen.
         child: level.when(
           skipError: true,

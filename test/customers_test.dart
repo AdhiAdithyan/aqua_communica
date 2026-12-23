@@ -237,7 +237,16 @@ void main() {
               Response(
                 requestOptions: o,
                 statusCode: 200,
-                data: {'siteId': 'S1', ...o.data as Map},
+                // The server always sends the settings back (required).
+                data: {
+                  'siteId': 'S1',
+                  'settings': {
+                    'pumpMaxRunMin': 30,
+                    'lowAlarmPct': 25,
+                    'offlineAlertMin': 15,
+                  },
+                  ...o.data as Map,
+                },
               ),
             );
           },

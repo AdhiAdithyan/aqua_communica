@@ -30,6 +30,16 @@ class PumpController extends Notifier<PumpUiState> {
 
   Future<void> send(String cmd) async {
     if (state.busy) return;
+    // The screen hides the buttons from roles without pump rights; this also
+    // stops a call that bypasses the screen (production cannot control pumps).
+    final user = ref.read(currentUserProvider);
+    if (user != null && !user.role.canControlPumps) {
+      state = const PumpUiState(
+        ok: false,
+        message: 'This account cannot control pumps.',
+      );
+      return;
+    }
     final api = ref.read(aquaApiProvider);
     // One key per press; dio retries reuse the same RequestOptions.
     final key = const Uuid().v4();

@@ -52,6 +52,10 @@ class FakePort implements ConfigPort {
   @override
   Stream<String> get replies => _ctl.stream;
 
+  /// Whether a reply listener is still attached (a timed-out wait must not
+  /// leave one behind).
+  bool get hasListener => _ctl.hasListener;
+
   @override
   Future<void> disconnect() async {}
 }
@@ -274,6 +278,34 @@ void main() {
           port.sent.single.lastIndexOf(',') + 1,
         );
         expect(port.sent.single, '$body${crcHex(body)}#');
+      },
+    );
+
+    test('a lost reply leaves no listener behind after the answer', () async {
+      final port = FakePort((f, n) => [n == 1 ? '' : r'$0,not_configured#']);
+      expect(await linkWith(port).readIdentity(tx), isNull);
+      expect(port.sent.length, 2);
+      expect(port.hasListener, isFalse);
+    });
+
+    test(
+      'configured reply with a non-number date is a clear refusal',
+      () async {
+        final bad = signed(
+          '\$0,configured,10000002,202611TX00000002,SILTX0002,$secret,'
+          'x1794458730,1889202599,0,1794458765,',
+        );
+        final port = FakePort((f, n) => [bad]);
+        await expectLater(
+          linkWith(port).readIdentity(tx),
+          throwsA(
+            isA<MappingException>().having(
+              (e) => e.message,
+              'message',
+              contains('not a number'),
+            ),
+          ),
+        );
       },
     );
 

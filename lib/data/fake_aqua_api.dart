@@ -114,14 +114,20 @@ class FakeAquaApi implements AquaApi {
   ];
 
   String _siteOfRx(String rx) {
+      // With staff data, it is the source of truth: a Receiver replaced or
+    // removed there must not keep taking commands from the hard-coded sites.
+    final s = staff;
+    if (s != null) {
+      final id = s.siteOfDevice(rx);
+      if (id == null) throw ApiError('Device not found', status: 404);
+      return id;
+    }
     for (final s in _sites) {
       if ((s['devices'] as List).any((d) => (d as Map)['uid'] == rx)) {
         return s['siteId'] as String;
       }
     }
-    final id = staff?.siteOfDevice(rx);
-    if (id == null) throw ApiError('Device not found', status: 404);
-    return id;
+    throw ApiError('Device not found', status: 404);
   }
 
   /// Tank of [siteId]. A site staff set up in the demo gets a fresh tank on
@@ -190,12 +196,18 @@ class FakeAquaApi implements AquaApi {
     String bucket,
   ) async {
     await _lag();
-    final step = switch (bucket) {
+    var step = switch (bucket) {
       '5m' => const Duration(minutes: 5),
       '1h' => const Duration(hours: 1),
       '1d' => const Duration(days: 1),
       _ => const Duration(minutes: 1),
     };
+    // Cap the point count (a year of 1 m buckets is ~525k points on the UI
+    // isolate): widen the step, keeping the same shape.
+    final span = to.difference(from);
+    if (span > step * 2000) {
+      step = Duration(microseconds: (span.inMicroseconds / 2000).ceil());
+    }
     final out = <LevelPoint>[];
     var lvl = 50;
     for (var t = from; t.isBefore(to); t = t.add(step)) {
@@ -220,7 +232,10 @@ class FakeAquaApi implements AquaApi {
   @override
   Future<void> ackAlert(String id, {String? note}) async {
     await _lag();
-    final a = _alerts.firstWhere((x) => x['id'] == id);
+    final a = _alerts.firstWhere(
+      (x) => x['id'] == id,
+      orElse: () => throw ApiError('Alert not found', status: 404),
+    );
     a['ackAt'] = _now().toIso8601String();
     a['ackBy'] = 'me';
     if (note != null && note.isNotEmpty) a['note'] = note;

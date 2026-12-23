@@ -22,11 +22,12 @@ class FreeDevice {
 
   factory FreeDevice.fromJson(Map j) {
     final uuid = '${j['encrypted_uuid'] ?? ''}';
-    if (uuid.isEmpty) {
+    final serial = '${j['serial_number'] ?? ''}';
+    if (uuid.isEmpty || serial.isEmpty) {
       throw ApiError('The server sent no device details. Try again later.');
     }
     return FreeDevice(
-      serialNumber: '${j['serial_number']}',
+      serialNumber: serial,
       encryptedUuid: uuid,
       deviceType: j['device_type'] as String?,
     );
@@ -114,8 +115,34 @@ class DeviceMapping {
   FreeDevice? _confirmed;
   String? _confirmedFor;
 
+  /// The write to the device that a timeout left running: a retry waits for
+  /// it instead of starting a second write.
+  Future<void>? _sending;
+  String? _sendingFor;
+
   bool isConfirmed(String serial, String type) =>
       _confirmedFor == '$serial|$type';
+
+  Future<void> _startSend(String key, FreeDevice d) {
+    final sending = _link.sendDetails(d);
+    _sending = sending;
+    _sendingFor = key;
+    // Clears the guard when the write ends. A confirmation that arrives after
+    // the timeout is kept, so the next try only tells the server.
+    sending.then<void>((_) {
+      _confirmed = d;
+      _confirmedFor = key;
+      _clearSending(sending);
+    }, onError: (Object _) => _clearSending(sending)).ignore();
+    return sending;
+  }
+
+  void _clearSending(Future<void> sending) {
+    if (identical(_sending, sending)) {
+      _sending = null;
+      _sendingFor = null;
+    }
+  }
 
   /// [save] tells the server; [isSaved] asks it whether an earlier [save],
   /// whose answer was lost, arrived after all.
@@ -136,17 +163,27 @@ class DeviceMapping {
         );
       }
       onStep(MappingStep.device);
-      await _link
-          .sendDetails(d)
-          .timeout(
-            deviceTimeout,
-            onTimeout: () => throw const MappingException(
-              'The device did not confirm in time. Stand close to it and try '
-              'again.',
-            ),
+      final key = '$serial|$type';
+      // An earlier write may have confirmed while the check ran: then it is
+      // not sent again.
+      if (!isConfirmed(serial, type)) {
+        final inFlight = _sending;
+        if (inFlight != null && _sendingFor != key) {
+          throw const MappingException(
+            'The device is still busy with an earlier try. Wait a moment and '
+            'try again.',
           );
-      _confirmed = d;
-      _confirmedFor = '$serial|$type';
+        }
+        await (inFlight ?? _startSend(key, d)).timeout(
+          deviceTimeout,
+          onTimeout: () => throw const MappingException(
+            'The device did not confirm in time. Stand close to it and try '
+            'again.',
+          ),
+        );
+        _confirmed = d;
+        _confirmedFor = key;
+      }
     }
     onStep(MappingStep.save);
     final stored = _confirmed!.serialNumber;

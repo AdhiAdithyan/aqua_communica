@@ -260,7 +260,12 @@ final sitesProvider = FutureProvider.autoDispose<List<Site>>(
 );
 
 final levelProvider = StreamProvider.autoDispose.family<TankLevel, String>(
-  (ref, siteId) => _poll(ref, () => ref.watch(aquaApiProvider).level(siteId)),
+  (ref, siteId) {
+    // Read here, during build: the poll timer runs after build, where watch
+    // is not allowed.
+    final api = ref.watch(aquaApiProvider);
+    return _poll(ref, () => api.level(siteId));
+  },
   // The poll itself tries again; a provider retry would restart it.
   retry: noRetry,
 );
@@ -269,18 +274,20 @@ final deviceProvider = FutureProvider.autoDispose.family<DeviceInfo, String>(
   (ref, uid) => ref.watch(aquaApiProvider).device(uid),
 );
 
-final alertsProvider = StreamProvider.autoDispose<List<AquaAlert>>(
-  (ref) => _poll(ref, () async {
-    final list = await ref.watch(aquaApiProvider).alerts();
+final alertsProvider = StreamProvider.autoDispose<List<AquaAlert>>((ref) {
+  // Read here, during build: the poll timer runs after build, where watch
+  // is not allowed.
+  final api = ref.watch(aquaApiProvider);
+  return _poll(ref, () async {
+    final list = await api.alerts();
     // Active first, then newest first.
     list.sort((a, b) {
       if (a.active != b.active) return a.active ? -1 : 1;
       return b.raisedAt.compareTo(a.raisedAt);
     });
     return list;
-  }),
-  retry: noRetry,
-);
+  });
+}, retry: noRetry);
 
 /// siteId to the label shown on an alert row: the tank or site name, and for
 /// dealers and executives also the customer, since they see many customers.

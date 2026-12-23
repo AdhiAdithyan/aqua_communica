@@ -53,6 +53,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   Future<void> _verify() async {
     if (_busy) return; // typing the 4th digit again while verifying
+    if (_left == 0) {
+      setState(() => _error = 'The code has expired. Send a new one.');
+      return;
+    }
     if (!RegExp(r'^\d{4}$').hasMatch(_otp.text)) {
       setState(() => _error = 'Enter the 4-digit code.');
       return;
