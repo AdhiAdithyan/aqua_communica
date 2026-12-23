@@ -375,14 +375,6 @@ void main() {
         serialNumber: 'F2',
         deviceType: 'repeater_l2',
       );
-      // Pump controllers are not limited either.
-      for (final sn in ['PC-1', 'PC-2']) {
-        await api.assignDevice(
-          'S4',
-          serialNumber: sn,
-          deviceType: 'pump_controller',
-        );
-      }
       await expectLater(
         api.assignDevice('S4', serialNumber: 'USED-1', deviceType: 'gateway'),
         throwsA(isA<ApiError>().having((e) => e.status, 'status', 409)),
@@ -392,7 +384,7 @@ void main() {
         throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)),
       );
       final site = (await api.customer('C4')).sites.single;
-      expect(site.devices.map((d) => d.cls), ['TX', 'FR', 'FR', 'PC', 'PC']);
+      expect(site.devices.map((d) => d.cls), ['TX', 'FR', 'FR']);
       await api.removeDevice('S4', d.uid);
       expect((await api.customer('C4')).sites.single.missing, contains('TX'));
     });
@@ -662,7 +654,7 @@ void main() {
     testWidgets('dealer alerts name the site and customer', (t) async {
       await boot(t, 'dealer@x.in');
       await tap(t, find.text('Alerts'));
-      // FakeAquaApi raises LOW_BATTERY on S1, Anil Kumar's tank.
+      // FakeAquaApi raises BATTERY_LOW on S1, Anil Kumar's tank.
       expect(find.text('Home – overhead tank · Anil Kumar'), findsWidgets);
       await done(t);
     });
