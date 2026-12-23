@@ -325,6 +325,19 @@ class FakeAquaApi implements AquaApi {
       status: 501,
     );
   }
+
+  @override
+  Future<(List<int>, int)> bleProfileFrame(
+    String rxUid, {
+    required String profile,
+    required String challenge,
+    required String idempotencyKey,
+  }) async {
+    throw ApiError(
+      'Bluetooth run-limit control needs the real server (demo data is on).',
+      status: 501,
+    );
+  }
 }
 
 class _FakeCmd {

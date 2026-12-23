@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ble/rx_config.dart';
 import '../../ble/rx_link.dart';
+import '../../ble/rx_profile.dart';
 import '../../core/result_texts.dart';
 import '../../data/providers.dart';
 import '../common/theme.dart';
@@ -43,6 +44,11 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
 
   /// True once [_c] holds the receiver's own settings, not defaults.
   bool _fromReceiver = false;
+
+  /// The Receiver's run limit (minutes) from its profile; null when not read.
+  int? _runLimit;
+  String? _limitResult;
+  bool? _limitOk;
 
   @override
   void initState() {
@@ -85,11 +91,14 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
         return;
       }
       RxConfig? current;
+      int? limit;
       try {
         final p = await _link.readProfileBytes();
         current = p == null ? null : RxConfig.fromProfile(p);
+        limit = p == null ? null : runLimitFromProfile(p);
       } catch (_) {
         current = null; // shown as defaults, with a warning
+        limit = null;
       }
       if (!mounted) {
         await _link.disconnect();
@@ -99,6 +108,7 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
         _rxUid = st.rxUid;
         if (current != null) _c = current;
         _fromReceiver = current != null;
+        _runLimit = limit;
       });
       _lost = _link.lost.listen((_) {
         if (mounted && _error == null) setState(() => _error = bleLostText);
@@ -169,6 +179,65 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
       setState(() {
         _ok = false;
         _result = e is RxConfigMismatch ? e.toString() : bleErrorText(e);
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Writes the site's saved run limit to the Receiver (profile, AQRP).
+  Future<void> _sendRunLimit() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Write run limit to receiver?'),
+        content: Text(
+          'RX-$_rxUid: the site\'s saved pump run limit is written to the '
+          'receiver. It takes effect after the receiver restarts.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Write'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _limitResult = 'Sending…';
+      _limitOk = null;
+    });
+    try {
+      final (res, back) = await runRxProfile(_link, ref.read(aquaApiProvider));
+      if (!mounted) return;
+      setState(() {
+        if (res.result == 0 && back != null) {
+          _runLimit = back;
+          _limitOk = true;
+          _limitResult =
+              'Saved on the receiver: $back min. It takes effect after the '
+              'receiver restarts.';
+        } else if (res.result == 0) {
+          _limitOk = false;
+          _limitResult =
+              'Saved, but the run limit could not be read back. Read the '
+              'receiver again.';
+        } else {
+          _limitOk = false;
+          _limitResult = resultText(res.result);
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _limitOk = false;
+        _limitResult = e is RxProfileMismatch ? e.toString() : bleErrorText(e);
       });
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -300,6 +369,53 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
                       ],
                     ),
                   ),
+                  if (widget.siteRxUid != null && _rxUid != null) ...[
+                    const SizedBox(height: 12),
+                    AquaCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text('Pump run limit', style: t.titleMedium),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Writes the site\'s saved limit to the receiver. '
+                            'Save the limit in the site settings first.',
+                            style: sub,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'On the receiver: '
+                            '${_runLimit == null ? 'not read' : '$_runLimit min'}',
+                            key: const Key('receiverRunLimit'),
+                            style: t.bodyMedium,
+                          ),
+                          const SizedBox(height: 8),
+                          FilledButton.icon(
+                            key: const Key('writeRunLimit'),
+                            onPressed: _busy ? null : _sendRunLimit,
+                            icon: const Icon(Icons.bluetooth),
+                            label: const Text('Write site limit to receiver'),
+                          ),
+                          if (_limitResult != null) ...[
+                            const SizedBox(height: 12),
+                            NoteBox(
+                              _limitResult!,
+                              icon: _limitOk == null
+                                  ? Icons.sync
+                                  : _limitOk!
+                                  ? Icons.check_circle_outline
+                                  : Icons.error_outline,
+                              tone: _limitOk == null
+                                  ? Tone.neutral
+                                  : _limitOk!
+                                  ? Tone.success
+                                  : Tone.error,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   const NoteBox(
                     'Stay next to the receiver until the result shows. '

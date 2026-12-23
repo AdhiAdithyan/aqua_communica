@@ -120,6 +120,17 @@ abstract final class RxCmd {
   static const restart = 0x30;
 }
 
+/// Light sanity check on a server-built AQRP profile frame (64 bytes, spec
+/// firmware 1.2.1 aqua_mgmt.h): magic, then the Receiver UID at [8–11].
+void checkProfileFrame(List<int> f, String rxUid) {
+  if (f.length != 64 || String.fromCharCodes(f.sublist(0, 4)) != 'AQRP') {
+    throw FrameException('Server frame is not an AQRP profile');
+  }
+  if (_uidHex(_u32(f, 8)) != rxUid.toUpperCase()) {
+    throw FrameException('Server frame is for another receiver');
+  }
+}
+
 /// Light sanity check on a server-built frame before writing it unchanged.
 void checkCommandFrame(List<int> f, String rxUid) {
   if (f.length != 32 || String.fromCharCodes(f.sublist(0, 4)) != 'AQRC') {
