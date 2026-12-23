@@ -432,7 +432,7 @@ void main() {
           .widgetList<ListTile>(find.byType(ListTile))
           .map((l) => (l.title as Text).data)
           .toList();
-      expect(titles, ['Device offline', 'Low battery', 'Low water']);
+      expect(titles, ['No data from transmitter', 'Low battery', 'Low water']);
       expect(find.text('Ack'), findsNWidgets(2)); // cleared alert has no Ack
       await t.tap(find.text('Ack').first);
       await t.pumpAndSettle();

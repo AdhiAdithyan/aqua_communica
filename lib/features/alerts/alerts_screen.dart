@@ -78,9 +78,8 @@ class _AlertTile extends ConsumerWidget {
   final String? site;
 
   static String title(String type) => switch (type) {
-    'DEVICE_OFFLINE' => 'Device offline',
     'LOW_WATER' => 'Low water',
-    'BATTERY_LOW' || 'LOW_BATTERY' => 'Low battery',
+    'BATTERY_LOW' => 'Low battery',
     'SENSOR_FAULT' => 'Sensor fault',
     'COMM_LOSS' => 'No data from transmitter',
     _ => type.replaceAll('_', ' '),

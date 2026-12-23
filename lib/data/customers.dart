@@ -18,13 +18,13 @@ class SiteSettings {
     this.offlineAlertMin = 15,
   });
 
-  /// Longest pump run the server allows per start, 5–120 min.
+  /// Longest pump run per start, 5–120 min. Saved on the server; not yet enforced there.
   final int pumpMaxRunMin;
 
   /// Low-water alert at or below this level: 0 (off), 25 or 50 %.
   final int lowAlarmPct;
 
-  /// Raise "device offline" after this many minutes without data, 10–120.
+  /// Offline-alert delay, 10–120 min. Saved on the server; not yet used there (the server uses a fixed 10 min).
   final int offlineAlertMin;
 
   static const lowAlarmChoices = [0, 25, 50];
@@ -239,7 +239,6 @@ String clsForType(String deviceType) => switch (deviceType) {
   'receiver' => 'RX',
   'gateway' => 'GW',
   'repeater' || 'repeater_l1' || 'repeater_l2' => 'FR',
-  'pump_controller' => 'PC',
   _ => deviceType.toUpperCase(),
 };
 
@@ -793,8 +792,8 @@ class FakeStaffApi implements StaffApi {
         }
       }
     }
-    // Repeaters and pump controllers are not limited (STAFF_CUSTOMERS_API.md).
-    if (cls != 'FR' && cls != 'PC' && o.devices.any((d) => d.cls == cls)) {
+    // Repeaters are not limited (STAFF_CUSTOMERS_API.md).
+    if (cls != 'FR' && o.devices.any((d) => d.cls == cls)) {
       throw ApiError(
         'This site already has a $cls. Remove it first.',
         status: 409,
@@ -832,11 +831,10 @@ class FakeStaffApi implements StaffApi {
     return FreeDevice(
       serialNumber: serial,
       encryptedUuid: 'v1\$ZGVtbw\$ZGVtbw',
-      deviceType: switch (RegExp('-(TX|RX|GW|PC)-').firstMatch(serial)?[1]) {
+      deviceType: switch (RegExp('-(TX|RX|GW)-').firstMatch(serial)?[1]) {
         'TX' => 'transmitter',
         'RX' => 'receiver',
         'GW' => 'gateway',
-        'PC' => 'pump_controller',
         _ => null,
       },
     );

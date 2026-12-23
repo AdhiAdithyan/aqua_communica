@@ -99,11 +99,7 @@ class _GivenDevicesScreenState extends ConsumerState<GivenDevicesScreen> {
       for (final g in matching)
         if (_type == null || g.identity.deviceType == _type) g,
     ];
-    // Pump controllers cannot be created in the app.
-    final types = [
-      null,
-      ...deviceTypes.keys.where((k) => k != 'pump_controller'),
-    ];
+    final types = [null, ...deviceTypes.keys];
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       itemCount: shown.length + 1,

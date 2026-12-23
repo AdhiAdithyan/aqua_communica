@@ -294,7 +294,6 @@ IconData _clsIcon(String cls) => switch (cls) {
   'GW' => Icons.router_outlined,
   'RX' => Icons.memory,
   'FR' => Icons.settings_input_antenna,
-  'PC' => Icons.power_settings_new,
   _ => Icons.devices_other,
 };
 
@@ -303,7 +302,6 @@ String _clsName(String cls) => switch (cls) {
   'GW' => 'Gateway',
   'RX' => 'Receiver',
   'FR' => 'Repeater',
-  'PC' => 'Pump controller',
   _ => cls,
 };
 

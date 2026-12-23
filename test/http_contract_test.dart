@@ -981,7 +981,7 @@ void main() {
             'items': [
               {
                 'id': 'A1',
-                'type': 'DEVICE_OFFLINE',
+                'type': 'COMM_LOSS',
                 'severity': 'critical',
                 'siteId': 'S1',
                 'uid': '30000001',

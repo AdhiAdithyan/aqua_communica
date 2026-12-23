@@ -29,7 +29,7 @@ class FakeAquaApi implements AquaApi {
     _alerts = [
       {
         'id': 'A1',
-        'type': 'DEVICE_OFFLINE',
+        'type': 'COMM_LOSS',
         'severity': 'critical',
         'siteId': 'S3',
         'uid': '20000003',
