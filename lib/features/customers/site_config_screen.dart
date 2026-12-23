@@ -207,6 +207,14 @@ class _EditSiteDialogState extends ConsumerState<_EditSiteDialog> {
   bool _busy = false;
   String? _error;
 
+  @override
+  void dispose() {
+    _name.dispose();
+    _place.dispose();
+    _tank.dispose();
+    super.dispose();
+  }
+
   Future<void> _save() async {
     if (_name.text.trim().isEmpty) {
       setState(() => _error = 'Enter the site name.');
@@ -229,6 +237,19 @@ class _EditSiteDialogState extends ConsumerState<_EditSiteDialog> {
       if (mounted) Navigator.pop(context, true);
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = _apiText(e));
+    } catch (_) {
+      // Not an API answer: the server may have saved. Close and let the
+      // screen refresh, so a retry does not save the change twice.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not confirm the save. The site list is refreshed; check it before saving again.',
+            ),
+          ),
+        );
+        Navigator.pop(context, true);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

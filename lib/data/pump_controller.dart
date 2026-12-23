@@ -67,9 +67,8 @@ class PumpController extends Notifier<PumpUiState> {
           if (!ref.mounted) return;
           // The command was accepted; a weak connection or a busy gateway
           // must not report it as failed. Keep asking until the deadline.
-          if (!e.offline && !const {502, 503, 504}.contains(e.status)) {
-            rethrow;
-          }
+          // Only a refusal (401 session, 403 not allowed) ends the poll.
+          if (e.status == 401 || e.status == 403) rethrow;
           state = const PumpUiState(
             busy: true,
             message: 'Waiting for the connection…',

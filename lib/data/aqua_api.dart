@@ -105,13 +105,13 @@ class HttpAquaApi implements AquaApi {
         'bucket': bucket,
       },
     ),
-    (d) => [for (final p in _items(d)) LevelPoint.fromJson(p as Map)],
+    (d) => LevelPoint.listFromJson(_items(d)),
   );
 
   @override
   Future<List<AquaAlert>> alerts() => _call(
     () => _dio.get('$_p/alerts'),
-    (d) => [for (final a in _items(d)) AquaAlert.fromJson(a as Map)],
+    (d) => AquaAlert.listFromJson(_items(d)),
   );
 
   @override

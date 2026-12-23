@@ -441,6 +441,19 @@ abstract class _FormDialogState<T extends ConsumerStatefulWidget>
             ? e.message
             : e.fieldErrors.values.expand((v) => v).join(' '),
       );
+    } catch (_) {
+      // Not an API answer: the server may have saved. Close and let the
+      // screen refresh, so a retry does not save the change twice.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not confirm the save. The list is refreshed; check it before saving again.',
+            ),
+          ),
+        );
+        Navigator.pop(context, true);
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -510,6 +523,14 @@ class _SiteDialogState extends _FormDialogState<_SiteDialog> {
   final _tank = TankFields();
 
   @override
+  void dispose() {
+    _name.dispose();
+    _place.dispose();
+    _tank.dispose();
+    super.dispose();
+  }
+
+  @override
   String get title => widget.place == null ? 'Add site' : 'Add tank';
   @override
   String get action => 'Add';
@@ -555,6 +576,14 @@ class _UserDialogState extends _FormDialogState<_UserDialog> {
   final _email = TextEditingController(),
       _first = TextEditingController(),
       _last = TextEditingController();
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _first.dispose();
+    _last.dispose();
+    super.dispose();
+  }
 
   @override
   String get title => 'Add family member';

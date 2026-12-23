@@ -41,6 +41,15 @@ class TankFields {
     widthCm: int.tryParse(_width.text),
   );
 
+  /// Frees the controllers. Call from the owning dialog's dispose().
+  void dispose() {
+    _typeName.dispose();
+    _materialName.dispose();
+    _height.dispose();
+    _width.dispose();
+    _capacity.dispose();
+  }
+
   List<Widget> fields() => [
     // Other opens a box for the user's own words.
     StatefulBuilder(

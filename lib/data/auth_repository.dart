@@ -187,14 +187,27 @@ class HttpAuthRepository implements AuthRepository {
     return id;
   }
 
-  Future<Map> _post(String path, Object body, {bool auth = true}) async {
+  Future<Map> _post(
+    String path,
+    Object body, {
+    bool auth = true,
+    bool noReply = false,
+  }) async {
     try {
       final r = await _dio.post(
         path,
         data: body,
         options: auth ? null : AuthInterceptor.noAuth(),
       );
-      return r.data as Map;
+      final data = r.data;
+      if (data is Map) return data;
+      // noReply: the caller ignores the body, so an empty 2xx (204) is success.
+      // A captive portal page or any other body is not.
+      if (noReply && (data == null || data == '')) return {};
+      throw ApiError(
+        'The server sent an unexpected reply.',
+        status: r.statusCode,
+      );
     } on DioException catch (e) {
       throw ApiError.fromDio(e);
     }
@@ -407,12 +420,14 @@ class HttpAuthRepository implements AuthRepository {
   Future<void> deviceReplaced(CreatedDevice identity, String address) => _post(
     '${AppConfig.apkPrefix}/replace-device/',
     {'date_time': _now(), 'bt_address': address, 'device': identity.toJson()},
+    noReply: true,
   );
 
   @override
   Future<void> resetDevice(CreatedDevice identity) => _post(
     '${AppConfig.apkPrefix}/reset-device/',
     {'date_time': _now(), 'device': identity.toJson()},
+    noReply: true,
   );
 
   @override

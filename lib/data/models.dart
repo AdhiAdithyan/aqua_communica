@@ -429,10 +429,18 @@ class LevelPoint {
   final bool flow;
 
   factory LevelPoint.fromJson(Map j) => LevelPoint(
-    DateTime.parse('${j['t']}'),
+    DateTime.tryParse('${j['t']}') ??
+        (throw const FormatException('Bad level time.')),
     _int(j['lvl']),
     j['flow'] == true,
   );
+
+  /// Skips a point with no usable time, so one bad point keeps the rest.
+  static List<LevelPoint> listFromJson(Iterable items) => [
+    for (final p in items)
+      if (p is Map && DateTime.tryParse('${p['t']}') != null)
+        LevelPoint.fromJson(p),
+  ];
 }
 
 enum AlertSeverity { info, warning, critical }
@@ -473,7 +481,9 @@ class AquaAlert {
     siteId: '${j['siteId'] ?? ''}',
     uid: '${j['uid'] ?? ''}',
     active: '${j['state']}' == 'ACTIVE',
-    raisedAt: DateTime.parse('${j['raisedAt']}'),
+    raisedAt:
+        DateTime.tryParse('${j['raisedAt']}') ??
+        (throw const FormatException('Bad alert time.')),
     clearedAt: j['clearedAt'] == null
         ? null
         : DateTime.tryParse('${j['clearedAt']}'),
@@ -482,6 +492,13 @@ class AquaAlert {
     ackAt: j['ackAt'] == null ? null : DateTime.tryParse('${j['ackAt']}'),
     note: j['note'] as String?,
   );
+
+  /// Drops an alert with no usable raisedAt, so the poll keeps the others.
+  static List<AquaAlert> listFromJson(Iterable items) => [
+    for (final a in items)
+      if (a is Map && DateTime.tryParse('${a['raisedAt']}') != null)
+        AquaAlert.fromJson(a),
+  ];
 }
 
 enum CommandState { sent, done, expired }
