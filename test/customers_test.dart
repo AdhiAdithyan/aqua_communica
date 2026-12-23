@@ -187,6 +187,45 @@ void main() {
     expect((await api.customer(other.id)).sites, other.sites);
   });
 
+  test('tank material, shape and width are read, sent and validated', () {
+    const tank = TankInfo(
+      type: 'overhead',
+      material: 'other',
+      materialName: 'Ferro cement',
+      shape: 'cylindrical',
+      widthCm: 120,
+    );
+    final back = TankInfo.fromJson(tank.toJson());
+    expect(back.material, 'other');
+    expect(back.materialName, 'Ferro cement');
+    expect(back.shape, 'cylindrical');
+    expect(back.widthCm, 120);
+    expect(back.summary, contains('Ferro cement · Cylindrical · 120 cm wide'));
+    // A named material only means something for `other`.
+    expect(
+      TankInfo.fromJson({'material': 'steel', 'materialName': 'x'})
+          .materialName,
+      isNull,
+    );
+    expect(
+      const TankInfo(material: 'other').validate(),
+      'Enter the tank material.',
+    );
+    expect(
+      const TankInfo(material: 'wood').validate(),
+      'Unknown tank material.',
+    );
+    expect(
+      const TankInfo(shape: 'hexagonal').validate(),
+      'Unknown tank shape.',
+    );
+    expect(
+      const TankInfo(widthCm: 9).validate(),
+      'Tank width must be 10–3000 cm.',
+    );
+    expect(const TankInfo(widthCm: 3000, material: 'steel').validate(), isNull);
+  });
+
   test('tank details are sent to the server and read back', () async {
     final sent = <Object?>[];
     final dio = Dio()
@@ -219,6 +258,10 @@ void main() {
       'heightCm': null,
       'capacityL': null,
       'sensorCount': null,
+      'material': null,
+      'materialName': null,
+      'shape': null,
+      'widthCm': null,
     };
     expect(sent, [
       {

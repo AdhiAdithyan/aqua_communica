@@ -46,7 +46,11 @@ The app does not choose who is allocated to whom; it only reads it. The server n
   "typeName": null,      // the user's own words, up to 40 characters; required when type is "other", else null
   "heightCm": 150,       // 10–3000
   "capacityL": 1000,     // 1–1000000
-  "sensorCount": 4       // 1–4 level probes (R1–R4)
+  "sensorCount": 4,      // 1–4 level probes (R1–R4)
+  "material": "steel",   // plastic, concrete, aluminium, steel, fibreglass, brick or other; optional
+  "materialName": null,  // the user's own words, up to 40 characters; required when material is "other", else null
+  "shape": "cylindrical",// cylindrical, rectangular, square or other; optional
+  "widthCm": 120         // 10–3000; optional; the diameter for a cylindrical tank
 }
 
 // SiteSettings

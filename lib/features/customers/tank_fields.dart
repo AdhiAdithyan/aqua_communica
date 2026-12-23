@@ -5,18 +5,27 @@ import '../../data/models.dart';
 
 /// The tank fields shared by the Add site and Edit site dialogs. Put
 /// [fields] inside a [Form]; read [value] after it validates. All but the
-/// height are required.
+/// height are required. Material, shape and width are optional: sites saved
+/// before they existed have none.
 class TankFields {
   TankFields([TankInfo tank = const TankInfo()])
     : _type = tank.type,
       _sensors = tank.sensorCount,
+      _material = tank.material,
+      _shape = tank.shape,
       _typeName = TextEditingController(text: tank.typeName ?? ''),
+      _materialName = TextEditingController(text: tank.materialName ?? ''),
       _height = TextEditingController(text: tank.heightCm?.toString() ?? ''),
+      _width = TextEditingController(text: tank.widthCm?.toString() ?? ''),
       _capacity = TextEditingController(text: tank.capacityL?.toString() ?? '');
 
-  String? _type;
+  String? _type, _material, _shape;
   int? _sensors;
-  final TextEditingController _typeName, _height, _capacity;
+  final TextEditingController _typeName,
+      _materialName,
+      _height,
+      _width,
+      _capacity;
 
   TankInfo get value => TankInfo(
     type: _type,
@@ -24,6 +33,12 @@ class TankFields {
     heightCm: int.tryParse(_height.text),
     capacityL: int.tryParse(_capacity.text),
     sensorCount: _sensors,
+    material: _material,
+    materialName: _material == TankInfo.otherMaterial
+        ? _materialName.text.trim()
+        : null,
+    shape: _shape,
+    widthCm: int.tryParse(_width.text),
   );
 
   List<Widget> fields() => [
@@ -98,6 +113,79 @@ class TankFields {
       ],
       onChanged: (v) => _sensors = v,
       validator: (v) => v == null ? 'Choose the number of sensors.' : null,
+    ),
+    const SizedBox(height: 12),
+    // Other opens a box for the user's own words, as for the tank type.
+    StatefulBuilder(
+      builder: (context, setState) => Column(
+        children: [
+          DropdownButtonFormField<String>(
+            key: const Key('tankMaterial'),
+            initialValue: _material,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Tank material (optional)',
+            ),
+            items: [
+              for (final e in TankInfo.materials.entries)
+                DropdownMenuItem(value: e.key, child: Text(e.value)),
+              if (_material != null &&
+                  !TankInfo.materials.containsKey(_material))
+                DropdownMenuItem(value: _material, child: Text(_material!)),
+            ],
+            onChanged: (v) => setState(() => _material = v),
+          ),
+          if (_material == TankInfo.otherMaterial) ...[
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('tankMaterialName'),
+              controller: _materialName,
+              textCapitalization: TextCapitalization.sentences,
+              inputFormatters: [
+                LengthLimitingTextInputFormatter(TankInfo.maxMaterialName),
+              ],
+              decoration: const InputDecoration(
+                labelText: 'Enter the tank material',
+              ),
+              validator: (v) =>
+                  (v ?? '').trim().isEmpty ? 'Enter the tank material.' : null,
+            ),
+          ],
+        ],
+      ),
+    ),
+    const SizedBox(height: 12),
+    // The width label follows the shape: a cylinder has a diameter.
+    StatefulBuilder(
+      builder: (context, setState) => Column(
+        children: [
+          DropdownButtonFormField<String>(
+            key: const Key('tankShape'),
+            initialValue: _shape,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Tank shape (optional)',
+            ),
+            items: [
+              for (final e in TankInfo.shapes.entries)
+                DropdownMenuItem(value: e.key, child: Text(e.value)),
+              if (_shape != null && !TankInfo.shapes.containsKey(_shape))
+                DropdownMenuItem(value: _shape, child: Text(_shape!)),
+            ],
+            onChanged: (v) => setState(() => _shape = v),
+          ),
+          const SizedBox(height: 12),
+          _number(
+            'tankWidth',
+            _width,
+            _shape == TankInfo.cylindricalShape
+                ? 'Diameter (optional)'
+                : 'Width (optional)',
+            'cm',
+            TankInfo.widthError,
+          ),
+        ],
+      ),
     ),
   ];
 

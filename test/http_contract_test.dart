@@ -624,6 +624,29 @@ void main() {
       },
     );
     test(
+      'device-registration-status: the reply names a re-issued serial',
+      () async {
+        await tokens.save(access: 'A1', refresh: 'R1');
+        server.on('POST', '$apk/device-registration-status/', (r) {
+          return (
+            201,
+            {
+              'success': true,
+              'message': 'ok',
+              'data': {'replaces': 'OLD1'},
+            },
+          );
+        });
+        final old = await auth.reportRegistration(
+          serialNumber: 'NEW1',
+          deviceType: 'transmitter',
+          success: true,
+          email: 'prod@example.com',
+        );
+        expect(old, 'OLD1');
+      },
+    );
+    test(
       'device-registration-status: a repeated success (409) counts as done',
       () async {
         await tokens.save(access: 'A1', refresh: 'R1');
