@@ -141,6 +141,9 @@ class CreatedDevice {
     'uuid': uuid,
     if (encUid != null) 'enc_uid': encUid,
     if (proof != null) 'proof': proof,
+    if (licStart != null) 'lic_start': licStart,
+    if (licEnd != null) 'lic_end': licEnd,
+    if (replaces != null) 'replaces': replaces,
   };
 }
 

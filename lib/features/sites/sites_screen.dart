@@ -20,7 +20,10 @@ class SitesScreen extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(levelProvider);
-          return ref.refresh(sitesProvider.future);
+          // A failed refresh keeps the last list on screen.
+          return ref
+              .refresh(sitesProvider.future)
+              .then((_) {}, onError: (_) {});
         },
         child: sites.when(
           // A failed refresh keeps the last list on screen.

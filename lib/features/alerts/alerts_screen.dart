@@ -72,7 +72,7 @@ class AlertsScreen extends ConsumerWidget {
   }
 }
 
-class _AlertTile extends ConsumerWidget {
+class _AlertTile extends ConsumerStatefulWidget {
   const _AlertTile(this.a, {this.site});
   final AquaAlert a;
 
@@ -87,29 +87,43 @@ class _AlertTile extends ConsumerWidget {
     _ => type.replaceAll('_', ' '),
   };
 
-  Future<void> _ack(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<_AlertTile> createState() => _AlertTileState();
+}
+
+class _AlertTileState extends ConsumerState<_AlertTile> {
+  /// True from the tap until the ack ends: a second tap cannot open a second
+  /// dialog or send a second ack.
+  bool _acking = false;
+
+  Future<void> _ack() async {
+    if (_acking) return;
+    setState(() => _acking = true);
     // Kept before the awaits: the tile may be gone by the time the ack ends.
     final container = ProviderScope.containerOf(context, listen: false);
-    // The dialog owns its controller: it is disposed with the dialog, not
-    // while the dialog is still on screen.
-    final text = await showDialog<String>(
-      context: context,
-      builder: (_) => const _AckDialog(),
-    );
-    if (text == null) return;
+    final api = ref.read(aquaApiProvider);
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(aquaApiProvider).ackAlert(a.id, note: text);
+      // The dialog owns its controller: it is disposed with the dialog, not
+      // while the dialog is still on screen.
+      final text = await showDialog<String>(
+        context: context,
+        builder: (_) => const _AckDialog(),
+      );
+      if (text == null) return;
+      await api.ackAlert(widget.a.id, note: text);
       container.invalidate(alertsProvider);
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(errorText(e))));
-      }
+      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+    } finally {
+      if (mounted) setState(() => _acking = false);
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final a = widget.a;
+    final site = widget.site;
     final t = Theme.of(context).textTheme;
     final tone = !a.active
         ? Tone.success
@@ -128,7 +142,7 @@ class _AlertTile extends ConsumerWidget {
         size: 40,
       ),
       title: Text(
-        title(a.type),
+        _AlertTile.title(a.type),
         style: t.titleMedium?.copyWith(
           color: a.active ? Aqua.onSurface : Aqua.onSurfaceVariant,
         ),
@@ -137,7 +151,7 @@ class _AlertTile extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (site != null)
-            Text(site!, style: t.bodyMedium?.copyWith(color: Aqua.onSurface)),
+            Text(site, style: t.bodyMedium?.copyWith(color: Aqua.onSurface)),
           Text(
             [
               if (a.detail != null) a.detail!,
@@ -157,7 +171,8 @@ class _AlertTile extends ConsumerWidget {
                 foregroundColor: Aqua.primary,
                 side: const BorderSide(color: Aqua.primary),
               ),
-              onPressed: () => _ack(context, ref),
+              // Disabled while the ack is in flight: no second dialog or ack.
+              onPressed: _acking ? null : _ack,
               child: const Text('Ack'),
             )
           : null,

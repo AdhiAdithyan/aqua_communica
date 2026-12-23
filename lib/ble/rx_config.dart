@@ -105,7 +105,18 @@ Future<(RxResult, RxConfig?)> runRxConfig(
       message: 'No answer from the receiver',
     );
     await writeAwaiting(t, frame, rawF);
-    final raw = await rawF;
+    final List<int> raw;
+    try {
+      raw = await rawF;
+    } on TimeoutException catch (e) {
+      // The frame went out: the Receiver may have saved it. Its pump state is
+      // not in STATUS, so say that the settings are unknown.
+      throw TimeoutException(
+        'No answer from the receiver. The settings may have been saved: read '
+        'them again before you change them.',
+        e.duration,
+      );
+    }
     final res = RxResult.parse(raw);
     if ((res.result == 4 || res.result == 5) && attempt == 0) continue;
     if (res.result != 0) return (res, null);

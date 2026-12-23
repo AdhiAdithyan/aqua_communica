@@ -83,7 +83,10 @@ class CustomerDetailScreen extends ConsumerWidget {
           onRetry: () => ref.invalidate(customerProvider(customerId)),
         ),
         data: (c) => RefreshIndicator(
-          onRefresh: () => ref.refresh(customerProvider(customerId).future),
+          // A failed refresh keeps the account shown, with a note.
+          onRefresh: () => ref
+              .refresh(customerProvider(customerId).future)
+              .then((_) {}, onError: (_) {}),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
@@ -344,6 +347,16 @@ class _UserTile extends ConsumerStatefulWidget {
 class _UserTileState extends ConsumerState<_UserTile> {
   bool _busy = false;
 
+  void _unconfirmedRemoval() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Could not confirm the removal. The list is refreshed; check it.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _remove() async {
     final u = widget.user;
     final ok = await showDialog<bool>(
@@ -372,10 +385,19 @@ class _UserTileState extends ConsumerState<_UserTile> {
       await ref.read(staffApiProvider).removeUser(widget.customerId, u.id);
       widget.onChanged();
     } on ApiError catch (e) {
-      if (mounted) {
+      if (e.offline) {
+        // The server may have removed the member: refresh, do not keep a
+        // stale row.
+        widget.onChanged();
+        if (mounted) _unconfirmedRemoval();
+      } else if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.message)));
       }
+    } catch (_) {
+      // Not an API answer: the removal may have gone through, so refresh.
+      widget.onChanged();
+      if (mounted) _unconfirmedRemoval();
     } finally {
       if (mounted) setState(() => _busy = false);
     }

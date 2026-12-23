@@ -80,6 +80,18 @@ class FakeAquaApi implements AquaApi {
     }
   }
 
+  /// A device outside the signed-in demo customer's sites is "not found", as
+  /// on the server.
+  void _deviceInScope(String uid) {
+    final s = staff;
+    if (_scope == null || s == null) return;
+    final mine = {
+      for (final c in s.demoAccountSites)
+        for (final d in c.devices) d.uid,
+    };
+    if (!mine.contains(uid)) throw ApiError('Device not found', status: 404);
+  }
+
   late final Map<String, _FakeTank> _tanks;
   late final List<Map<String, dynamic>> _alerts;
   final _cmds = <String, _FakeCmd>{};
@@ -189,6 +201,7 @@ class FakeAquaApi implements AquaApi {
   Future<DeviceInfo> device(String uid) async {
     await _lag();
     if (uid.isEmpty) throw ApiError('Device not found', status: 404);
+    _deviceInScope(uid);
     final offline = uid.startsWith('2');
     return DeviceInfo.fromJson({
       'uid': uid,
@@ -214,6 +227,7 @@ class FakeAquaApi implements AquaApi {
     String bucket,
   ) async {
     await _lag();
+    _deviceInScope(txUid);
     var step = switch (bucket) {
       '5m' => const Duration(minutes: 5),
       '1h' => const Duration(hours: 1),
@@ -277,7 +291,7 @@ class FakeAquaApi implements AquaApi {
     final t = _tank(site);
     final id = 'C${++_seq}';
     _byKey[idempotencyKey] = id;
-    _cmds[id] = _FakeCmd(_now(), t.apply(cmd, _now()));
+    _cmds[id] = _FakeCmd(_now(), t.apply(cmd, _now()), site);
     return id;
   }
 
@@ -286,6 +300,7 @@ class FakeAquaApi implements AquaApi {
     await _lag();
     final c =
         _cmds[cmdId] ?? (throw ApiError('Command not found', status: 404));
+    _inScope(c.siteId);
     // Receiver answers ~3 s after the server sent the command.
     final done = _now().difference(c.at).inSeconds >= 3;
     return CommandStatus(
@@ -313,9 +328,10 @@ class FakeAquaApi implements AquaApi {
 }
 
 class _FakeCmd {
-  _FakeCmd(this.at, this.res);
+  _FakeCmd(this.at, this.res, this.siteId);
   final DateTime at;
   final int res;
+  final String siteId;
 }
 
 class _FakeTank {

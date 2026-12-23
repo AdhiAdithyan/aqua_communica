@@ -94,7 +94,7 @@ class AuthInterceptor extends Interceptor {
   final SessionExpired _onExpired;
 
   /// Single-flight: every 401 waiting at the same time shares this refresh.
-  Future<_Refresh>? _refreshing;
+  Future<(_Refresh, int)>? _refreshing;
 
   static const _skipAuth = 'skipAuth';
 
@@ -129,20 +129,27 @@ class AuthInterceptor extends Interceptor {
     if (!is401 || req.extra[_skipAuth] == true || req.extra[_retried] == true) {
       return handler.next(err);
     }
-    final r = await (_refreshing ??= _refresh().whenComplete(
+    final (r, status) = await (_refreshing ??= _refresh().whenComplete(
       () => _refreshing = null,
     ));
-    if (r == _Refresh.offline) {
+    if (r == _Refresh.offline || r == _Refresh.server) {
       // No answer, or a server fault, from the refresh endpoint: keep the
-      // session and report a connection problem; the next request
-      // refreshes again.
+      // session and report a connection problem (or the server's); the next
+      // request refreshes again.
       req.extra[refreshOffline] = true;
       return handler.next(
-        DioException(
-          requestOptions: req,
-          type: DioExceptionType.connectionError,
-          error: 'Token refresh got no answer',
-        ),
+        r == _Refresh.offline
+            ? DioException(
+                requestOptions: req,
+                type: DioExceptionType.connectionError,
+                error: 'Token refresh got no answer',
+              )
+            : DioException(
+                requestOptions: req,
+                type: DioExceptionType.badResponse,
+                response: Response(requestOptions: req, statusCode: status),
+                error: 'Token refresh failed on the server',
+              ),
       );
     }
     if (r == _Refresh.expired) {
@@ -162,6 +169,9 @@ class AuthInterceptor extends Interceptor {
       handler.resolve(await _dio.fetch(req));
     } on DioException catch (e) {
       handler.next(e);
+    } catch (_) {
+      // Storage could not be read: the request fails with its own 401.
+      handler.next(err);
     }
   }
 
@@ -174,9 +184,16 @@ class AuthInterceptor extends Interceptor {
   ///   portal's page or redirect, 404, 407, 408, 429, 5xx, JSON without a
   ///   token): the session is kept and the next request tries again. The
   ///   refresh token's expiry bounds how long this can last.
-  Future<_Refresh> _refresh() async {
-    final refresh = await _tokens.refresh;
-    if (refresh == null) return _Refresh.expired;
+  Future<(_Refresh, int)> _refresh() async {
+    final epoch = _tokens.epoch;
+    final String? refresh;
+    try {
+      refresh = await _tokens.refresh;
+    } catch (_) {
+      // Storage could not be read: not a server answer, so keep the session.
+      return (_Refresh.offline, 0);
+    }
+    if (refresh == null) return (_Refresh.expired, 0);
     if (jwtExpired(refresh)) return _signOut();
     try {
       final res = await _dio.post(
@@ -188,19 +205,29 @@ class AuthInterceptor extends Interceptor {
       final data = body['data'] is Map ? body['data'] as Map : body;
       final tokens = data['tokens'] is Map ? data['tokens'] as Map : data;
       final access = tokens['access'];
-      if (access is! String || access.isEmpty) return _Refresh.offline;
+      if (access is! String || access.isEmpty) {
+        return (_Refresh.server, res.statusCode ?? 0);
+      }
       final rotated = tokens['refresh'];
-      if (rotated != null && rotated is! String) return _Refresh.offline;
+      if (rotated != null && rotated is! String) {
+        return (_Refresh.server, res.statusCode ?? 0);
+      }
+      // Signed out (or in again) while this refresh ran: its tokens are stale.
+      if (_tokens.epoch != epoch) return (_Refresh.offline, 0);
       // Rotation: the server blacklists the old refresh token.
       await _tokens.save(access: access, refresh: rotated as String?);
-      return _Refresh.ok;
+      return (_Refresh.ok, 0);
     } on DioException catch (e) {
       if (isRefusal(e.response)) return _signOut();
-      return _Refresh.offline;
+      final status = e.response?.statusCode;
+      // No answer at all (connection, timeout, certificate) keeps its own
+      // message; a server answer that is not a token gets a server message.
+      if (status == null) return (_Refresh.offline, 0);
+      return (_Refresh.server, status);
     } catch (_) {
       // Not a server answer (e.g. a storage error): keep the session and let
       // the next request try again, instead of failing the shared refresh.
-      return _Refresh.offline;
+      return (_Refresh.offline, 0);
     }
   }
 
@@ -242,10 +269,15 @@ class AuthInterceptor extends Interceptor {
     }
   }
 
-  Future<_Refresh> _signOut() async {
-    await _tokens.clear();
-    return _Refresh.expired;
+  Future<(_Refresh, int)> _signOut() async {
+    try {
+      await _tokens.clear();
+    } catch (_) {
+      // Storage could not be cleared: still signed out here; the tokens go on
+      // the next clear.
+    }
+    return (_Refresh.expired, 0);
   }
 }
 
-enum _Refresh { ok, expired, offline }
+enum _Refresh { ok, expired, offline, server }

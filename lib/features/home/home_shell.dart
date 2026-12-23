@@ -19,7 +19,8 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
-  int _tab = 0;
+  /// Selected tab by its label, so a change of the tab list keeps the same tab.
+  String? _tabLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -91,7 +92,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         ),
       ),
     ];
-    final i = _tab.clamp(0, pages.length - 1);
+    var i = _tabLabel == null
+        ? 0
+        : pages.indexWhere((p) => p.$2.label == _tabLabel);
+    if (i < 0) i = 0;
 
     return Scaffold(
       body: IndexedStack(
@@ -108,7 +112,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         ),
         child: NavigationBar(
           selectedIndex: i,
-          onDestinationSelected: (v) => setState(() => _tab = v),
+          onDestinationSelected: (v) =>
+              setState(() => _tabLabel = pages[v].$2.label),
           destinations: [for (final p in pages) p.$2],
         ),
       ),

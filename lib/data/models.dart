@@ -1,6 +1,15 @@
 // Data shapes. Auth follows the live APK API; the rest follows
 // AQUA API Specification v1.1 section 12.
 
+import '../core/api_error.dart';
+
+/// A device uid is used in URLs: a missing one must not turn into "null".
+String _deviceUid(Object? v) {
+  final s = v == null ? '' : '$v';
+  if (s.isEmpty) throw ApiError('Device in the server reply has no uid.');
+  return s;
+}
+
 /// Server numbers may arrive as numbers or as numeric strings.
 int? _int(Object? v) => (v is num ? v : num.tryParse('${v ?? ''}'))?.toInt();
 
@@ -124,7 +133,7 @@ class SiteDevice {
   final String? type, name;
 
   factory SiteDevice.fromJson(Map j) => SiteDevice(
-    uid: '${j['uid']}',
+    uid: _deviceUid(j['uid']),
     cls: '${j['cls'] ?? ''}',
     type: j['type'] as String?,
     name: j['name'] as String?,
@@ -411,7 +420,7 @@ class DeviceInfo {
   final bool reporting;
 
   factory DeviceInfo.fromJson(Map j) => DeviceInfo(
-    uid: '${j['uid']}',
+    uid: _deviceUid(j['uid']),
     cls: '${j['cls'] ?? ''}',
     fw: j['fw'] as String?,
     online: j['online'] == true,

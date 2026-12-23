@@ -208,8 +208,9 @@ Uint8List labelBytes(GivenDevice g) {
   cmd([0x1B, 0x61, 1]); // centre
   cmd([0x1B, 0x45, 1]); // bold
   line('AQUA COMMUNICA');
-  // Large serial number; double width only when it still fits on one line.
-  cmd([0x1D, 0x21, serial.length * 2 <= labelColumns ? 0x11 : 0x01]);
+  // Large serial number; double width and height only when it still fits on
+  // one line (16 characters), else normal size.
+  cmd([0x1D, 0x21, serial.length <= labelColumns ~/ 2 ? 0x11 : 0x00]);
   line(serial);
   cmd([0x1D, 0x21, 0]);
   cmd([0x1B, 0x45, 0]);

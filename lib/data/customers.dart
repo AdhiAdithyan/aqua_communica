@@ -165,6 +165,17 @@ class CustomerUser {
   );
 }
 
+/// One bad site must not hide the customer's other sites: it is left out.
+CustomerSite? _siteOrNull(Object? s) {
+  try {
+    return CustomerSite.fromJson(s as Map);
+  } on ApiError {
+    return null;
+  } on TypeError {
+    return null;
+  }
+}
+
 class Customer {
   Customer({
     required this.id,
@@ -247,10 +258,7 @@ class Customer {
     email: '${j['email'] ?? ''}',
     phone: j['phone'] as String?,
     address: j['address'] as String?,
-    sites: [
-      for (final s in (j['sites'] as List? ?? const []))
-        CustomerSite.fromJson(s as Map),
-    ],
+    sites: [for (final s in (j['sites'] as List? ?? const [])) ?_siteOrNull(s)],
     users: [
       for (final u in (j['users'] as List? ?? const []))
         CustomerUser.fromJson(u as Map),
@@ -380,7 +388,7 @@ class HttpStaffApi implements StaffApi {
 
   @override
   Future<Customer> customer(String id) => _call(
-    () => _dio.get('$_p/customers/$id'),
+    () => _dio.get('$_p/customers/${Uri.encodeComponent(id)}'),
     (d) => Customer.fromJson(d as Map),
   );
 
@@ -398,7 +406,7 @@ class HttpStaffApi implements StaffApi {
     TankInfo tank = const TankInfo(),
   }) => _call(
     () => _dio.post(
-      '$_p/customers/$customerId/sites',
+      '$_p/customers/${Uri.encodeComponent(customerId)}/sites',
       // The server requires the tank on a new site.
       data: {'name': name, 'location': ?location, 'tank': tank.toJson()},
     ),
@@ -413,7 +421,7 @@ class HttpStaffApi implements StaffApi {
     required TankInfo tank,
   }) => _call(
     () => _dio.patch(
-      '$_p/sites/$siteId',
+      '$_p/sites/${Uri.encodeComponent(siteId)}',
       data: {'name': name, 'location': location, 'tank': tank.toJson()},
     ),
     (d) => CustomerSite.fromJson(d as Map),
@@ -435,7 +443,7 @@ class HttpStaffApi implements StaffApi {
     required String deviceType,
   }) => _call(
     () => _dio.post(
-      '$_p/sites/$siteId/devices',
+      '$_p/sites/${Uri.encodeComponent(siteId)}/devices',
       data: {'serial_number': serialNumber, 'device_type': deviceType},
     ),
     (d) => SiteDevice.fromJson(d as Map),
@@ -449,7 +457,7 @@ class HttpStaffApi implements StaffApi {
     required String deviceType,
   }) => _call(
     () => _dio.put(
-      '$_p/sites/$siteId/devices/$uid',
+      '$_p/sites/${Uri.encodeComponent(siteId)}/devices/${Uri.encodeComponent(uid)}',
       data: {'serial_number': serialNumber, 'device_type': deviceType},
     ),
     (d) => SiteDevice.fromJson(d as Map),
@@ -457,17 +465,27 @@ class HttpStaffApi implements StaffApi {
 
   @override
   Future<SiteDevice> shareDevice(String siteId, String uid) => _call(
-    () => _dio.post('$_p/sites/$siteId/devices', data: {'uid': uid}),
+    () => _dio.post(
+      '$_p/sites/${Uri.encodeComponent(siteId)}/devices',
+      data: {'uid': uid},
+    ),
     (d) => SiteDevice.fromJson(d as Map),
   );
 
   @override
-  Future<void> removeDevice(String siteId, String uid) =>
-      _call(() => _dio.delete('$_p/sites/$siteId/devices/$uid'), (_) {});
+  Future<void> removeDevice(String siteId, String uid) => _call(
+    () => _dio.delete(
+      '$_p/sites/${Uri.encodeComponent(siteId)}/devices/${Uri.encodeComponent(uid)}',
+    ),
+    (_) {},
+  );
 
   @override
   Future<SiteSettings> saveSettings(String siteId, SiteSettings s) => _call(
-    () => _dio.put('$_p/sites/$siteId/settings', data: s.toJson()),
+    () => _dio.put(
+      '$_p/sites/${Uri.encodeComponent(siteId)}/settings',
+      data: s.toJson(),
+    ),
     (d) => SiteSettings.fromJson(d as Map),
   );
 
@@ -479,7 +497,7 @@ class HttpStaffApi implements StaffApi {
     String lastName = '',
   }) => _call(
     () => _dio.post(
-      '$_p/customers/$customerId/users',
+      '$_p/customers/${Uri.encodeComponent(customerId)}/users',
       data: {'email': email, 'first_name': firstName, 'last_name': lastName},
     ),
     (d) => CustomerUser.fromJson(d as Map),
@@ -487,7 +505,9 @@ class HttpStaffApi implements StaffApi {
 
   @override
   Future<void> removeUser(String customerId, int userId) => _call(
-    () => _dio.delete('$_p/customers/$customerId/users/$userId'),
+    () => _dio.delete(
+      '$_p/customers/${Uri.encodeComponent(customerId)}/users/$userId',
+    ),
     (_) {},
   );
 
@@ -498,7 +518,7 @@ class HttpStaffApi implements StaffApi {
     required String idempotencyKey,
   }) => _call(
     () => _dio.post(
-      '$_p/customers/$customerId/transfer-ownership',
+      '$_p/customers/${Uri.encodeComponent(customerId)}/transfer-ownership',
       data: owner.toJson(),
       options: Options(headers: {'Idempotency-Key': idempotencyKey}),
     ),

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform;
+    show defaultTargetPlatform, kReleaseMode, TargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -25,9 +25,9 @@ const appLicenseConfig = SilLicenseConfig(
   // HTTP is the only way to reach it: HTTP fallback stays for QA only. LIVE is
   // HTTPS only, so the license answer cannot be read or changed on the network.
   // No password or token is ever sent there, and the address it returns is
-  // not used.
-  allowHttpFallback: !AppConfig.licenseLive,
-  httpFallbackOnCertificateError: !AppConfig.licenseLive,
+  // not used. Release builds never fall back, not even for QA.
+  allowHttpFallback: !AppConfig.licenseLive && !kReleaseMode,
+  httpFallbackOnCertificateError: !AppConfig.licenseLive && !kReleaseMode,
   connectTimeout: Duration(seconds: 12),
   receiveTimeout: Duration(seconds: 12),
 );
@@ -198,19 +198,28 @@ final licenseClockProvider = Provider<DateTime Function()>(
 /// hand could keep an expired license alive. iOS does not tell; assume yes.
 final autoTimeProvider = Provider<Future<bool> Function()>(
   (ref) => () async {
-    try {
-      final on = await _deviceChannel
-          .invokeMethod<bool>('isAutoTimeEnabled')
-          .timeout(const Duration(seconds: 2));
-      return on ?? true;
-    } on MissingPluginException {
-      return true; // not available here (iOS)
-    } on TimeoutException {
-      return false; // no answer in time: not shown to be automatic
-    } catch (_) {
-      return defaultTargetPlatform == TargetPlatform.iOS;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final on = await _deviceChannel
+            .invokeMethod<bool>('isAutoTimeEnabled')
+            .timeout(const Duration(seconds: 2));
+        return on ?? true;
+      } on MissingPluginException {
+        return true; // not available here (iOS)
+      } on TimeoutException {
+        continue; // no answer in time: unknown, so ask once more
+      } catch (_) {
+        return defaultTargetPlatform == TargetPlatform.iOS;
+      }
     }
+    return true; // still no answer: unknown, so not blocked
   },
+);
+
+/// Whether [autoTimeProvider] can really tell (false on iOS, where it cannot).
+/// Without that check the server decides the license on every start.
+final autoTimeCheckedProvider = Provider<bool>(
+  (ref) => defaultTargetPlatform != TargetPlatform.iOS,
 );
 
 /// `2026-09-30 00:00:00` or `2026-09-30`, as a calendar day. Null when
@@ -310,6 +319,26 @@ class LicenseNotifier extends Notifier<LicenseState> {
       if (state is! LicenseRequired) _set(LicenseRequired(customerId: id));
       return;
     }
+    if (!ref.read(autoTimeCheckedProvider)) {
+      // No automatic-date check on this phone: a clock set back would keep an
+      // expired license alive, so the server decides on every start.
+      final r = await _ask(info.customerId);
+      if (!ref.mounted) return;
+      if (r.valid) {
+        await _accept(info.customerId, r);
+        return;
+      }
+      _midnight?.cancel();
+      _set(
+        LicenseRequired(
+          customerId: info.customerId,
+          message:
+              r.message ??
+              'The license could not be checked. Please try again.',
+        ),
+      );
+      return;
+    }
     final expiry = parseLicenseDate(info.licenseActiveTo);
     final now = ref.read(licenseClockProvider)();
     if (expiry == null || licenseDaysLeft(now, expiry) < 0) {
@@ -351,7 +380,12 @@ class LicenseNotifier extends Notifier<LicenseState> {
     }
     final message = r.message ?? 'The license could not be checked.';
     if (!_refused(r)) return message;
-    await _store.clearLicense();
+    try {
+      await _store.clearLicense();
+    } catch (_) {
+      // The stored license stays, but the app is closed now and the server is
+      // asked again on the next start.
+    }
     _midnight?.cancel();
     _set(LicenseRequired(customerId: id, message: message));
     return null;

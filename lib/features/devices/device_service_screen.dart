@@ -115,6 +115,12 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   }
 
   void _startOver() => setState(() {
+    // A write that may have landed keeps its guard (see [_pick]) until the
+    // replacement is finished: the device it went to may hold the old serial.
+    if (_replaceDone) {
+      _sent = false;
+      _sentTo = null;
+    }
     _serial.clear();
     _registered = null;
     _cleared = null;
@@ -122,8 +128,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     _device = null;
     _given = null;
     _saveProblem = null;
-    _resetDone = _oldCleared = _replaceDone = _sent = false;
-    _sentTo = null;
+    _resetDone = _oldCleared = _replaceDone = false;
     _error = null;
   });
 
