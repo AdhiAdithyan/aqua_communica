@@ -436,6 +436,12 @@ abstract class _FormDialogState<T extends ConsumerStatefulWidget>
       if (mounted) Navigator.pop(context, true);
     } on ApiError catch (e) {
       if (!mounted) return;
+      // No connection or no answer in time: the server may have saved the
+      // row, so it is not an error to show. Close and refresh instead.
+      if (e.offline) {
+        _unconfirmed();
+        return;
+      }
       setState(
         () => error = e.fieldErrors.isEmpty
             ? e.message
@@ -444,19 +450,23 @@ abstract class _FormDialogState<T extends ConsumerStatefulWidget>
     } catch (_) {
       // Not an API answer: the server may have saved. Close and let the
       // screen refresh, so a retry does not save the change twice.
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not confirm the save. The list is refreshed; check it before saving again.',
-            ),
-          ),
-        );
-        Navigator.pop(context, true);
-      }
+      if (mounted) _unconfirmed();
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  /// The save may or may not have reached the server: say so, close, and let
+  /// the caller refresh the list. Never offer to save again from here.
+  void _unconfirmed() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Could not confirm the save. The list is refreshed; check it before saving again.',
+        ),
+      ),
+    );
+    Navigator.pop(context, true);
   }
 
   // While saving, the dialog cannot be closed (barrier or Back): the result
