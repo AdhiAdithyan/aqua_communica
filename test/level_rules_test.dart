@@ -100,6 +100,6 @@ void main() {
     expect(resultText(4), 'Security check failed, try again');
     expect(resultText(5), 'Security check failed, try again');
     expect(resultText(6), 'Pump is not running');
-    expect(resultText(11), 'Command expired');
+    expect(resultText(11), 'Command expired, or the device clock is not set');
   });
 }

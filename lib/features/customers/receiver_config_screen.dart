@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ble/rx_config.dart';
+import '../../ble/rx_frames.dart';
 import '../../ble/rx_link.dart';
 import '../../ble/rx_profile.dart';
 import '../../core/result_texts.dart';
@@ -289,15 +290,9 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
           _limitResult =
               'Restarting the receiver. Wait a few seconds, then reconnect '
               'to read the active limit.';
-        } else if (res.result == 3) {
-          // BUSY on a restart means a pump pattern or an update is running.
-          _limitOk = false;
-          _limitResult =
-              'The pump is running. Restart when it is idle. The stored '
-              'limit stays pending until then.';
         } else {
           _limitOk = false;
-          _limitResult = resultText(res.result);
+          _limitResult = resultText(res.result, cmd: RxCmd.restart);
         }
       });
     } catch (e) {
