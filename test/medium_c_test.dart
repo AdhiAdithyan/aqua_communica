@@ -1,4 +1,5 @@
 import 'package:aqua_communica/app.dart';
+import 'package:aqua_communica/core/api_error.dart';
 import 'package:aqua_communica/core/config.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
 import 'package:aqua_communica/data/customers.dart';
@@ -14,6 +15,23 @@ import 'licensed.dart';
 
 /// A save that fails with something other than an ApiError (the server may
 /// still have stored it).
+/// A save that gets no answer in time: an offline ApiError, not a reply.
+class _SaveOffline extends FakeStaffApi {
+  _SaveOffline() : super(delay: Duration.zero);
+  int userCalls = 0;
+
+  @override
+  Future<CustomerUser> addUser(
+    String customerId, {
+    required String email,
+    required String firstName,
+    String lastName = '',
+  }) {
+    userCalls++;
+    throw ApiError('No connection to the server.', offline: true);
+  }
+}
+
 class _SaveThrows extends FakeStaffApi {
   _SaveThrows() : super(delay: Duration.zero);
   int userCalls = 0;
@@ -87,6 +105,22 @@ void main() {
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 6));
     }
+
+    testWidgets('add family member offline closes, never shows a retry error', (
+      t,
+    ) async {
+      final staff = _SaveOffline();
+      await boot(t, staff);
+      await tap(t, find.text('Joseph Varghese'));
+      await tap(t, find.byKey(const Key('addUser')));
+      await t.enterText(find.byKey(const Key('userFirst')), 'Mary');
+      await t.enterText(find.byKey(const Key('userEmail')), 'mary@example.in');
+      await tap(t, find.byKey(const Key('dialogSave')));
+      expect(staff.userCalls, 1);
+      expect(find.textContaining('Could not confirm the save'), findsOneWidget);
+      expect(find.byKey(const Key('userFirst')), findsNothing);
+      await done(t);
+    });
 
     testWidgets('add family member shows a message and closes', (t) async {
       final staff = _SaveThrows();
