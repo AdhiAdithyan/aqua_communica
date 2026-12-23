@@ -1,0 +1,53 @@
+// A-6: texts for the server's pump and Bluetooth error codes.
+import 'package:aqua_communica/core/api_error.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+ApiError parseCode(int status, String code, String serverMessage) {
+  final o = RequestOptions(path: '/x');
+  return ApiError.fromDio(
+    DioException(
+      requestOptions: o,
+      type: DioExceptionType.badResponse,
+      response: Response(
+        requestOptions: o,
+        statusCode: status,
+        data: {'success': false, 'message': serverMessage, 'code': code},
+      ),
+    ),
+  );
+}
+
+void main() {
+  const cases = {
+    'receiver_offline': 'The Receiver is not connected to the server. Use Bluetooth next to it.',
+    'pump_command_not_sent': 'The command could not be sent. Try again.',
+    'pump_control_disabled':
+        'Pump control over the internet is not available yet.',
+    'profile_transmitter_mismatch':
+        'This receiver follows another transmitter. Check its profile.',
+    'pump_limit_out_of_range':
+        'Change the run limit in the site settings first.',
+    'ble_signing_disabled':
+        'Bluetooth control is not available on this server yet.',
+    'receiver_not_on_site': 'This receiver is not on your sites.',
+  };
+
+  for (final c in cases.entries) {
+    test('${c.key} shows the app text and keeps its code', () {
+      final e = parseCode(409, c.key, 'server text');
+      expect(e.display, c.value);
+      expect(e.code, c.key);
+    });
+  }
+
+  test('an unknown code keeps the server message', () {
+    final e = parseCode(409, 'something_new', 'Server says so.');
+    expect(e.display, 'Server says so.');
+  });
+
+  test('a 409 device conflict without a code keeps its message', () {
+    final e = parseCode(409, '', 'Device is assigned to a site.');
+    expect(e.display, 'Device is assigned to a site.');
+  });
+}

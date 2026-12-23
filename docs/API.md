@@ -457,7 +457,7 @@ The app checks the Receiver's AQRA read-back (mode [10], pulse [11]) against wha
 
 **200:** `{"frame": "…", "autoStopMin": 45, "generation": 8}`: `frame` is the signed 64-byte AQRP frame (128 hex characters), written unchanged to characteristic 843c0004. `autoStopMin` is the limit the server signed.
 
-**Errors:** 400 `profile` or `challenge` not valid; 403; 404; 409 `receiver_not_on_site`, `profile_transmitter_mismatch`, `pump_limit_out_of_range` (a stored site value above 60: change it first); 503 `ble_signing_disabled`.
+**Errors:** 400 `profile` or `challenge` not valid; 403; 404; 409 `receiver_not_on_site`, `profile_transmitter_mismatch`, `pump_limit_out_of_range` (a stored site value above 60: change it first); 503 `ble_signing_disabled`. The app shows its own text for these codes (`_codeTexts` in `lib/core/api_error.dart`, from the A-6 table): the server message is kept for any other code.
 
 **App flow** (`lib/ble/rx_profile.dart`, `runRxProfile`): read STATUS (challenge) and the Profile → this call → check the frame (`AQRP`, Receiver UID) → write it to 843c0004 → wait for the RESULT with command `0x10`: `0` stored, `9` refused, `10` could not store, `4`/`5` a moved challenge (signed again once). A `0` is success: the profile read still shows the **active** limit until a restart, so no read-back is compared. The limit becomes active after a restart.
 
