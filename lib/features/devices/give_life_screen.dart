@@ -154,9 +154,14 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         // the details read before it, so the server still deletes that number.
         setState(() => _previous = held ?? seen);
         if (held != null) {
-          final replaced = await _wasReplaced(held, device);
+          final (replaced, refusal) = await _heldState(held, device);
           if (!mounted) return;
           setState(() => _replaced = replaced);
+          if (!replaced && refusal != null) {
+            // The server would refuse the new number: clear nothing.
+            setState(() => _error = refusal);
+            return;
+          }
           if (replaced || seen == null || !held.matches(seen)) {
             if (!replaced && seen != null && mounted) {
               setState(
@@ -354,17 +359,24 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
     }
   }
 
-  /// Asks the server whether another device took over the number [held] by
-  /// [device]. Fails when the server cannot say: then nothing is changed.
-  Future<bool> _wasReplaced(CreatedDevice held, NearbyDevice device) async {
+  /// Asks the server about the number [held] by [device]: whether another
+  /// device took it over, and whether the server allows a new number for it.
+  /// Fails when the server cannot say: then nothing is changed.
+  Future<(bool replaced, String? refusal)> _heldState(
+    CreatedDevice held,
+    NearbyDevice device,
+  ) async {
     try {
       final registered = await ref
           .read(authRepositoryProvider)
           .deviceDetails(held.serialNumber);
-      return registered.isReplaced(device.address);
+      return (
+        registered.isReplaced(device.address),
+        registered.recreateRefusal,
+      );
     } on ApiError catch (e) {
       // Not registered any more: no other device uses the number.
-      if (e.status == 404) return false;
+      if (e.status == 404) return (false, null);
       rethrow;
     }
   }

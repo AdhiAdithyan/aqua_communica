@@ -348,7 +348,9 @@ class _InfoCard extends ConsumerWidget {
                           d.online ? Icons.wifi : Icons.wifi_off,
                           d.online ? Tone.success : Tone.neutral,
                           Text(d.online ? 'Online' : 'Offline'),
-                          subtitle: !d.online && d.lastSeen != null
+                          subtitle: d.warningText != null
+                              ? Text(d.warningText!)
+                              : !d.online && d.lastSeen != null
                               ? Text('Last seen ${ago(d.lastSeen!)}')
                               : null,
                           trailing: Text('${d.cls} ${d.uid}'),

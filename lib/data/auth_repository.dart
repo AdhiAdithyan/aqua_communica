@@ -435,6 +435,8 @@ class HttpAuthRepository implements AuthRepository {
       assigned: d['assigned'] == true,
       tankLinked: d['tank_linked'] == true,
       canReset: d['can_reset'] != false,
+      canRecreate: d['can_recreate'] != false,
+      recreateProblem: d['recreate_problem'] as String?,
       configurable: configurable,
       configureMessage: configurable
           ? null
