@@ -23,6 +23,8 @@ class SitesScreen extends ConsumerWidget {
           return ref.refresh(sitesProvider.future);
         },
         child: sites.when(
+          // A failed refresh keeps the last list on screen.
+          skipError: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => ListView(
             children: [
@@ -31,8 +33,9 @@ class SitesScreen extends ConsumerWidget {
           ),
           data: (list) => list.isEmpty
               ? ListView(
-                  children: const [
-                    Padding(
+                  children: [
+                    if (sites.hasError) const OfflineNote(),
+                    const Padding(
                       padding: EdgeInsets.all(32),
                       child: Text(
                         'No tanks yet. Ask your installer to add your devices.',
