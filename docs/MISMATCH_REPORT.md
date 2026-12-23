@@ -1,31 +1,34 @@
 # AQUA COMMUNICA: server and mobile mismatch report
 
-**Date:** 2026-12-23 (update 2)
+**Date:** 2026-12-23 (update 3)
 **Server code:** `Backend.zip` (file time 2026-12-23 11:01)
-**Mobile app:** `aqua_communica`, branch `main` at `189fd18`
+**Mobile app:** `aqua_communica`, branch `main` at `6008f55`
 **Method:** Static comparison of server routes, views, serializers and models with the app's HTTP calls, JSON parsing, enums, role rules and UI. The live server was not called. Product specification v1.1 was not in the zip; spec-dependent items are marked.
 
 ---
 
 ## 1. Summary
 
-| ID  | Title                                                        | Owner   | Severity | Status                               |
-| --- | ------------------------------------------------------------ | ------- | -------- | ------------------------------------ |
-| S-1 | Offline-alert delay now drives COMM_LOSS                     | Server  | High     | Resolved (verify, see S-1)           |
-| S-2 | Pump run limit stored but not enforced                       | Server  | High     | Open (documented as not enforced)    |
-| S-3 | Receiver always reports offline                              | Server  | Medium   | Partly resolved (repeaters fixed)    |
-| S-4 | Pump phase and time left never reported                      | Server  | Medium   | Open (documented as unknown)         |
-| S-5 | Pump controller device type                                  | Product | Medium   | Decided: not a product (confirm)     |
-| S-6 | Repeater FR#1/FR#2 names rejected outside assign and replace | Server  | Low      | Resolved                             |
-| S-7 | Unused server routes                                         | Server  | Low      | Partly resolved                      |
-| M-1 | Offline-delay help text says "not yet used"                  | Mobile  | Low      | Open (stale text)                    |
-| M-2 | Repeater FR#1/FR#2 labels in mobile device type map          | Mobile  | Low      | Open (display only)                  |
-| M-3 | Receiver shown as "Offline" instead of "not reported"        | Mobile  | Medium   | Open (new; needs server `reporting`) |
-| R-1 | Repeater FR#1/FR#2 sent as `repeater` by app                 | Mobile  | -        | Resolved, PR #45                     |
-| R-2 | `pump_controller` removed from app                           | Mobile  | -        | Resolved, PR #45, #46                |
-| R-3 | Add-site omitted tank (server requires it)                   | Mobile  | -        | Resolved, PR #45                     |
-| R-4 | `DEVICE_OFFLINE` and `LOW_BATTERY` labels removed from app   | Mobile  | -        | Resolved, PR #46                     |
-| R-5 | Docs described pump controller and removed alert types       | Docs    | -        | Resolved, PR #47                     |
+| ID  | Title                                                             | Owner   | Severity | Status                            |
+| --- | ----------------------------------------------------------------- | ------- | -------- | --------------------------------- |
+| S-1 | Offline-alert delay now drives COMM_LOSS                          | Server  | High     | Resolved (verify, see S-1)        |
+| S-2 | Pump run limit stored but not enforced                            | Server  | High     | Open (documented as not enforced) |
+| S-3 | Receiver always reports offline                                   | Server  | Medium   | Partly resolved (repeaters fixed) |
+| S-4 | Pump phase and time left never reported                           | Server  | Medium   | Open (documented as unknown)      |
+| S-5 | Pump controller device type                                       | Product | Medium   | Decided: not a product (confirm)  |
+| S-6 | Repeater FR#1/FR#2 names rejected outside assign and replace      | Server  | Low      | Resolved                          |
+| S-7 | Unused server routes                                              | Server  | Low      | Partly resolved                   |
+| M-1 | Offline-delay help text says "not yet used"                       | Mobile  | Low      | Resolved, PR #50                  |
+| M-2 | Repeater FR#1/FR#2 labels in mobile device type map               | Mobile  | Low      | Resolved, PR #50                  |
+| M-3 | Receiver shown as "Offline" instead of "not reported"             | Mobile  | Medium   | Resolved, PR #50                  |
+| R-1 | Repeater FR#1/FR#2 sent as `repeater` by app                      | Mobile  | -        | Resolved, PR #45                  |
+| R-2 | `pump_controller` removed from app                                | Mobile  | -        | Resolved, PR #45, #46             |
+| R-3 | Add-site omitted tank (server requires it)                        | Mobile  | -        | Resolved, PR #45                  |
+| R-4 | `DEVICE_OFFLINE` and `LOW_BATTERY` labels removed from app        | Mobile  | -        | Resolved, PR #46                  |
+| R-5 | Docs described pump controller and removed alert types            | Docs    | -        | Resolved, PR #47                  |
+| R-6 | Offline-delay help text said the server did not use it            | Mobile  | -        | Resolved, PR #50                  |
+| R-7 | Repeater FR#1/FR#2 labels presented as server types               | Mobile  | -        | Resolved, PR #50                  |
+| R-8 | Receiver shown as "Offline" although server does not get its data | Mobile  | -        | Resolved, PR #50                  |
 
 ---
 
@@ -73,19 +76,19 @@
 
 ## 3. Mobile app issues
 
-### M-1: Offline-delay help text is stale (low)
+### M-1: Offline-delay help text is stale (low, resolved PR #50)
 
 - **Where:** `lib/data/customers.dart` line 27 says "Saved on the server; not yet used there (the server uses a fixed 10 min)."
 - **Mismatch:** The server now uses `offlineAlertMin` for the COMM_LOSS alert (S-1).
 - **Expected fix:** Replace the comment with "Delay before the no-data alert, 10–120 min." Pump run limit text (line 21) stays as is until S-2 is decided.
 
-### M-2: Repeater FR#1/FR#2 labels (low)
+### M-2: Repeater FR#1/FR#2 labels (low, resolved PR #50)
 
 - **Where:** `lib/data/auth_repository.dart` lines 151–158 (`deviceTypes`).
 - **Mismatch:** The server never returns these names. They are display labels only; the app sends `repeater` (R-1).
 - **Expected fix:** Keep labels and add a comment that the server type is `repeater`, or remove them if no screen needs them.
 
-### M-3: Receiver shown as "Offline" (medium, new)
+### M-3: Receiver shown as "Offline" (medium, resolved PR #50)
 
 - **Where:** `lib/features/tank/tank_detail_screen.dart` lines 335–339 show "Online" or "Offline" from `d.online`. `lib/data/models.dart` `DeviceInfo.fromJson` does not read `reporting`.
 - **Mismatch:** For a Receiver the server now sends `reporting: false`. The app still shows "Offline" as if the device had failed.
@@ -102,6 +105,9 @@
 | R-3 | App omitted `tank` on add-site; server requires it                          | App always sends `tank` (PR #45)                            |
 | R-4 | App showed `DEVICE_OFFLINE` and `LOW_BATTERY` labels the server never sends | Removed (PR #46)                                            |
 | R-5 | Docs described pump controller and removed alert types                      | Updated (PR #47)                                            |
+| R-6 | Offline-delay help text said the server did not use it                      | Resolved in app (PR #50)                                    |
+| R-7 | Repeater FR#1/FR#2 labels presented as server types                         | Labelled as display names (PR #50)                          |
+| R-8 | Receiver shown as "Offline" although server does not get its data           | Shows "Not reported" when `reporting` is false (PR #50)     |
 
 ---
 
@@ -126,5 +132,5 @@
 
 - Static review only. No requests were sent to a live server. Run `test/live_server_test.dart` against the server to confirm read paths.
 - Product specification v1.1 was not available. S-1 (alert timing), S-2, S-4, S-5 depend on it.
-- The Flutter suite (272 tests) passes on `main`, but it uses the fake API and does not test the server.
+- The Flutter suite passes on `main`, but it uses the fake API and does not test the server.
 - Server code is taken from the zip at 11:01. Server tests were not run.
