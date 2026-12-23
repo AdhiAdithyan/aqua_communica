@@ -245,7 +245,7 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 
 **200.** Safe to repeat: the app calls it again when the answer was lost.
 
-### `POST /AQUACOMMUNICA/apk/device-registration-status/`
+### `POST /AQUACOMMUNICA/apk/device-registration-status/` *(route on the server; not yet verified against the app)*
 **Use:** Give Life, after the device has its details. The app reports `success` once the read-back matches. It reports `fail` only for a number the device never took (it still holds nothing): the server then deletes that device row, so the number is dead. Bearer token, production only.
 | Parameter             | Type   | Required | Notes                                 |
 | --------------------- | ------ | -------- | ------------------------------------- |
@@ -791,7 +791,7 @@ Tabs: Register, Nearby, Account. The Register tab has Give Life To Device, Reset
 | Give Life: new number                  | `POST apk/create-device/` [3]; or `POST apk/recreate-device/` after a change is confirmed [3] (route on the server) |
 | Reset Device                           | `POST apk/device-details/` [3] (route on the server); `POST apk/reset-device/` [3] (route on the server)                        |
 | Replace device                         | `POST apk/device-details/` [3] (route on the server); `POST apk/replace-device/` [3] (route on the server)                      |
-| Give Life: report the result           | `POST apk/device-registration-status/` [3]                                                              |
+| Give Life: report the result           | `POST apk/device-registration-status/` [3] (route on the server; not yet verified against the app)                 |
 | Completed devices, print label, export | No server call. Stored and printed on the phone                                                         |
 | Nearby                                 | Bluetooth scan only. Production cannot open a Receiver, so no `ble-command`                             |
 | Account: log out                       | `apk/logout/` [2]                                                                                       |
