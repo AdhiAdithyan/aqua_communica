@@ -112,6 +112,13 @@ void main() {
     await run('SN-TX-9');
   });
 
+  test('a save with no answer counts once it is on the site', () async {
+    saveError = ApiError('No answer in time.', offline: true);
+    await expectLater(run('SN-TX-11'), throwsA(isA<ApiError>()));
+    saved = true;
+    await run('SN-TX-11');
+  });
+
   test('the missing Bluetooth command never confirms a device', () async {
     const d = FreeDevice(serialNumber: 'A', encryptedUuid: 'v1');
     expect(
