@@ -71,6 +71,15 @@ class FakeAquaApi implements AquaApi {
     return {for (final c in s.demoAccountSites) c.siteId};
   }
 
+  /// A site outside the signed-in demo customer's scope is "not found", as on
+  /// the server.
+  void _inScope(String siteId) {
+    final scope = _scope;
+    if (scope != null && !scope.contains(siteId)) {
+      throw ApiError('Site not found', status: 404);
+    }
+  }
+
   late final Map<String, _FakeTank> _tanks;
   late final List<Map<String, dynamic>> _alerts;
   final _cmds = <String, _FakeCmd>{};
@@ -114,7 +123,7 @@ class FakeAquaApi implements AquaApi {
   ];
 
   String _siteOfRx(String rx) {
-      // With staff data, it is the source of truth: a Receiver replaced or
+    // With staff data, it is the source of truth: a Receiver replaced or
     // removed there must not keep taking commands from the hard-coded sites.
     final s = staff;
     if (s != null) {
@@ -163,6 +172,7 @@ class FakeAquaApi implements AquaApi {
   @override
   Future<TankLevel> level(String siteId) async {
     await _lag();
+    _inScope(siteId);
     final t = _tank(siteId);
     t.tick(_now());
     return TankLevel.fromJson(t.toJson(_now()));
@@ -236,6 +246,7 @@ class FakeAquaApi implements AquaApi {
       (x) => x['id'] == id,
       orElse: () => throw ApiError('Alert not found', status: 404),
     );
+    _inScope('${a['siteId']}');
     a['ackAt'] = _now().toIso8601String();
     a['ackBy'] = 'me';
     if (note != null && note.isNotEmpty) a['note'] = note;
@@ -250,7 +261,9 @@ class FakeAquaApi implements AquaApi {
     await _lag();
     final existing = _byKey[idempotencyKey];
     if (existing != null) return existing;
-    final t = _tank(_siteOfRx(rxUid));
+    final site = _siteOfRx(rxUid);
+    _inScope(site);
+    final t = _tank(site);
     final id = 'C${++_seq}';
     _byKey[idempotencyKey] = id;
     _cmds[id] = _FakeCmd(_now(), t.apply(cmd, _now()));
