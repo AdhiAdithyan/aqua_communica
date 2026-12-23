@@ -175,6 +175,7 @@ class FakeAquaApi implements AquaApi {
       },
       'fw': '1.1.0',
       'online': !offline,
+      'reporting': !uid.startsWith('5'),
       'lastSeen': _now()
           .subtract(Duration(seconds: offline ? 900 : 20))
           .toIso8601String(),
