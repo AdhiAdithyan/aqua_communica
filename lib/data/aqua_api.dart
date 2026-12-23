@@ -63,6 +63,10 @@ class HttpAquaApi implements AquaApi {
       throw ApiError.fromDio(e);
     } on FormatException {
       throw ApiError('Server returned a bad response.');
+    } on TypeError {
+      // A reply of the wrong shape (e.g. HTML from a captive portal, or a
+      // missing field): an ApiError, so the caller can tell it from a crash.
+      throw ApiError('Server returned a bad response.');
     }
   }
 
