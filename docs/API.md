@@ -403,19 +403,23 @@ Used by the tank screen's Start pump and Stop pump, for staff and customers (`ca
 ### Result codes
 Shared with the Bluetooth AQRA frame (`lib/core/result_texts.dart`):
 
-| Code | Text                             |
-| ---- | -------------------------------- |
-| 0    | OK                               |
-| 1    | No fresh level data              |
-| 2    | Tank is full                     |
-| 3    | Pump is in stop hold, try later  |
-| 4, 5 | Security check failed, try again |
-| 6    | Pump is not running              |
-| 7    | Command was not understood       |
-| 8    | Wrong receiver                   |
-| 9    | Invalid settings                 |
-| 10   | Could not save                   |
-| 11   | Command expired                  |
+| Code | Text                                                                 |
+| ---- | -------------------------------------------------------------------- |
+| 0    | OK                                                                   |
+| 1    | No fresh level data                                                  |
+| 2    | Tank is full                                                         |
+| 3    | Pump is in stop hold, try later (pump start or stop). For a restart (command 48): The pump is running. Restart when it is idle. |
+| 4, 5 | Security check failed, try again                                     |
+| 6    | Pump is not running                                                  |
+| 7    | Command was not understood                                           |
+| 8    | Wrong receiver                                                       |
+| 9    | Invalid settings                                                     |
+| 10   | Could not save                                                       |
+| 11   | Command expired, or the device clock is not set                      |
+| 12   | This receiver or gateway does not support that command.              |
+| 13   | The command values are not accepted.                                 |
+
+Code 3 depends on the command: `resultText(code, cmd:)` in `lib/core/result_texts.dart` picks the text.
 
 ---
 
