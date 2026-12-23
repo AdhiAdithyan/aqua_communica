@@ -260,9 +260,10 @@ class _EditSiteDialogState extends ConsumerState<_EditSiteDialog> {
         return;
       }
       setState(() => _error = _apiText(e));
-    } catch (_) {
-      // Not an API answer: the server may have saved. Close and let the
-      // screen refresh, so a retry does not save the change twice.
+    } catch (e, s) {
+      // Not an API answer: the server may have saved. Report it, then close
+      // and let the screen refresh, so a retry does not save the change twice.
+      reportUnexpected(e, s);
       if (mounted) _unconfirmed();
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -590,8 +591,9 @@ class _ShareDialogState extends ConsumerState<_ShareDialog> {
         return;
       }
       setState(() => _error = _apiText(e));
-    } catch (_) {
-      // Not an API answer: the share may have been saved. Close and refresh.
+    } catch (e, s) {
+      // Not an API answer: the share may have been saved. Report it, then close and refresh.
+      reportUnexpected(e, s);
       if (mounted) _unconfirmed();
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -773,9 +775,10 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
               : _apiText(e),
         );
       }
-    } catch (_) {
+    } catch (e, s) {
       // Not a known answer: nothing more is known, so say so and let the
       // user check before trying again.
+      reportUnexpected(e, s);
       if (mounted) {
         setState(() => _error = 'Something went wrong. Please try again.');
       }

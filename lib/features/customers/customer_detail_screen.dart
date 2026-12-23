@@ -501,9 +501,10 @@ abstract class _FormDialogState<T extends ConsumerStatefulWidget>
             ? e.message
             : e.fieldErrors.values.expand((v) => v).join(' '),
       );
-    } catch (_) {
-      // Not an API answer: the server may have saved. Close and let the
-      // screen refresh, so a retry does not save the change twice.
+    } catch (e, s) {
+      // Not an API answer: the server may have saved. Report it, then close
+      // and let the screen refresh, so a retry does not save the change twice.
+      reportUnexpected(e, s);
       if (mounted) _unconfirmed();
     } finally {
       if (mounted) setState(() => busy = false);

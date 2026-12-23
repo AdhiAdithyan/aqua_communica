@@ -841,3 +841,10 @@ class StatCell extends StatelessWidget {
     ],
   );
 }
+
+/// A failure that is not an API answer is a bug or a broken reply. It is
+/// reported (debug console, crash reporting) so it is not swallowed. The
+/// screen still treats the save as unconfirmed: it may have reached the server.
+void reportUnexpected(Object e, StackTrace s) => FlutterError.reportError(
+  FlutterErrorDetails(exception: e, stack: s, library: 'aqua communica'),
+);
