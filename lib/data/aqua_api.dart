@@ -38,6 +38,16 @@ abstract class AquaApi {
     required List<int> challenge,
     required String idempotencyKey,
   });
+
+  /// POST /devices/{rxUid}/ble-profile {profile, challenge} -> {frame, autoStopMin}:
+  /// a signed 64-byte AQRP frame that writes the site's saved run limit into
+  /// the Receiver's profile. The server signs; the app holds no key.
+  Future<(List<int>, int)> bleProfileFrame(
+    String rxUid, {
+    required String profile,
+    required String challenge,
+    required String idempotencyKey,
+  });
 }
 
 String toHex(List<int> b) =>
@@ -188,6 +198,34 @@ class HttpAquaApi implements AquaApi {
       }
       if (f.length != 32) throw ApiError('Server returned a bad frame.');
       return f;
+    },
+  );
+
+  @override
+  Future<(List<int>, int)> bleProfileFrame(
+    String rxUid, {
+    required String profile,
+    required String challenge,
+    required String idempotencyKey,
+  }) => _call(
+    () => _dio.post(
+      '$_p/devices/${Uri.encodeComponent(rxUid)}/ble-profile',
+      data: {'profile': profile, 'challenge': challenge},
+      options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+    ),
+    (d) {
+      final m = d as Map;
+      final List<int> f;
+      try {
+        f = fromHex('${m['frame']}');
+      } on FormatException {
+        throw ApiError('Server returned a bad frame.');
+      }
+      final min = m['autoStopMin'];
+      if (f.length != 64 || min is! int) {
+        throw ApiError('Server returned a bad frame.');
+      }
+      return (f, min);
     },
   );
 }

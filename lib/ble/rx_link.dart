@@ -74,6 +74,17 @@ abstract class RxTransport {
   Stream<List<int>> get resultBytes;
 }
 
+/// What the run-limit write needs: STATUS (the challenge), the Profile
+/// characteristic (read and write) and RESULT notifications.
+abstract class RxProfileTransport {
+  Future<List<int>> readStatusBytes();
+  Future<List<int>?> readProfileBytes();
+  Future<void> writeProfile(List<int> frame);
+
+  /// RESULT notifications (12-byte AQRA frames).
+  Stream<List<int>> get resultBytes;
+}
+
 /// Pump command round trip (spec 16.4), keyless:
 /// read STATUS -> server signs with the challenge -> write frame unchanged ->
 /// wait RESULT -> read STATUS again (the challenge changes).
@@ -154,7 +165,7 @@ Future<void> writeAwaiting(
 }
 
 /// Receiver phone service over Bluetooth (spec v1.1 section 16).
-class RxLink implements RxTransport {
+class RxLink implements RxTransport, RxProfileTransport {
   RxLink(this.device);
   final BluetoothDevice device;
 
@@ -256,7 +267,18 @@ class RxLink implements RxTransport {
   Stream<List<int>> get resultBytes => _res!.onValueReceived;
 
   /// Raw Profile read (26 B), or null when the Receiver has no 0004.
+  @override
   Future<List<int>?> readProfileBytes() async => _prof?.read();
+
+  /// Writes a 64-byte AQRP frame to the Profile characteristic (843c0004).
+  @override
+  Future<void> writeProfile(List<int> frame) {
+    final p = _prof;
+    if (p == null) {
+      throw FrameException('The receiver has no profile characteristic.');
+    }
+    return p.write(frame, withoutResponse: false, allowLongWrite: true);
+  }
 
   Future<RxStatus> readStatus() async =>
       RxStatus.parse(await readStatusBytes());

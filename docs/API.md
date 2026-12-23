@@ -441,6 +441,23 @@ The phone holds no key. For every Bluetooth command it asks the server to sign a
 
 The app checks the Receiver's AQRA read-back (mode [10], pulse [11]) against what it sent.
 
+### `POST /devices/{rxUid}/ble-profile`
+**Use:** writes the site's saved pump run limit into the Receiver's profile over Bluetooth (Receiver settings, opened from a site). Save the site setting first (`PUT /sites/{id}/settings`); the server takes the limit from the saved setting, not from the request.
+
+| Parameter         | In     | Type       | Required | Notes |
+| ----------------- | ------ | ---------- | -------- | ----- |
+| `rxUid`           | path   | string     | yes      | Receiver UID |
+| `Idempotency-Key` | header | uuid       | yes      | One per write; a re-sign after a moved challenge uses a new key |
+| `profile`         | body   | hex string | yes      | The Receiver's profile body: the last 24 bytes of its 26-byte Profile read (characteristic 843c0004), 48 hex characters |
+| `challenge`       | body   | hex string | yes      | The 8 bytes at AQRS [24–31] of the Receiver's status, as 16 hex characters |
+
+**200:** `{"frame": "…", "autoStopMin": 45, "generation": 8}`: `frame` is the signed 64-byte AQRP frame (128 hex characters), written unchanged to characteristic 843c0004. `autoStopMin` is the limit the server signed.
+
+**Errors:** 400 `profile` or `challenge` not valid; 403; 404; 409 `receiver_not_on_site`, `profile_transmitter_mismatch`, `pump_limit_out_of_range` (a stored site value above 60: change it first); 503 `ble_signing_disabled`.
+
+**App flow** (`lib/ble/rx_profile.dart`, `runRxProfile`): read STATUS (challenge) and the Profile → this call → check the frame (`AQRP`, Receiver UID) → write it to 843c0004 → wait for the RESULT with command `0x10`: `0` stored, `9` refused, `10` could not store, `4`/`5` a moved challenge (signed again once) → read the Profile back. The read-back limit (profile byte 17) must equal `autoStopMin`; otherwise the app reports a mismatch. The new limit takes effect after the Receiver restarts.
+
+
 ---
 
 ## 7. Customers, sites, devices, family, ownership (data API)
@@ -689,7 +706,7 @@ Base: QA `https://202.88.237.210:8093/LicenceMgmt/public/api/`, LIVE `https://li
 - **Errors:** see section 1.
 - **Empty lists** are `[]`, not `404`.
 - **Repeat-safe:** every call the app repeats by itself is either `GET`, or carries `Idempotency-Key`, or is one of the device calls marked safe to repeat in section 3.
-- **Demo:** `USE_FAKE_AUTH=true` (which also sets `USE_FAKE_DATA`) replaces these calls with in-memory fakes that keep the same shapes. Calls the fakes refuse: `ble-command` (501), the firmware Bluetooth commands, and the Softland license server in demo mode.
+- **Demo:** `USE_FAKE_AUTH=true` (which also sets `USE_FAKE_DATA`) replaces these calls with in-memory fakes that keep the same shapes. Calls the fakes refuse: `ble-command` and `ble-profile` (501), the firmware Bluetooth commands, and the Softland license server in demo mode.
 
 ---
 
