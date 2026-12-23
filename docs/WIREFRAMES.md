@@ -344,7 +344,7 @@ Account holder and staff:
 └────────────────────────────────────┘
 ```
 - `[⛓̸]` is the unlink button (tooltip "Remove TX-60000001").
-- **Ranges:** run limit 5–120 min, offline alert 10–120 min.
+- **Ranges:** run limit 5–60 min, offline alert 10–120 min.
 - **Once a Receiver is assigned:** the Receiver card says "Stand next to RX-… Find it in Nearby…", and **Find receiver nearby** opens Nearby, where the user taps Scan.
 - **Edit dialog:** "Tank or site name", "Place (optional)", "Tank type" (required; Other adds "Enter the tank type", required), "Tank height (optional)" (cm), "Capacity" (litres, required), "Number of sensors" (1–4, required), [Cancel] [Save].
 - **Shared devices:** with edit rights, **Use another tank's device** shows when another of the customer's tanks has a Gateway or repeater this one can use. Its dialog lists them; tapping one adds it. A shared device reads "Gateway · Shared with Garden sump", and removing it keeps it on the other tanks.

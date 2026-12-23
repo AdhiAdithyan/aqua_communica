@@ -496,7 +496,7 @@ The customers API is on the server; the write calls are not yet verified against
 | Parameter         | In   | Type   | Required | Notes                                                |
 | ----------------- | ---- | ------ | -------- | ---------------------------------------------------- |
 | `siteId`          | path | string | yes      |                                                      |
-| `pumpMaxRunMin`   | body | int    | yes      | Pump run limit, 5–120 min                            |
+| `pumpMaxRunMin`   | body | int    | yes      | Pump run limit, 5–60 min                             |
 | `lowAlarmPct`     | body | int    | yes      | `0` (off), `25` or `50` %                            |
 | `offlineAlertMin` | body | int    | yes      | Device-offline alert after this many minutes, 10–120 |
 

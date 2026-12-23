@@ -44,7 +44,7 @@ To swap a faulty device, tap the ⇄ icon next to it, enter the new serial numbe
 
 ### 4.3 Pump and alarm settings
 On the site page, set:
-- **Pump run limit**, 5–120 min;
+- **Pump run limit**, 5–60 min;
 - **Low-water alert**, Off / 25 % / 50 %;
 - **Offline alert after**, 10–120 min.
 
