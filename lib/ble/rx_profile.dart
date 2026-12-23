@@ -13,33 +13,27 @@ const rxCmdProfile = 0x10;
 /// Bytes [2–25] are the profile body; body [15] is the auto-stop limit, so
 /// the read's byte [17]. null when the read is not a version-1 profile or the
 /// value is outside 1–60.
+///
+/// The read shows the **active** profile. A stored write is active only after
+/// a restart, so right after a write this is still the old limit.
 int? runLimitFromProfile(List<int> b) {
   if (b.length != 26 || b[2] != 1) return null;
   final m = b[2 + 15];
   return m >= 1 && m <= 60 ? m : null;
 }
 
-/// Thrown when the Receiver saved a run limit other than the one signed.
-class RxProfileMismatch implements Exception {
-  RxProfileMismatch(this.sent, this.readBack);
-  final int sent;
-  final int? readBack;
-  @override
-  String toString() =>
-      'The receiver saved a different run limit ($readBack min, not $sent min). '
-      'Read it again and retry.';
-}
-
 /// Writes the site's saved run limit to the Receiver, keyless like the pump
 /// flow: read STATUS (challenge) and the profile -> server signs the profile
 /// with the new limit -> write the frame unchanged -> wait for the RESULT
-/// (command 0x10) -> read the profile back and compare.
+/// (command 0x10).
 ///
-/// The server takes the limit from the site's saved setting, not from the app.
+/// A result 0 means stored. The limit becomes active only after a restart
+/// (see [restartRxReceiver]); the profile read does not show it before then,
+/// so no read-back is compared here.
+///
 /// On BAD_AUTH / BAD_CHALLENGE (4, 5) it reads STATUS and the profile again
-/// and retries once. Returns the RESULT and the read-back limit (null unless
-/// the Receiver stored it).
-Future<(RxResult, int?)> runRxProfile(
+/// and retries once. Returns the RESULT.
+Future<RxResult> runRxProfile(
   RxProfileTransport t,
   AquaApi api, {
   Duration timeout = const Duration(seconds: 5),
@@ -53,7 +47,7 @@ Future<(RxResult, int?)> runRxProfile(
         "The receiver's profile could not be read. Try again.",
       );
     }
-    final (frame, autoStopMin) = await api.bleProfileFrame(
+    final (frame, _) = await api.bleProfileFrame(
       st.rxUid,
       profile: toHex(profile.sublist(2)),
       challenge: toHex(st.challenge),
@@ -87,10 +81,46 @@ Future<(RxResult, int?)> runRxProfile(
     }
     final res = RxResult.parse(raw);
     if ((res.result == 4 || res.result == 5) && attempt == 0) continue;
-    if (res.result != 0) return (res, null);
-    final after = await t.readProfileBytes();
-    final back = after == null ? null : runLimitFromProfile(after);
-    if (back != autoStopMin) throw RxProfileMismatch(autoStopMin, back);
-    return (res, back);
+    return res;
+  }
+}
+
+/// Restarts the Receiver (AQRC command 48, [RxCmd.restart]), keyless: read
+/// STATUS (challenge) -> server signs -> write unchanged -> wait for the
+/// RESULT. The RESULT comes first; the Receiver restarts about 1 s later and
+/// the link drops, so no read-back is done here.
+///
+/// The Receiver refuses with BUSY (3) while a pump pattern or an update is
+/// running. The profile stays stored and the old limit stays active until a
+/// restart is accepted (or the Receiver is power-cycled).
+Future<RxResult> restartRxReceiver(
+  RxTransport t,
+  AquaApi api, {
+  Duration timeout = const Duration(seconds: 5),
+}) async {
+  final key = const Uuid().v4();
+  for (var attempt = 0; ; attempt++) {
+    final st = RxStatus.parse(await t.readStatusBytes());
+    final frame = await api.bleCommandFrame(
+      st.rxUid,
+      cmd: RxCmd.restart,
+      challenge: st.challenge,
+      idempotencyKey: attempt == 0 ? key : const Uuid().v4(),
+    );
+    checkCommandFrame(frame, st.rxUid);
+    final rawF = firstWithin(
+      t.resultBytes.where((v) => isResultFor(v, RxCmd.restart)),
+      timeout,
+      message: 'No answer from the receiver',
+    );
+    try {
+      await t.writeCommand(frame);
+    } catch (_) {
+      rawF.ignore();
+      rethrow;
+    }
+    final res = RxResult.parse(await rawF);
+    if ((res.result == 4 || res.result == 5) && attempt == 0) continue;
+    return res;
   }
 }

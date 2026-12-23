@@ -50,6 +50,12 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
   String? _limitResult;
   bool? _limitOk;
 
+  /// A run limit was stored and waits for a restart to become active.
+  bool _restartPending = false;
+
+  /// The Receiver restarted: the link is gone, reconnect to read it again.
+  bool _needReconnect = false;
+
   @override
   void initState() {
     super.initState();
@@ -191,9 +197,10 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Write run limit to receiver?'),
-        content: Text(
-          'RX-$_rxUid: the site\'s saved pump run limit is written to the '
-          'receiver. It takes effect after the receiver restarts.',
+        content: const Text(
+          'The site\'s saved pump run limit is stored on the receiver. It '
+          'becomes active after the receiver restarts. The pump keeps the old '
+          'limit until then.',
         ),
         actions: [
           TextButton(
@@ -214,20 +221,16 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
       _limitOk = null;
     });
     try {
-      final (res, back) = await runRxProfile(_link, ref.read(aquaApiProvider));
+      final res = await runRxProfile(_link, ref.read(aquaApiProvider));
       if (!mounted) return;
       setState(() {
-        if (res.result == 0 && back != null) {
-          _runLimit = back;
+        if (res.result == 0) {
+          _restartPending = true;
           _limitOk = true;
           _limitResult =
-              'Saved on the receiver: $back min. It takes effect after the '
-              'receiver restarts.';
-        } else if (res.result == 0) {
-          _limitOk = false;
-          _limitResult =
-              'Saved, but the run limit could not be read back. Read the '
-              'receiver again.';
+              'Stored on the receiver. It takes effect after a restart: '
+              'restart it now, or power-cycle the receiver. The pump keeps '
+              'the old limit until then.';
         } else {
           _limitOk = false;
           _limitResult = resultText(res.result);
@@ -237,7 +240,71 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
       if (!mounted) return;
       setState(() {
         _limitOk = false;
-        _limitResult = e is RxProfileMismatch ? e.toString() : bleErrorText(e);
+        _limitResult = bleErrorText(e);
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Restarts the Receiver so the stored run limit becomes active.
+  Future<void> _restartReceiver() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Restart receiver now?'),
+        content: const Text(
+          'The receiver restarts about a second after it answers. The '
+          'Bluetooth link drops; reconnect afterwards.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Restart'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    // The restart drops the link on purpose: do not report it as a loss.
+    await _lost?.cancel();
+    _lost = null;
+    setState(() {
+      _busy = true;
+      _limitResult = 'Restarting…';
+      _limitOk = null;
+    });
+    try {
+      final res = await restartRxReceiver(_link, ref.read(aquaApiProvider));
+      if (!mounted) return;
+      setState(() {
+        if (res.result == 0) {
+          _restartPending = false;
+          _needReconnect = true;
+          _limitOk = true;
+          _limitResult =
+              'Restarting the receiver. Wait a few seconds, then reconnect '
+              'to read the active limit.';
+        } else if (res.result == 3) {
+          // BUSY on a restart means a pump pattern or an update is running.
+          _limitOk = false;
+          _limitResult =
+              'The pump is running. Restart when it is idle. The stored '
+              'limit stays pending until then.';
+        } else {
+          _limitOk = false;
+          _limitResult = resultText(res.result);
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _limitOk = false;
+        _limitResult = bleErrorText(e);
       });
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -392,10 +459,35 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
                           const SizedBox(height: 8),
                           FilledButton.icon(
                             key: const Key('writeRunLimit'),
-                            onPressed: _busy ? null : _sendRunLimit,
+                            onPressed: _busy || _needReconnect
+                                ? null
+                                : _sendRunLimit,
                             icon: const Icon(Icons.bluetooth),
                             label: const Text('Write site limit to receiver'),
                           ),
+                          if (_restartPending) ...[
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              key: const Key('restartReceiver'),
+                              onPressed: _busy ? null : _restartReceiver,
+                              icon: const Icon(Icons.restart_alt),
+                              label: const Text('Restart receiver now'),
+                            ),
+                          ],
+                          if (_needReconnect) ...[
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              key: const Key('reconnectReceiver'),
+                              onPressed: _busy
+                                  ? null
+                                  : () {
+                                      setState(() => _needReconnect = false);
+                                      _connect();
+                                    },
+                              icon: const Icon(Icons.bluetooth_searching),
+                              label: const Text('Reconnect'),
+                            ),
+                          ],
                           if (_limitResult != null) ...[
                             const SizedBox(height: 12),
                             NoteBox(
