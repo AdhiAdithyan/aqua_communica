@@ -8,6 +8,17 @@ import '../core/config.dart';
 import '../data/aqua_api.dart';
 import 'rx_frames.dart';
 
+/// Status frames from raw notifies. A frame that is not a valid STATUS (wrong
+/// length, magic or version) is skipped: one bad notify must not end the
+/// stream, or the screen stops updating with no message.
+Stream<RxStatus> parseStatusStream(Stream<List<int>> raw) => raw.expand((v) {
+  try {
+    return [RxStatus.parse(v)];
+  } on FrameException {
+    return const <RxStatus>[];
+  }
+});
+
 /// What the pump flow needs from a Receiver. [RxLink] is the Bluetooth one;
 /// tests use a fake device.
 abstract class RxTransport {
@@ -180,8 +191,7 @@ class RxLink implements RxTransport {
   Future<RxStatus> readStatus() async =>
       RxStatus.parse(await readStatusBytes());
 
-  Stream<RxStatus> get statusUpdates =>
-      _st!.onValueReceived.where((v) => v.length == 32).map(RxStatus.parse);
+  Stream<RxStatus> get statusUpdates => parseStatusStream(_st!.onValueReceived);
 
   Future<(RxResult, RxStatus)> pump(AquaApi api, int cmd) =>
       runPumpCommand(this, api, cmd);

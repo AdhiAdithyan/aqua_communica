@@ -111,6 +111,21 @@ class _WrongDevice extends DummyActivationLink {
   }
 }
 
+/// The device confirms the write, then does not show up again for the read-back.
+class _LostReadBack extends DummyActivationLink {
+  int writes = 0;
+
+  @override
+  Future<void> writeIdentity(NearbyDevice device, CreatedDevice identity) {
+    writes++;
+    return super.writeIdentity(device, identity);
+  }
+
+  @override
+  Future<List<NearbyDevice>> scan(String bluetoothName) async =>
+      writes > 0 ? const [] : super.scan(bluetoothName);
+}
+
 /// The device whose address ends with [stuck] cannot be cleared.
 class _StuckDevice extends DummyActivationLink {
   String? stuck;
@@ -222,6 +237,50 @@ void main() {
     await _tap(t, create);
     expect(find.text('No UID left for this device class.'), findsOneWidget);
     expect(find.text('3. New device'), findsNothing);
+    expect(enabled(t), isTrue);
+  });
+
+  testWidgets('an unclear create is never sent again from this screen', (
+    t,
+  ) async {
+    final repo = _Repo()
+      ..error = ApiError('No connection to the server.', offline: true);
+    await _open(t, repo, DummyActivationLink());
+    await _tap(t, find.byKey(const Key('type-receiver')));
+    await _tap(t, find.textContaining('Strong signal'));
+    await _tap(t, create);
+    expect(repo.asked, ['receiver']);
+    expect(find.textContaining('will not create another'), findsOneWidget);
+    expect(find.text('Create not allowed'), findsOneWidget);
+    expect(enabled(t), isFalse);
+    // Retry the server-side repeat: the button stays off, nothing is sent.
+    repo.error = null;
+    await _tap(t, create);
+    expect(repo.asked, ['receiver']);
+    expect(find.text('On the device'), findsNothing);
+  });
+
+  testWidgets('a confirmed write is never reported as an unused number', (
+    t,
+  ) async {
+    final repo = _Repo();
+    await _open(t, repo, _LostReadBack());
+    await _tap(t, find.byKey(const Key('type-receiver')));
+    await _tap(t, find.textContaining('Strong signal'));
+    await _tap(t, create);
+    // Kept, not removed: the screen offers to write it again, no new number.
+    expect(find.textContaining('was not used and is removed'), findsNothing);
+    expect(find.text('Send again'), findsOneWidget);
+    expect(find.textContaining('did not show its new name'), findsOneWidget);
+    expect(repo.asked, ['receiver']);
+  });
+
+  testWidgets('a refused create (4xx) may be sent again', (t) async {
+    final repo = _Repo()..error = ApiError('Field error.', status: 400);
+    await _open(t, repo, DummyActivationLink());
+    await _tap(t, find.byKey(const Key('type-receiver')));
+    await _tap(t, find.textContaining('Strong signal'));
+    await _tap(t, create);
     expect(enabled(t), isTrue);
   });
 

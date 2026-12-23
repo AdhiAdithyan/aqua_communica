@@ -527,6 +527,31 @@ void main() {
       },
     );
 
+    test(
+      'clearIdentity: a lost cleared reply still waits for the restart',
+      () async {
+        // Send 1: check, 2: clear (reply lost), 3: the resend finds it cleared.
+        final port = FakePort(
+          (f, n) => n == 1
+              ? [configuredTx]
+              : n == 2
+              ? const <String>[]
+              : [r'$2,not_configured#'],
+        );
+        final link = ConfigLink(
+          newPort: () => port,
+          replyTimeout: const Duration(milliseconds: 200),
+          settle: const Duration(milliseconds: 300),
+        );
+        final sw = Stopwatch()..start();
+        await link.clearIdentity(tx);
+        expect(
+          sw.elapsed,
+          greaterThanOrEqualTo(const Duration(milliseconds: 300)),
+        );
+      },
+    );
+
     test('clearIdentity: no wait when nothing was cleared', () async {
       final port = FakePort((f, n) => [r'$0,not_configured#']);
       final link = ConfigLink(

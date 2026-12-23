@@ -41,6 +41,12 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   /// tried again, never creating.
   CreatedDevice? _created;
 
+  /// A create got no clear answer (no connection, timeout, server fault or an
+  /// unreadable reply): the server may already have used up a number. The
+  /// create is not sent again on this screen; only a definite refusal (4xx)
+  /// leaves creating open.
+  bool _createUncertain = false;
+
   /// Set once the device has confirmed.
   GivenDevice? _given;
   _Busy? _busy;
@@ -58,6 +64,16 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
     _ => false,
   };
   bool get _locked => _created != null || _working;
+
+  /// Whether a failed create may have used up a number on the server.
+  static bool _outcomeUnknown(Object e) {
+    if (e is! ApiError) return true;
+    if (e.offline) return true;
+    final s = e.status;
+    if (s == null) return true;
+    if (s == 408 || s == 429) return true;
+    return s >= 500;
+  }
 
   @override
   void initState() {
@@ -112,6 +128,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   Future<void> _create() async {
     final type = _type, device = _device;
     if (_busy != null || type == null || device == null) return;
+    if (_createUncertain) return;
     final link = ref.read(activationLinkProvider);
     if (_previous != null && _created == null && !await _confirmChange()) {
       return;
@@ -145,11 +162,23 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         await link.clearIdentity(device);
         if (!mounted) return;
       }
-      final created =
-          _created ??
-          await ref
+      final CreatedDevice created;
+      if (_created != null) {
+        created = _created!;
+      } else {
+        try {
+          created = await ref
               .read(authRepositoryProvider)
               .createDevice(type.deviceType, previous: _previous);
+        } catch (e) {
+          if (_outcomeUnknown(e)) {
+            // Never send this create again from this screen: a second call
+            // would make a second number.
+            if (mounted) setState(() => _createUncertain = true);
+          }
+          rethrow;
+        }
+      }
       if (!mounted) return;
       setState(() {
         _created = created;
@@ -162,8 +191,13 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
           DateTime.now(),
           previous: _previous,
         );
-      } catch (_) {
-        if (await _removeUnusedNumber(link, device, created) && mounted) {
+      } catch (e) {
+        // The device confirmed the write: it holds this number. Never report
+        // it unused; the next try writes it again.
+        final removed =
+            e is! WrittenNotVerified &&
+            await _removeUnusedNumber(link, device, created);
+        if (removed && mounted) {
           // A re-issue (replaces set) keeps the old device: the server has not
           // moved its owner and tanks yet, so the next try must hand over again.
           final handOver = created.replaces != null;
@@ -206,9 +240,10 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(
-        () => _error = e is ApiError && e.offline
-            ? '${e.message} The server may still have created a number; '
-                  'trying again creates another one.'
+        () => _error = _createUncertain
+            ? 'The server may already have made a number for this device, so '
+                  'this screen will not create another. Check the unused numbers '
+                  'with the server admin before starting again.'
             : deviceErrorText(e),
       );
     } finally {
@@ -538,13 +573,18 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
                 else if (type != null)
                   FilledButton(
                     key: const Key('createDevice'),
-                    onPressed: _device == null || _busy != null || _replaced
+                    onPressed:
+                        _device == null ||
+                            _busy != null ||
+                            _replaced ||
+                            _createUncertain
                         ? null
                         : _create,
                     child: Text(switch (_busy) {
                       _Busy.read => 'Reading the device…',
                       _Busy.create => 'Creating…',
                       _Busy.write => 'Sending to the device…',
+                      _ when _createUncertain => 'Create not allowed',
                       _ when _unsent => 'Send again',
                       _ when _previous != null => 'Change details',
                       _ => 'Create new device',
