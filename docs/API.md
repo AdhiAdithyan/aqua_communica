@@ -232,7 +232,7 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 | --------- | ------ | -------- | ----------------- |
 | `sl_no`   | string | yes      | The serial number |
 
-**200:** `{"data": {device fields, "bt_address": "…" or null}}`. `bt_address` is the address last sent to `replace-device/`, `null` if never replaced.
+**200:** `{"data": {device fields, "bt_address": "…" or null}}`. `bt_address` is the address last sent to `replace-device/`, `null` if never replaced. `can_recreate` (false when the server would refuse a new number) and `recreate_problem` (`device_assigned`, `device_on_tank` or `null`) tell the app before it clears a device for re-issue; the Give Life flow stops with the reason and clears nothing.
 **404:** not registered. In Give Life a 404 means the number is free and the app goes on; for other errors the change stops.
 
 ### `POST /AQUACOMMUNICA/apk/reset-device/` *(route on the server; not yet verified against the app)*
@@ -354,7 +354,7 @@ Base `DATA_API_PATH`, default `/api/v1`. Spec v1.1 section 12. Customers see the
  "pump": {"phase": "IDLE", "leftS": 0}}           // IDLE, RUNNING, STOPPING
 
 // DeviceInfo
-{"uid": "50000001", "cls": "RX", "fw": "1.2.0", "online": true, "lastSeen": "2026-12-14T08:00:00Z"}
+{"uid": "50000001", "cls": "RX", "fw": "1.2.0", "online": true, "lastSeen": "2026-12-14T08:00:00Z", "reporting": true, "warning": null, "warningText": null}  // warningText: CLOCK_NOT_SYNCED text for a Gateway, shown on the device row
 
 // LevelPoint
 {"t": "2026-12-14T08:00:00Z", "lvl": 50, "flow": false}

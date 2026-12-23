@@ -409,11 +409,16 @@ class DeviceInfo {
     required this.online,
     this.lastSeen,
     this.reporting = true,
+    this.warningText,
   });
   final String uid, cls;
   final String? fw;
   final bool online;
   final DateTime? lastSeen;
+
+  /// Something the user should know about the device (a Gateway whose clock
+  /// is not set), or null.
+  final String? warningText;
 
   /// False for a device the server gets no data from (a Receiver): offline
   /// there means "not reported", not "failed".
@@ -428,6 +433,7 @@ class DeviceInfo {
         ? null
         : DateTime.tryParse('${j['lastSeen']}'),
     reporting: j['reporting'] != false,
+    warningText: j['warningText'] as String?,
   );
 }
 

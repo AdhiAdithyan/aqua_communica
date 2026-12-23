@@ -159,6 +159,8 @@ class RegisteredDevice {
     this.assigned = false,
     this.tankLinked = false,
     this.canReset = true,
+    this.canRecreate = true,
+    this.recreateProblem,
     this.configurable = true,
     this.configureMessage,
   });
@@ -174,6 +176,22 @@ class RegisteredDevice {
   /// Device-details flags. [assigned]: on a site; [tankLinked]: on a tank.
   /// [canReset] is false when the server would refuse a reset (409).
   final bool assigned, tankLinked, canReset;
+
+  /// [canRecreate] is false when the server would refuse a new number for
+  /// this device. [recreateProblem] is the server's reason: `device_assigned`
+  /// or `device_on_tank`, or null.
+  final bool canRecreate;
+  final String? recreateProblem;
+
+  /// The text to show when a new number is refused; null when it is allowed.
+  String? get recreateRefusal {
+    if (canRecreate) return null;
+    return switch (recreateProblem) {
+      'device_assigned' => 'This device is on a site. Remove it from the site before it gets a new number.',
+      'device_on_tank' => 'This device is linked to a tank. Unlink it from the tank before it gets a new number.',
+      _ => 'The server will not give this device a new number.',
+    };
+  }
 
   /// Bluetooth address of the device that took the number over in a
   /// replacement; null when it was never replaced. A replaced device still
