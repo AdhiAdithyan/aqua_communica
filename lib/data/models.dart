@@ -134,6 +134,10 @@ class TankInfo {
     this.heightCm,
     this.capacityL,
     this.sensorCount,
+    this.material,
+    this.materialName,
+    this.shape,
+    this.widthCm,
   });
 
   /// A key of [types].
@@ -146,6 +150,18 @@ class TankInfo {
   /// Level probes fitted in the tank, 1–4 (R1–R4).
   final int? sensorCount;
 
+  /// A key of [materials].
+  final String? material;
+
+  /// The user's own words for a material of `other`.
+  final String? materialName;
+
+  /// A key of [shapes].
+  final String? shape;
+
+  /// Width of a rectangular or square tank; the diameter of a cylindrical one.
+  final int? widthCm;
+
   static const types = {
     'overhead': 'Overhead tank',
     'underground': 'Underground tank / sump',
@@ -156,14 +172,41 @@ class TankInfo {
   static const maxTypeName = 40;
   static const maxSensors = 4;
 
+  static const materials = {
+    'plastic': 'Plastic',
+    'concrete': 'Concrete',
+    'aluminium': 'Aluminium',
+    'steel': 'Steel',
+    'fibreglass': 'Fibreglass',
+    'brick': 'Brick',
+    'other': 'Other',
+  };
+  static const otherMaterial = 'other';
+  static const maxMaterialName = 40;
+
+  static const shapes = {
+    'cylindrical': 'Cylindrical',
+    'rectangular': 'Rectangular',
+    'square': 'Square',
+    'other': 'Other',
+  };
+  static const cylindricalShape = 'cylindrical';
+
   bool get isEmpty =>
       type == null &&
       heightCm == null &&
       capacityL == null &&
-      sensorCount == null;
+      sensorCount == null &&
+      material == null &&
+      shape == null &&
+      widthCm == null;
 
   static String? heightError(int? cm) => cm != null && (cm < 10 || cm > 3000)
       ? 'Tank height must be 10–3000 cm.'
+      : null;
+
+  static String? widthError(int? cm) => cm != null && (cm < 10 || cm > 3000)
+      ? 'Tank width must be 10–3000 cm.'
       : null;
 
   static String? capacityError(int? l) => l != null && (l < 1 || l > 1000000)
@@ -176,11 +219,25 @@ class TankInfo {
     if ((typeName?.length ?? 0) > maxTypeName) {
       return 'The tank type must be $maxTypeName characters or less.';
     }
+    if (material != null && !materials.containsKey(material)) {
+      return 'Unknown tank material.';
+    }
+    if (material == otherMaterial && (materialName ?? '').trim().isEmpty) {
+      return 'Enter the tank material.';
+    }
+    if ((materialName?.length ?? 0) > maxMaterialName) {
+      return 'The tank material must be $maxMaterialName characters or less.';
+    }
+    if (shape != null && !shapes.containsKey(shape)) {
+      return 'Unknown tank shape.';
+    }
     final n = sensorCount;
     if (n != null && (n < 1 || n > maxSensors)) {
       return 'Number of sensors must be 1–$maxSensors.';
     }
-    return heightError(heightCm) ?? capacityError(capacityL);
+    return heightError(heightCm) ??
+        widthError(widthCm) ??
+        capacityError(capacityL);
   }
 
   /// One line for the site page, or null when nothing is set.
@@ -188,7 +245,13 @@ class TankInfo {
       ? null
       : [
           if (type != null) typeName ?? types[type] ?? type!,
+          if (material != null)
+            material == otherMaterial
+                ? materialName ?? materials[material]!
+                : materials[material] ?? material!,
+          if (shape != null) shapes[shape] ?? shape!,
           if (heightCm != null) '$heightCm cm high',
+          if (widthCm != null) '$widthCm cm wide',
           if (capacityL != null) '$capacityL litres',
           if (sensorCount != null)
             '$sensorCount ${sensorCount == 1 ? 'sensor' : 'sensors'}',
@@ -202,6 +265,12 @@ class TankInfo {
           heightCm: (j['heightCm'] as num?)?.toInt(),
           capacityL: (j['capacityL'] as num?)?.toInt(),
           sensorCount: (j['sensorCount'] as num?)?.toInt(),
+          material: j['material'] as String?,
+          materialName: j['material'] == otherMaterial
+              ? _text(j['materialName'])
+              : null,
+          shape: j['shape'] as String?,
+          widthCm: (j['widthCm'] as num?)?.toInt(),
         );
 
   static String? _text(Object? v) {
@@ -215,6 +284,10 @@ class TankInfo {
     'heightCm': heightCm,
     'capacityL': capacityL,
     'sensorCount': sensorCount,
+    'material': material,
+    'materialName': material == otherMaterial ? materialName : null,
+    'shape': shape,
+    'widthCm': widthCm,
   };
 }
 

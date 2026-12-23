@@ -164,12 +164,18 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         );
       } catch (_) {
         if (await _removeUnusedNumber(link, device, created) && mounted) {
+          // A re-issue (replaces set) keeps the old device: the server has not
+          // moved its owner and tanks yet, so the next try must hand over again.
+          final handOver = created.replaces != null;
           setState(() {
             _created = null;
-            _previous = null;
-            _notice =
-                'Serial ${created.serialNumber} was not used and is removed '
-                'from the server. Give Life again creates a new number.';
+            if (!handOver) _previous = null;
+            _notice = handOver
+                ? 'Serial ${created.serialNumber} was not used and is removed '
+                      'from the server. Give Life again moves the owner and '
+                      'tanks to a new number.'
+                : 'Serial ${created.serialNumber} was not used and is removed '
+                      'from the server. Give Life again creates a new number.';
           });
         }
         rethrow;
@@ -192,14 +198,10 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         setState(() {
           _given = given;
           _error = problem;
-          final old = created.replaces;
-          if (old != null) {
-            _notice =
-                'Serial $old was replaced by ${created.serialNumber}. '
-                'Owner and tanks moved to the new device.';
-          }
         });
       }
+      // The move notice waits for the report: the server moves owner and tanks
+      // only when it accepts the report.
       if (mounted) await _sendReport();
     } catch (e) {
       if (!mounted) return;
@@ -221,7 +223,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
     final email = ref.read(currentUserProvider)?.email;
     if (given == null || type == null || email == null) return;
     try {
-      await ref
+      final old = await ref
           .read(authRepositoryProvider)
           .reportRegistration(
             serialNumber: given.identity.serialNumber,
@@ -229,7 +231,16 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
             success: true,
             email: email,
           );
-      if (mounted) setState(() => _reportPending = false);
+      if (mounted) {
+        setState(() {
+          _reportPending = false;
+          if (old != null) {
+            _notice =
+                'Serial $old was replaced by ${given.identity.serialNumber}. '
+                'Owner and tanks moved to the new device.';
+          }
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() {

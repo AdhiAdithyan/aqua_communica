@@ -253,7 +253,7 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 | `registration_status` | string | yes      | `success` or `fail`                   |
 | `device_type`         | string | yes      | Must match the device                 |
 | `email`               | string | yes      | Email of the signed-in production user |
-**201** on `success`; **200** on `fail` (`deleted: true`). **409 `already_registered`** on a repeat `success`: the app treats it as done. **404** on a repeat `fail`: treated as done. Other errors keep the report pending, and the app sends it again on request.
+**201** on `success`; **200** on `fail` (`deleted: true`). On a re-issue the reply carries `replaces` (the old serial), at the top or in `data`; the app shows the owner-and-tanks move only after this reply. **409 `already_registered`** on a repeat `success`: the app treats it as done. **404** on a repeat `fail`: treated as done. Other errors keep the report pending, and the app sends it again on request.
 
 ### `POST /AQUACOMMUNICA/apk/replace-device/` *(route on the server; not yet verified against the app)*
 **Use:** Replace device, after the new blank device received the old identity over Bluetooth. Stores the new device's Bluetooth address for this serial number; the mapping stays. Bearer token, production only.
@@ -472,9 +472,9 @@ The customers API is on the server; the write calls are not yet verified against
 | `id`       | path | string | yes      | Customer id                                                              |
 | `name`     | body | string | yes      | Tank or site name                                                        |
 | `location` | body | string | no       | Place; omitted when empty                                                |
-| `tank`     | body | object | no       | `{type, typeName, heightCm, capacityL, sensorCount}`; omitted when empty |
+| `tank`     | body | object | no       | `{type, typeName, heightCm, capacityL, sensorCount, material, materialName, shape, widthCm}`; omitted when empty |
 
-`tank.type`: `overhead`, `underground`, `ground`, `other`. For `other`, `typeName` is the user's own words (1–40 characters). `heightCm` 10–3000 (optional), `capacityL` 1–1000000 (required when a tank is given), `sensorCount` 1–4 (required).
+`tank.type`: `overhead`, `underground`, `ground`, `other`. For `other`, `typeName` is the user's own words (1–40 characters). `heightCm` 10–3000 (optional), `capacityL` 1–1000000 (required when a tank is given), `sensorCount` 1–4 (required). `material`: `plastic`, `concrete`, `aluminium`, `steel`, `fibreglass`, `brick`, `other` (optional); `materialName` is the user's own words for `other` (required then, 1–40 characters). `shape`: `cylindrical`, `rectangular`, `square`, `other` (optional). `widthCm` 10–3000 (optional; the diameter for a cylindrical tank). A tank edit sends all of them, so a `null` clears a value.
 
 **201:** `CustomerSite`. **400:** name missing, or a tank value missing or out of range.
 
