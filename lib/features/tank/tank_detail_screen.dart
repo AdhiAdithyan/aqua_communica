@@ -346,7 +346,7 @@ class _InfoCard extends ConsumerWidget {
             const Divider(),
             row(
               Icons.memory,
-              v.l.state == 'NORMAL' ? Tone.primary : Tone.warning,
+              v.l.state == 'OK' ? Tone.primary : Tone.warning,
               const Text('Receiver state'),
               trailing: Text(v.l.state),
             ),

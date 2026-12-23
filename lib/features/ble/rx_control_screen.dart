@@ -115,6 +115,9 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final st = _st;
+    // Restart is for the writer roles (canEditSites); the server refuses others.
+    final canRestart =
+        ref.watch(currentUserProvider)?.role.canEditSites ?? false;
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -211,15 +214,16 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                // Writer roles only; the server refuses it for others. The
+                // Writer roles only (the server answers 403 to others). The
                 // Receiver may restart before it answers (firmware 1.2.1+).
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.restart_alt),
-                  label: const Text('RESTART RECEIVER'),
-                  onPressed: _busy || st == null
-                      ? null
-                      : () => _pump(RxCmd.restart),
-                ),
+                if (canRestart)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.restart_alt),
+                    label: const Text('RESTART RECEIVER'),
+                    onPressed: _busy || st == null
+                        ? null
+                        : () => _pump(RxCmd.restart),
+                  ),
                 const SizedBox(height: 12),
                 if (_busy) const LinearProgressIndicator(),
                 if (_result != null)

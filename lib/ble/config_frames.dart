@@ -63,7 +63,7 @@ class ConfigSet {
   final String encUid, serial, name, secret;
   final int licStart, licEnd, flag, setTime;
 
-  /// The server's proof (24 capital hex), the 12th field. Optional here; the
+  /// The server's proof (24 capital hex), the field just before the CRC. Optional here; the
   /// app's `_setFrame` requires it before a frame is sent.
   final String? proof;
 }

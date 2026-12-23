@@ -15,11 +15,11 @@ class FakeAquaApi implements AquaApi {
   FakeAquaApi({DateTime Function()? clock, this.staff, this.customerView})
     : _now = clock ?? DateTime.now {
     _tanks = {
-      'S1': _FakeTank(lvl: 50, ageS: 40, state: 'NORMAL', battMv: 3050),
+      'S1': _FakeTank(lvl: 50, ageS: 40, state: 'OK', battMv: 3050),
       'S2': _FakeTank(
         lvl: 100,
         ageS: 25,
-        state: 'NORMAL',
+        state: 'OK',
         battMv: 3300,
         flow: true,
       ),
@@ -39,7 +39,7 @@ class FakeAquaApi implements AquaApi {
       },
       {
         'id': 'A2',
-        'type': 'LOW_BATTERY',
+        'type': 'BATTERY_LOW',
         'severity': 'warning',
         'siteId': 'S1',
         'uid': '10000001',
@@ -135,7 +135,7 @@ class FakeAquaApi implements AquaApi {
       t = _tanks[siteId] = _FakeTank(
         lvl: 50,
         ageS: 30,
-        state: 'NORMAL',
+        state: 'OK',
         battMv: 3300,
       );
     }
@@ -310,7 +310,7 @@ class _FakeTank {
     }
   }
 
-  bool get fresh => hasTx && ageS <= 600 && state == 'NORMAL';
+  bool get fresh => hasTx && ageS <= 600 && state == 'OK';
 
   int apply(String cmd, DateTime now) {
     tick(now);

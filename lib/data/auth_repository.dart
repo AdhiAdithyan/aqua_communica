@@ -155,8 +155,13 @@ const deviceTypes = <String, String>{
   'repeater_l2': 'Repeater FR#2',
   'gateway': 'Gateway',
   'receiver': 'Receiver',
-  'pump_controller': 'Pump controller',
 };
+
+/// The server's `device_type` for [t]. Repeater FR#1 and FR#2 are one type on
+/// the server; `create-device`, `recreate-device` and
+/// `device-registration-status` accept only `repeater`.
+String serverDeviceType(String t) =>
+    t == 'repeater_l1' || t == 'repeater_l2' ? 'repeater' : t;
 
 class HttpAuthRepository implements AuthRepository {
   HttpAuthRepository(this._dio, this._tokens, [FlutterSecureStorage? s])
@@ -334,7 +339,7 @@ class HttpAuthRepository implements AuthRepository {
     await _postForDevice(
       previous == null ? 'create-device' : 'recreate-device',
       {
-        'device_type': deviceType,
+        'device_type': serverDeviceType(deviceType),
         'date_time': _now(),
         if (previous != null) 'previous': previous.toJson(),
       },
@@ -411,7 +416,7 @@ class HttpAuthRepository implements AuthRepository {
         {
           'serial_number': serialNumber,
           'registration_status': success ? 'success' : 'fail',
-          'device_type': deviceType,
+          'device_type': serverDeviceType(deviceType),
           'email': email,
         },
       );

@@ -66,7 +66,7 @@ class CreatedDevice {
   /// `2026-12-16`, as the server sends them.
   final String? validFrom, validTo;
 
-  /// The server's proof for the set frame's 12th field (24 capital hex).
+  /// The server's proof for the set frame, the field just before the CRC (24 capital hex).
   /// Not in replace's answer; create, recreate and details send it.
   final String? proof;
 
