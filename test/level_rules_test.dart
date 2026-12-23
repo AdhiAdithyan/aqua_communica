@@ -25,6 +25,34 @@ LevelView v({
 );
 
 void main() {
+  group('a failed poll keeps the last reading', () {
+    // The server said 5 s old when the reading was taken, 700 s ago by now.
+    LevelView old({String phase = 'RUNNING'}) => LevelView(
+      TankLevel.fromJson({
+        'tx': '10000001',
+        'lvl': 50,
+        'flow': true,
+        'patFault': false,
+        'ageS': 5,
+        'at': DateTime.now()
+            .subtract(const Duration(seconds: 700))
+            .toIso8601String(),
+        'state': 'OK',
+        'pump': {'phase': phase, 'leftS': 300},
+      }),
+    );
+
+    test('the age keeps growing on this phone: stale, not fresh', () {
+      expect(old().ageS, greaterThan(600));
+      expect(old().fresh, isFalse);
+      expect(old().shownLevel, isNull);
+    });
+
+    test('a stale pump is not shown as running', () {
+      expect(old().pumpRunningShown, isFalse);
+    });
+  });
+
   group('spec 15 level rule', () {
     test('fresh shows level', () {
       expect(v().levelText, '50 %');

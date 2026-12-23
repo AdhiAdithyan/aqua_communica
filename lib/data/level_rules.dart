@@ -10,9 +10,19 @@ class LevelView {
 
   bool get sensorFault => l.patFault || l.state == 'SENSOR_FAULT';
 
+  /// Age in seconds: the server's figure, or more when this phone has seen no
+  /// newer reading since (a failed poll keeps the last one, so the server's
+  /// figure would stop growing).
+  int get ageS {
+    final at = l.at;
+    if (at == null) return l.ageS;
+    final since = DateTime.now().difference(at).inSeconds;
+    return since > l.ageS ? since : l.ageS;
+  }
+
   /// Fresh = not older than 600 s and not in a no-data state.
   bool get fresh =>
-      l.ageS <= AppConfig.staleAfterS && !_noDataStates.contains(l.state);
+      ageS <= AppConfig.staleAfterS && !_noDataStates.contains(l.state);
 
   /// Level to display, or null for grey "No data" / sensor fault.
   int? get shownLevel => (sensorFault || !fresh) ? null : l.lvl;
