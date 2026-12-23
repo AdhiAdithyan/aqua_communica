@@ -298,6 +298,11 @@ class ConfigLink implements ActivationLink {
         rethrow; // a clear reason from the link itself: no second try
       } catch (_) {
         if (i >= 1) throw MappingException(_unreachable(device.name));
+        // Drop the half-made link first: a retry on it can fail again
+        // (Android GATT 133).
+        try {
+          await p.disconnect();
+        } catch (_) {}
         await Future<void>.delayed(const Duration(seconds: 1));
       }
     }
@@ -569,13 +574,17 @@ class BluePort implements ConfigPort {
   BluetoothDevice? _device;
   BluetoothCharacteristic? _write;
   StreamSubscription<List<int>>? _sub;
-  final _replies = StreamController<String>.broadcast();
+  // One reply stream per connection: disconnect closes it, and a retry after
+  // a failed connect gets a new one.
+  StreamController<String>? _replies;
 
   @override
-  Stream<String> get replies => _replies.stream;
+  Stream<String> get replies => _replies!.stream;
 
   @override
   Future<void> connect(String address) async {
+    await _replies?.close();
+    _replies = StreamController<String>.broadcast();
     final d = BluetoothDevice.fromId(address);
     _device = d;
     await d.connect(
@@ -613,7 +622,7 @@ class BluePort implements ConfigPort {
     _write = w;
     // Listen before notify is on, so no reply is missed.
     _sub = r.onValueReceived.listen(
-      (v) => _replies.add(String.fromCharCodes(v).trim()),
+      (v) => _replies?.add(String.fromCharCodes(v).trim()),
     );
     await r.setNotifyValue(true);
   }
@@ -629,7 +638,8 @@ class BluePort implements ConfigPort {
   Future<void> disconnect() async {
     await _sub?.cancel();
     _sub = null;
-    await _replies.close();
+    await _replies?.close();
+    _replies = null;
     try {
       await _device?.disconnect();
     } catch (_) {}
