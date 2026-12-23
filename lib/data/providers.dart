@@ -74,9 +74,11 @@ final staffApiProvider = Provider<StaffApi>(
 );
 
 /// Bluetooth side of device mapping. Only a dummy exists so far, and it must
-/// never confirm a device to the real server.
+/// never confirm a device to the real server. Needs the demo login too (as
+/// [activationLinkProvider]): with real login, the dummy would confirm to the
+/// live server.
 final deviceLinkProvider = Provider<DeviceLink>(
-  (ref) => AppConfig.useFakeData
+  (ref) => AppConfig.useFakeData && AppConfig.useFakeAuth
       ? const DummyDeviceLink()
       : const UnavailableDeviceLink(),
 );
