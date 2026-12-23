@@ -39,6 +39,12 @@ abstract class ConfigPort {
   Future<void> disconnect();
 }
 
+/// The device's copies of its identity differ. The app cannot clear it, and
+/// switching it off and on does not change that (firmware, Gateway and repeater).
+const _mismatchText =
+    'The device holds inconsistent data and cannot be cleared from the app. '
+    'Do not switch it off and on: that does not help. Tell the support team.';
+
 /// The production configuration link (AQUA COMMUNICA, 17-12-2026). The app
 /// sends the identity the server gave out; the device stores it or says why
 /// not. The UID encryption is done by the server (`enc_uid`).
@@ -128,9 +134,7 @@ class ConfigLink implements ActivationLink {
         return switch (r.status) {
           'not_configured' => null,
           'configured' => _identityOf(r),
-          'mismatch' => throw const MappingException(
-            'The device holds inconsistent data. Clear it first.',
-          ),
+          'mismatch' => throw const MappingException(_mismatchText),
           'format_error' => throw const MappingException(
             'The device rejected the check: the format does not match. Tell '
             'the server team.',
@@ -251,10 +255,7 @@ class ConfigLink implements ActivationLink {
               throw _unexpected(r2);
           }
         case 'mismatch':
-          throw const MappingException(
-            'The device holds inconsistent data and cannot be cleared from the '
-            'app. Switch it off and on, then try again.',
-          );
+          throw const MappingException(_mismatchText);
         default:
           throw _unexpected(r);
       }
