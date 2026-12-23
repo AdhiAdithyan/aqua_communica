@@ -148,6 +148,8 @@ class CustomerRegistration {
   );
 }
 
+/// Labels for the device types. The server sends `repeater` for both repeater
+/// levels; `repeater_l1` and `repeater_l2` are display names only.
 const deviceTypes = <String, String>{
   'transmitter': 'Transmitter (TX)',
   'repeater': 'Repeater',

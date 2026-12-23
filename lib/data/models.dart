@@ -386,11 +386,16 @@ class DeviceInfo {
     this.fw,
     required this.online,
     this.lastSeen,
+    this.reporting = true,
   });
   final String uid, cls;
   final String? fw;
   final bool online;
   final DateTime? lastSeen;
+
+  /// False for a device the server gets no data from (a Receiver): offline
+  /// there means "not reported", not "failed".
+  final bool reporting;
 
   factory DeviceInfo.fromJson(Map j) => DeviceInfo(
     uid: '${j['uid']}',
@@ -400,6 +405,7 @@ class DeviceInfo {
     lastSeen: j['lastSeen'] == null
         ? null
         : DateTime.tryParse('${j['lastSeen']}'),
+    reporting: j['reporting'] != false,
   );
 }
 

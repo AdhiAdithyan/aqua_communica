@@ -24,7 +24,7 @@ class SiteSettings {
   /// Low-water alert at or below this level: 0 (off), 25 or 50 %.
   final int lowAlarmPct;
 
-  /// Offline-alert delay, 10–120 min. Saved on the server; not yet used there (the server uses a fixed 10 min).
+  /// Delay before the no-data alert, 10–120 min.
   final int offlineAlertMin;
 
   static const lowAlarmChoices = [0, 25, 50];

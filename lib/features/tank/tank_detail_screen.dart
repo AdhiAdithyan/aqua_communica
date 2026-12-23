@@ -331,15 +331,25 @@ class _InfoCard extends ConsumerWidget {
                     const Text('Connection'),
                     subtitle: Text(errorText(e)),
                   ),
-                  data: (d) => row(
-                    d.online ? Icons.wifi : Icons.wifi_off,
-                    d.online ? Tone.success : Tone.neutral,
-                    Text(d.online ? 'Online' : 'Offline'),
-                    subtitle: !d.online && d.lastSeen != null
-                        ? Text('Last seen ${ago(d.lastSeen!)}')
-                        : null,
-                    trailing: Text('${d.cls} ${d.uid}'),
-                  ),
+                  data: (d) => !d.reporting
+                      ? row(
+                          Icons.info_outline,
+                          Tone.neutral,
+                          const Text('Not reported'),
+                          subtitle: const Text(
+                            'The server gets no data from this device',
+                          ),
+                          trailing: Text('${d.cls} ${d.uid}'),
+                        )
+                      : row(
+                          d.online ? Icons.wifi : Icons.wifi_off,
+                          d.online ? Tone.success : Tone.neutral,
+                          Text(d.online ? 'Online' : 'Offline'),
+                          subtitle: !d.online && d.lastSeen != null
+                              ? Text('Last seen ${ago(d.lastSeen!)}')
+                              : null,
+                          trailing: Text('${d.cls} ${d.uid}'),
+                        ),
                 ),
           ],
           if (hasRx) ...[
