@@ -223,7 +223,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
     final email = ref.read(currentUserProvider)?.email;
     if (given == null || type == null || email == null) return;
     try {
-      final old = await ref
+      final reply = await ref
           .read(authRepositoryProvider)
           .reportRegistration(
             serialNumber: given.identity.serialNumber,
@@ -231,6 +231,9 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
             success: true,
             email: email,
           );
+      // A repeat: the first answer moved owner and tanks but was lost, and the
+      // server does not repeat `replaces`. The number is then in [_created].
+      final old = reply.replaces ?? (reply.repeat ? _created?.replaces : null);
       if (mounted) {
         setState(() {
           _reportPending = false;
