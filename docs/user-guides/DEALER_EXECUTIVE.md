@@ -63,7 +63,7 @@ The screen also shows the limit the Receiver holds now.
 
 1. Save the site's **Pump run limit** first (section 4.3, 5 to 60 min).
 2. Stand next to the Receiver → **Write site limit to receiver** → **Write**.
-3. Wait for "Saved on the receiver: N min". It takes effect after the Receiver restarts. If the result says the limit could not be read back, read the Receiver again before you change it.
+3. Wait for "Stored on the receiver". The new limit is active only after a restart: tap **Restart receiver now** and confirm. The Bluetooth link drops; tap **Reconnect** after a few seconds. If the pump is running, the receiver refuses the restart: restart it when the pump is idle. Power-cycling the receiver does the same.
 
 ### 4.5 Check it works
 **Open live tank**: the level should show within a few minutes. Try **Start pump** and **Stop pump** with the customer.

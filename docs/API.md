@@ -455,7 +455,11 @@ The app checks the Receiver's AQRA read-back (mode [10], pulse [11]) against wha
 
 **Errors:** 400 `profile` or `challenge` not valid; 403; 404; 409 `receiver_not_on_site`, `profile_transmitter_mismatch`, `pump_limit_out_of_range` (a stored site value above 60: change it first); 503 `ble_signing_disabled`.
 
-**App flow** (`lib/ble/rx_profile.dart`, `runRxProfile`): read STATUS (challenge) and the Profile → this call → check the frame (`AQRP`, Receiver UID) → write it to 843c0004 → wait for the RESULT with command `0x10`: `0` stored, `9` refused, `10` could not store, `4`/`5` a moved challenge (signed again once) → read the Profile back. The read-back limit (profile byte 17) must equal `autoStopMin`; otherwise the app reports a mismatch. The new limit takes effect after the Receiver restarts.
+**App flow** (`lib/ble/rx_profile.dart`, `runRxProfile`): read STATUS (challenge) and the Profile → this call → check the frame (`AQRP`, Receiver UID) → write it to 843c0004 → wait for the RESULT with command `0x10`: `0` stored, `9` refused, `10` could not store, `4`/`5` a moved challenge (signed again once). A `0` is success: the profile read still shows the **active** limit until a restart, so no read-back is compared. The limit becomes active after a restart.
+
+### Restart the Receiver (`ble-command`, cmd 48)
+
+After a stored `ble-profile` write (`restartRequired: true`), the app offers **Restart receiver now**. It is the same signed command as the pump flow: `POST /devices/{rxUid}/ble-command` with `{"cmd": 48, "arg1": 0, "arg2": 0, "challenge": "<16 hex>"}` and an `Idempotency-Key`; the 32-byte AQRC frame is written unchanged to the command characteristic (843c0002). The RESULT for command `0x30` comes first; the Receiver restarts about 1 s later, so the Bluetooth link drops (the app does not report it as a loss). Result `3` (BUSY) means a pump pattern or an update is running: the stored limit stays pending. Restarting is optional: a power cycle does the same.
 
 
 ---
