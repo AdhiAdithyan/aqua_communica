@@ -66,7 +66,7 @@ void main() {
   testWidgets('customer: sign in with OTP, every tab opens', (t) async {
     await boot(t, AppFlavor.customer);
     expect(find.byKey(const Key('password')), findsOneWidget);
-    await login(t, 'family@x.in');
+    await login(t, 'customer@x.in');
     expect(find.byKey(const Key('otp')), findsOneWidget);
     await t.enterText(find.byKey(const Key('otp')), '1234');
     await settle(t);
@@ -113,7 +113,7 @@ void main() {
   });
   testWidgets('customer: tank levels, alert acknowledge, logout', (t) async {
     await boot(t, AppFlavor.customer);
-    await login(t, 'family@x.in');
+    await login(t, 'customer@x.in');
     await t.enterText(find.byKey(const Key('otp')), '1234');
     await settle(t);
 
