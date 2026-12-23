@@ -689,10 +689,27 @@ void main() {
       ) {
         await t.pump(const Duration(seconds: 1));
       }
-      expect(find.byKey(const Key('customerSearch')), findsNothing);
+      // A failed refresh keeps the loaded list and search box; it shows a note.
+      expect(find.text('Try again'), findsNothing);
+      expect(find.textContaining('No connection'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('customerSearch')),
+          matching: find.text('kottayam'),
+        ),
+        findsOneWidget,
+      );
       staff.fail = false;
-      await tap(t, find.text('Try again'));
-      expect(find.text('Anil Kumar'), findsNothing);
+      c.invalidate(customersProvider);
+      // The reload retries with backoff first; wait until the note clears.
+      for (
+        var i = 0;
+        i < 120 && find.textContaining('No connection').evaluate().isNotEmpty;
+        i++
+      ) {
+        await t.pump(const Duration(seconds: 1));
+      }
+      expect(find.textContaining('No connection'), findsNothing);
       expect(
         find.descendant(
           of: find.byKey(const Key('customerSearch')),

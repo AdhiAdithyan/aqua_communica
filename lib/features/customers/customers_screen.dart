@@ -37,6 +37,8 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(customersProvider.future),
         child: async.when(
+          // A failed refresh keeps the last list on screen.
+          skipError: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => ListView(
             children: [
@@ -48,6 +50,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
+                if (async.hasError) const OfflineNote(),
                 TextField(
                   key: const Key('customerSearch'),
                   controller: _search,
