@@ -88,20 +88,20 @@ All paths are under `/AQUACOMMUNICA/apk`. These calls carry no token unless mark
 ### `POST /AQUACOMMUNICA/apk/create-parent-user/`
 **Use:** a new customer creates their own account (customer app, Create account). No token.
 
-| Parameter          | Type   | Required | Notes                                                                                                               |
-| ------------------ | ------ | -------- | ------------------------------------------------------------------------------------------------------------------- |
-| `first_name`       | string | yes      | 2–100 characters                                                                                                    |
-| `last_name`        | string | yes      | 1–100 characters                                                                                                    |
-| `email`            | string | yes      | Sent lower-case; becomes the sign-in name                                                                           |
-| `phone_number`     | string | yes      | 10–15 digits; spaces, dashes and a leading `+` are allowed                                                          |
-| `address`          | string | yes      | 5–250 characters                                                                                                    |
-| `district`         | string | yes      | 2–100 characters                                                                                                    |
-| `state`            | string | yes      | 2–100 characters                                                                                                    |
-| `pincode`          | string | yes      | 6 digits, first digit 1–9                                                                                           |
-| `gst_number`       | string | no       | 15 letters and digits, upper-case. Left out when empty. **Pending on the server:** the server currently requires it |
-| `password`         | string | yes      | 6–128 characters; spaces count                                                                                      |
-| `confirm_password` | string | yes      | Must equal `password`                                                                                               |
-| `client_type`      | string | yes      | Always `direct` from the app (`dealer` or `direct` on the server)                                                   |
+| Parameter          | Type   | Required | Notes                                                                                         |
+| ------------------ | ------ | -------- | --------------------------------------------------------------------------------------------- |
+| `first_name`       | string | yes      | 2–100 characters                                                                              |
+| `last_name`        | string | yes      | 1–100 characters                                                                              |
+| `email`            | string | yes      | Sent lower-case; becomes the sign-in name                                                     |
+| `phone_number`     | string | yes      | 10–15 digits; spaces, dashes and a leading `+` are allowed                                    |
+| `address`          | string | yes      | 5–250 characters                                                                              |
+| `district`         | string | yes      | 2–100 characters                                                                              |
+| `state`            | string | yes      | 2–100 characters                                                                              |
+| `pincode`          | string | yes      | 6 digits, first digit 1–9                                                                     |
+| `gst_number`       | string | no       | 15 letters and digits, upper-case. Left out when empty. Optional on the server (audit 24-12). |
+| `password`         | string | yes      | 6–128 characters; spaces count                                                                |
+| `confirm_password` | string | yes      | Must equal `password`                                                                         |
+| `client_type`      | string | yes      | Always `direct` from the app (`dealer` or `direct` on the server)                             |
 
 **201:** `{"success": true, "message": "…", "data": {"user": {...}, "profile": {...}}}`, no tokens. The app goes back to sign-in with the email filled in.
 **Errors:** `400` with field messages (repeated email, invalid values).
