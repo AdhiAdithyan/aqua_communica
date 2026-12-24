@@ -54,6 +54,10 @@ What the app team must fix, what is already done, and what waits for another tea
 - **Done:** `gatewayResultText` in `lib/core/result_texts.dart` shows the server `reply.text`, or the Gateway table. Code 2 there is "The Gateway's sender list is full.", not "Tank is full" (the Receiver meaning). Test: `test/gateway_result_text_test.dart`.
 - **Now:** the app sends no Gateway commands yet, so no screen calls it. Use it when one does.
 
+### A-3 (server reply, 24-12). `device` key on reset and replace (done)
+- **Done (PR #118):** `reset-device/` and `replace-device/` send only `date_time` (and `bt_address` for replace). The server ignores the `device` key. Test: `test/http_contract_test.dart`.
+- **Note:** this A-3 is the server team's item. It is not the A-3 in `OPEN_ISSUES.md` (mismatch text for other callers).
+
 ## Open, blocked by another team
 
 ### A-1. Re-issue passes no old serial (done)
