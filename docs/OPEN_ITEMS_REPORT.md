@@ -2,7 +2,7 @@
 
 A detailed report on every open item between the app, the firmware and the server. For each item it gives: what happens now, a concrete example, the options, the pros and cons of each option, a recommendation, and what the app does meanwhile. The short lists are in [OPEN_ISSUES.md](OPEN_ISSUES.md), [FIRMWARE_SERVER_REQUESTS.md](FIRMWARE_SERVER_REQUESTS.md) and [APP_FIXES.md](APP_FIXES.md).
 
-**Basis.** App `main` at `1ad4b07` (PR #96 merged). Server: `Backend.zip` (24-12-2026), read from source. Gateway: the Gateway team's answers of 24-12-2026. Firmware sources are not in this repo. Where a claim comes from another team's document, or was not checked in source, the report says so in [section 9](#9-not-verified).
+**Basis.** App `main` at `5172c40` (PR #97 merged; app code unchanged since `fe04099`). Server: `Backend.zip` (24-12-2026), read from source. Gateway: the Gateway team's answers of 24-12-2026. Firmware sources are not in this repo. Where a claim comes from another team's document, or was not checked in source, the report says so in [section 9](#9-not-verified).
 
 ## How to read this report
 

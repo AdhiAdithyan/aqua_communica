@@ -2,24 +2,28 @@
 
 What the Gateway, repeater, Receiver, TX and server teams must do before the app can fix the open items in [APP_FIXES.md](APP_FIXES.md). Each request says what the app sees now, what is needed, and what the app does in the meantime.
 
-Basis: app `main` at `fe04099`. The firmware and server sources are not in this repo. Where a team's answer is taken from its own document, the request says so.
+Basis: app `main` at `5172c40` (app code unchanged since `fe04099`). The firmware and server sources are not in this repo. Where a team's answer is taken from its own document, the request says so.
 
 ## Summary
 
-| ID  | Team                   | Request                                                                                   | Status                                                       |
-| --- | ---------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| F-1 | Gateway                | Clear a Gateway whose two copies hold different identities                                | Open. Recommendation: decision D-5                           |
-| F-2 | Repeater (FR#2)        | Advertise the blank name after its own copy is erased                                     | Open                                                         |
-| F-3 | Receiver               | Profile read returns the active pump mode and pulse                                       | Open                                                         |
-| F-4 | Gateway                | Test vector                                                                               | Given. Checksum tested in app (PR #93)                       |
-| F-4 | TX, repeater, Receiver | Test vectors                                                                              | Open                                                         |
-| F-5 | Receiver               | Optional: true tank level in a status frame during a pump pattern                         | Open                                                         |
-| F-6 | Receiver               | Confirm code 3 on a settings write                                                        | Confirm only                                                 |
-| F-7 | Receiver               | Confirm the Receiver never sends `mismatch`                                               | Confirm only                                                 |
-| F-8 | Gateway FR             | Factory record: accept a set, as FR#1 of 22-12 does                                       | Open. Recommendation: decision D-7                           |
-| S-1 | Server                 | `recreate-device/` accepts a serial-only `previous` for a device that is not configurable | Open. Gateway team says it is already accepted; not verified |
-| S-2 | Server                 | Confirm `can_reset`, `can_recreate` and `recreate_problem` meanings                       | Open. Gateway team says they match; not verified             |
-| S-3 | Server                 | `share-device` for a Gateway already used by another tank                                 | Open. Decision D-8                                           |
+| ID   | Team                   | Request                                                                                   | Status                                   |
+| ---- | ---------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------- |
+| F-1  | Gateway                | Clear a Gateway whose two copies hold different identities                                | Open. Recommendation: decision D-5       |
+| F-2  | Repeater (FR#2)        | Advertise the blank name after its own copy is erased                                     | Open                                     |
+| F-3  | Receiver               | Profile read returns the active pump mode and pulse                                       | Open                                     |
+| F-4  | Gateway                | Test vector                                                                               | Given. Checksum tested in app (PR #93)   |
+| F-4  | TX, repeater, Receiver | Test vectors                                                                              | Open                                     |
+| F-5  | Receiver               | Optional: true tank level in a status frame during a pump pattern                         | Open                                     |
+| F-6  | Receiver               | Confirm code 3 on a settings write                                                        | Confirm only                             |
+| F-7  | Receiver               | Confirm the Receiver never sends `mismatch`                                               | Confirm only                             |
+| F-8  | Gateway FR             | Factory record: accept a set, as FR#1 of 22-12 does                                       | Open. Recommendation: decision D-7       |
+| F-9  | Gateway                | Send `status` with `src` `none` so the server raises the clock warning                    | Open (decision D-9)                      |
+| F-10 | Receiver               | Uplink to the server: pump phase, time left, online state                                 | Server done, waiting for firmware        |
+| S-1  | Server                 | `recreate-device/` accepts a serial-only `previous` for a device that is not configurable | Done in `Backend.zip`                    |
+| S-2  | Server                 | Confirm `can_reset`, `can_recreate` and `recreate_problem` meanings                       | Confirmed in `Backend.zip`               |
+| S-3  | Server                 | `share-device` for a Gateway already used by another tank                                 | Open. Decision D-8                       |
+| S-4  | Server                 | M-07: `apk/create-child-user/`                                                            | Closed: route removed from `Backend.zip` |
+| S-5  | Server                 | Replace of a Receiver while its pump runs: 409 `pump_running`                             | Done on server; check on bench (A-11)    |
 
 ## Gateway team
 
@@ -48,6 +52,13 @@ Basis: app `main` at `fe04099`. The firmware and server sources are not in this 
 - The Gateway's local Wi-Fi link goes to one Receiver. The internet path serves all tanks.
 - **Recommendation (from the Gateway team):** keep sharing allowed; the app tells the user that a second tank gets readings through the server only.
 - **Decision:** D-8.
+
+### F-9. Gateway status for the clock warning
+
+- **Now:** the server raises the Gateway clock warning only when the Gateway sends `status` with `src` `none`. The Gateway firmware does not send it yet (server team's `MOBILE_APP_FIX_LIST.md`, APP-5). The app shows `warningText` on the tank screen, so no warning appears.
+- **Needed:** send `status` with `src` `none` when the Gateway clock is wrong.
+- **Decision:** D-9.
+- **App meanwhile:** no app change (A-10). The device row shows the warning once the server sends it.
 
 ## Repeater team (FR#2)
 
@@ -79,6 +90,12 @@ Basis: app `main` at `fe04099`. The firmware and server sources are not in this 
 ### F-7. `mismatch` from the Receiver
 - **Confirm:** the Receiver never sends `mismatch`. The app handles every Receiver reply listed in `docs/mismatch-reports/`.
 
+### F-10. Receiver uplink to the server
+
+- **Now:** the server reports the Receiver's pump phase and online state only after the Receiver's own status reaches it (`docs/MISMATCH_REPORT.md`, S-3 and S-4). Until then the tank screen shows "Not reported" and "unknown".
+- **Needed:** the Receiver connects to the server and sends its status.
+- **Server:** done.
+
 ## TX and repeater test vectors (F-4)
 
 - **Needed:** the input text that produces these values:
@@ -89,21 +106,26 @@ Basis: app `main` at `fe04099`. The firmware and server sources are not in this 
 ## Server team
 
 ### S-1. Re-issue with a serial-only `previous`
-- **Now:** `recreate-device/` takes `previous` as the full device as read over Bluetooth (`docs/API.md`, line 223). A device that is not configurable has no secret, enc_uid or proof, so the app cannot build that object. The app sends no `previous` when re-issuing.
-- **Needed:** accept `previous` with the serial number only, for a device that is not configurable. Keep the refusal for a replaced device. Repeat answers must be safe, since the app may send the same `previous` again.
-- **Gateway team's statement:** the server already accepts it. Not verified: the server document it cites is not in the repo.
-- **App meanwhile:** re-issue opens Give Life with no old serial (`lib/features/devices/device_service_screen.dart`, about line 602).
+- **Now:** `recreate-device/` takes `previous` with `sl_no` only (`apps/apk/views/apk/production/device.py`, line 440). The app sends no `previous` on re-issue yet (A-1).
+- **Done on the server:** serial-only `previous` accepted; a replaced device refused; a repeated call is safe (`previous` may already be gone).
+- **Checked:** in `Backend.zip` (24-12-2026), source only, not run.
+- **App:** re-issue opens Give Life with no old serial (`lib/features/devices/device_service_screen.dart`, about line 602). Fix in A-1: send `previous: {sl_no}`.
 
 ### S-2. Refusal fields
 - **Now:** the app says a device on a customer or dealer cannot be reset or get a new number from the app, and a device on a tank must be removed from it first (`lib/ble/device_activation.dart` 190-192, `lib/features/devices/device_service_screen.dart` 158-159).
-- **Needed:** confirm that `can_reset`, `can_recreate` and `recreate_problem` (`device_assigned`, `device_on_tank`) mean that. If the rule differs, the app texts change.
-- **Gateway team's statement:** they match. Not verified.
+- **Now:** confirmed in `Backend.zip`; no server change needed.
+- **Checked:** in `Backend.zip`, the names and values match the app texts.
 
 ### S-3. Shared Gateway
 - **Now:** `share-device` (`docs/API.md`, line 551) allows a Gateway to be used by a second tank. The app offers it (`lib/data/customers.dart`, about line 208).
 - **Needed:** a decision. Either refuse a Gateway already used by another tank, or the firmware supports sharing.
 - **Recommendation (from the Gateway team):** keep sharing; the app notes that the second tank gets readings through the server only.
 - **Decision:** D-8.
+
+### S-5. Replace of a Receiver while its pump runs
+
+- **Now:** the server refuses with 409 `pump_running` (`apps/data_api/customers.py`, line 308). The app passes the server message on.
+- **Needed:** nothing on the server. Check the message on a bench (A-11 in `OPEN_ITEMS_REPORT.md`).
 
 ## Decisions
 
@@ -119,5 +141,5 @@ Basis: app `main` at `fe04099`. The firmware and server sources are not in this 
 ## Not verified
 
 - Firmware and server sources are not in this repo.
-- `GATEWAY CHECK - SERVER SIDE 24-12-2026 (2).md` is not in the Desktop folder. S-1 and S-2 are unverified.
+- `GATEWAY CHECK - SERVER SIDE 24-12-2026 (2).md` is not in the Desktop folder. S-1 and S-2 were checked in `Backend.zip` (source only).
 - No device tests were run.

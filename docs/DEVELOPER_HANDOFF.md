@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-23 (checked 2026-12-24)
 **For:** the app developer (Flutter, Android and iOS) and the server team
-**App:** `aqua_communica`, branch `main` at `35a7eaf` (PR #94 merged)
+**App:** `aqua_communica`, branch `main` at `5172c40` (PR #97 merged; app code unchanged since `fe04099`)
 **Server:** `Backend.zip` (file time 2026-12-23 15:42)
 **Task source:** `APP DEVELOPER TASKS 23-12-2026.md` (server team to app developer)
 
@@ -49,7 +49,7 @@ Earlier related PRs: #70 (M-01 run limit 5–60), #74 (write run limit over BLE)
 | APP-1 | Run limit, restart and reconnect not checked on a real Receiver | A-1 and A-2 rest on the firmware 1.2.1 description in the task file only.                          | Hardware test (section 4)              |
 | APP-2 | Gateway clock warning not shown from the gateway list           | The app never calls `tank/<pk>/gateway-command/`. That route returns `warning` and `warning_text`. | Decide whether the app needs this list |
 | APP-3 | Give Life refusal path not tested                               | A-4 refusal (on a site, on a tank) needs a Bluetooth link. Only model tests exist.                 | Hardware test (section 4)              |
-| APP-4 | Documentation cosmetic                                          | `docs/MISMATCH_REPORT.md` header now names `main` at `35a7eaf`.                                    | Done: header now names `35a7eaf`       |
+| APP-4 | Documentation cosmetic                                          | `docs/MISMATCH_REPORT.md` header now names `main` at `5172c40`.                                    | Done: header now names `35a7eaf`       |
 
 ### 3.2 Server
 

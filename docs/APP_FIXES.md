@@ -1,6 +1,6 @@
 # App fixes
 
-What the app team must fix, what is already done, and what waits for another team or a decision. Basis: app `main` at `fe04099`. Requests to the firmware and server teams are in [FIRMWARE_SERVER_REQUESTS.md](FIRMWARE_SERVER_REQUESTS.md); the combined tracker is [OPEN_ISSUES.md](OPEN_ISSUES.md).
+What the app team must fix, what is already done, and what waits for another team or a decision. Basis: app `main` at `5172c40` (app code unchanged since `fe04099`). Requests to the firmware and server teams are in [FIRMWARE_SERVER_REQUESTS.md](FIRMWARE_SERVER_REQUESTS.md); the combined tracker is [OPEN_ISSUES.md](OPEN_ISSUES.md).
 
 ## Done (merged)
 
@@ -47,9 +47,9 @@ What the app team must fix, what is already done, and what waits for another tea
 ## Open, blocked by another team
 
 ### A-1. Re-issue passes no old serial
-- **Blocked by:** S-1 (server accepts a serial-only `previous`).
+- **Unblocked:** S-1 is done in `Backend.zip` (serial-only `previous` accepted).
 - **Where:** `lib/features/devices/device_service_screen.dart` (about line 602) opens `GiveLifeScreen()` with no argument.
-- **Do once S-1 is in place:** pass the old serial to Give Life and send it as `previous`.
+- **Do:** pass the old serial to Give Life and send `previous: {sl_no}` on `apk/recreate-device/`.
 
 ### A-2. Settings save sends profile-read values
 - **Blocked by:** F-3 (profile read returns the active values).
