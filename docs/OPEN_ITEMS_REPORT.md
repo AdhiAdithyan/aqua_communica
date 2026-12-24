@@ -2,7 +2,7 @@
 
 A detailed report on every open item between the app, the firmware and the server. For each item it gives: what happens now, a concrete example, the options, the pros and cons of each option, a recommendation, and what the app does meanwhile. The short lists are in [OPEN_ISSUES.md](OPEN_ISSUES.md), [FIRMWARE_SERVER_REQUESTS.md](FIRMWARE_SERVER_REQUESTS.md) and [APP_FIXES.md](APP_FIXES.md).
 
-**Basis.** App `main` at `5172c40` (PR #97 merged; app code unchanged since `fe04099`). Server: `Backend.zip` (24-12-2026), read from source. Gateway: the Gateway team's answers of 24-12-2026. Firmware sources are not in this repo. Where a claim comes from another team's document, or was not checked in source, the report says so in [section 9](#9-not-verified).
+**Basis.** App `main` at `c7ac29e` (PR #99 merged; app code changed since `fe04099` by PR #99 only). Server: `Backend.zip` (24-12-2026), read from source. Gateway: the Gateway team's answers of 24-12-2026. Firmware sources are not in this repo. Where a claim comes from another team's document, or was not checked in source, the report says so in [section 9](#9-not-verified).
 
 ## How to read this report
 
@@ -30,7 +30,7 @@ A detailed report on every open item between the app, the firmware and the serve
 | F-8   | Gateway FR             | Factory record: refuse or accept a set                                    | Open (firmware)                                                            | Set-up of such units                            | D-7, D-1 |
 | F-9   | Gateway                | Send `status` with `src` `none` so the server can raise the clock warning | Open (firmware)                                                            | Clock warning on the tank screen (A-10)         | D-9      |
 | F-10  | Receiver               | Uplink to the server: pump phase, time left, online state                 | Server done, waiting for firmware                                          | "Not reported" and "unknown" on the tank screen | none     |
-| S-1   | Server                 | `recreate-device/` accepts a serial-only `previous`                       | Done in `Backend.zip`: `PreviousDeviceSerializer` takes `sl_no` only       | Re-issue (A-1): app side only now               | none     |
+| S-1   | Server                 | `recreate-device/` accepts a serial-only `previous`                       | Done in `Backend.zip`: `PreviousDeviceSerializer` takes `sl_no` only       | Re-issue (A-1): done, PR #99                    | none     |
 | S-2   | Server                 | Refusal fields `can_recreate` and `recreate_problem`                      | Names and values confirmed in `Backend.zip`                                | Texts only                                      | none     |
 | S-3   | Server                 | Sharing a Gateway or repeater between tanks                               | Server allows it inside one customer                                       | Sharing note (A-8, done)                        | D-8      |
 | S-4   | Server                 | M-07: `apk/create-child-user/`                                            | Closed: route removed from `Backend.zip`                                   | none                                            | none     |
@@ -38,12 +38,13 @@ A detailed report on every open item between the app, the firmware and the serve
 | PRD-1 | Product owner          | Run limit range in the spec (F-SITE-5)                                    | Open: spec still says 5–120 min; in use 5–60                               | Spec only                                       | D-10     |
 | APP-1 | App, bench             | Run limit, restart and reconnect on a real Receiver                       | Open: not run on hardware                                                  | Release of the Receiver settings                | none     |
 | APP-3 | App, bench             | Give Life refusal paths on a real device                                  | Open: not run on hardware                                                  | Release of Give Life                            | none     |
+| A-1   | App                    | Re-issue sends the old serial as `previous`                               | Done: PR #99 (`previous: {sl_no}`)                                         | none                                            |          |
 
 ### 1.2 Counts
 
 - Firmware: 8 open items (F-1, F-2, F-3, F-5, F-8, F-9, F-10, and the TX, repeater and Receiver vectors in F-4). 2 confirmations (F-6, F-7).
 - Server: no open code items. S-1, S-2 and S-4 are done or confirmed. S-3 and S-5 need a decision or a bench check.
-- App: 3 open code items (A-2, A-4, A-5). Bench or decision items: A-9, A-11, APP-1, APP-3, A-10.
+- App: 3 open code items (A-2, A-4, A-5). A-1 is done (PR #99). Bench or decision items: A-9, A-11, APP-1, APP-3, A-10.
 
 ## 2. Gateway
 
@@ -324,7 +325,7 @@ A detailed report on every open item between the app, the firmware and the serve
 
 ### A-1. Re-issue sends no old serial (done)
 
-**Status 2026-12-24:** done on branch `fix/reissue-previous-serial`: the serial goes to Give Life and is sent as `previous: {sl_no}`.
+**Status 2026-12-24:** done, merged in PR #99: the serial goes to Give Life and is sent as `previous: {sl_no}`.
 
 **Now.** Re-issue opens Give Life with no serial, so no `previous` is sent. The server (S-1) now accepts `previous` with `sl_no` only.
 
@@ -440,7 +441,7 @@ Done: "A tank that shares a Gateway gets its readings through the server only, n
 
 ### A-11. Replace shows the server's pump message (new)
 
-**Now.** The server answers 409 `pump_running` on a Receiver replace (S-5). The app shows the server's message. The path has not been checked on the bench.
+**Now.** The server answers 409 `pump_running` on a Receiver replace (S-5). Source check (2026-12-24): `ApiError` keeps the server's message for display, so no code change is needed. The path has not been checked on the bench.
 
 **Example.** The pump is running. The user taps Replace. Expected message: "Stop the pump first."
 
@@ -466,7 +467,7 @@ Done: "A tank that shares a Gateway gets its readings through the server only, n
 ## 8. Next steps (order of work)
 
 1. APP-1 and APP-3 bench session, with A-9 and A-11 on the same bench.
-2. A-1: done on branch `fix/reissue-previous-serial`.
+2. A-1: done (PR #99).
 3. A-10: close the handoff APP-2 item; keep the device-row warning.
 4. F-4 vector inputs from the TX, repeater and Receiver teams; then A-5.
 5. Firmware decisions D-5, D-7 and D-9; firmware work F-1, F-2, F-3, F-5, F-8, F-9, F-10.
