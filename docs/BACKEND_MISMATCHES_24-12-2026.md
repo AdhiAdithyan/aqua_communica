@@ -12,24 +12,26 @@ Every app call in `API.md` was matched to a server URL pattern and HTTP method. 
 
 ## 2. Summary
 
-| No  | Item                                                  | Owner            | Severity | Status                           |
-| --- | ----------------------------------------------------- | ---------------- | -------- | -------------------------------- |
-| S-1 | Self-registered customers cannot sign in              | Web (server)     | High     | Open                             |
-| S-2 | Sign-in codes do not reach Gmail                      | Web (server), IT | High     | Open, with IT                    |
-| S-3 | Customer login needs a password on the server         | Web (server)     | High     | Patch ready, not applied         |
-| S-4 | `warning_text` and `warningText` spellings            | Web (server)     | Low      | Open                             |
-| S-5 | Run limit range: server 1–60, docs say 5–60           | Web, app, spec   | Medium   | Decision needed                  |
-| A-1 | Customer login sends no password                      | App              | High     | Done in app; waits for S-3       |
-| A-2 | Registration notice says "Sign in with your email"    | App              | Medium   | Open, waits for S-1              |
-| A-3 | `device` key sent on reset and replace                | App              | Low      | Open, cleanup                    |
-| F-1 | Gateway `status` off (F-9)                            | Firmware         | Medium   | Open, not re-checked             |
-| F-2 | Receiver has no server CA, cannot connect (F-10)      | Firmware, IT     | High     | Open                             |
-| F-3 | `rcv` null while the Gateway clock is unset (G-8)     | Firmware         | Medium   | Open, not re-checked on a device |
-| F-4 | Profile read shows stored, not active, settings (F-3) | Firmware         | Medium   | Open                             |
+| No  | Item                                                  | Owner            | Severity                                          | Status                           |
+| --- | ----------------------------------------------------- | ---------------- | ------------------------------------------------- | -------------------------------- |
+| S-1 | Self-registered customers cannot sign in              | Web (server)     | Fixed on server (zip 17:36); licence still needed | Open                             |
+| S-2 | Sign-in codes do not reach Gmail                      | Web (server), IT | Open, with IT                                     | Open, with IT                    |
+| S-3 | Customer login needs a password on the server         | Web (server)     | Fixed on server (zip 17:36)                       | Patch ready, not applied         |
+| S-4 | `warning_text` and `warningText` spellings            | Web (server)     | Fixed on server (zip 17:36)                       | Open                             |
+| S-5 | Run limit range: server 1–60, docs say 5–60           | Web, app, spec   | No change needed (server reply)                   | Decision needed                  |
+| A-1 | Customer login sends no password                      | App              | High                                              | Done in app; waits for S-3       |
+| A-2 | Registration notice says "Sign in with your email"    | App              | Fixed in app (PR #117)                            | Open, waits for S-1              |
+| A-3 | `device` key sent on reset and replace                | App              | Fixed in app (this branch)                        | Open, cleanup                    |
+| F-1 | Gateway `status` off (F-9)                            | Firmware         | Medium                                            | Open, not re-checked             |
+| F-2 | Receiver has no server CA, cannot connect (F-10)      | Firmware, IT     | High                                              | Open                             |
+| F-3 | `rcv` null while the Gateway clock is unset (G-8)     | Firmware         | Medium                                            | Open, not re-checked on a device |
+| F-4 | Profile read shows stored, not active, settings (F-3) | Firmware         | Medium                                            | Open                             |
 
 ## 3. Web (server) developer
 
 ### S-1. Self-registered customers cannot sign in
+
+- **Status (zip 17:36):** fixed on the server. The first correct code marks the account verified (`code_proves_email`). A customer still needs a licence: sign-in gives 403 until staff add it.
 
 - **Evidence:** `ApkParentUserRegisterSerializer.create` (`apps/apk/serializers/auth.py`) creates the parent user without setting `is_verified`. The model default is `False` (`apps/core/models/customuser.py:78`). `LoginSerializer.validate_user` refuses an unverified account with `Your account is not verified.`. No code in the server sets `is_verified=True` for a self-registered user. The only places that do are the ownership-transfer services and staff-created family members.
 - **Effect:** a new customer registers, the app says "Account created. Sign in with your email", and sign-in then fails.
@@ -50,6 +52,8 @@ Every app call in `API.md` was matched to a server URL pattern and HTTP method. 
 
 ### S-3. Customer login needs a password on the server
 
+- **Status (zip 17:36):** fixed on the server. The app change (PR #109) matches it.
+
 - **Evidence:** `LoginSerializer.password` is required (`apps/core/serializers/auth.py:40`). `ApkLoginSerializer` inherits it. The app now sends email only for parent and child users (PR #109). The server answers 400 for that request.
 - **Decision (recorded):** email and OTP only for customers, no password field.
 - **Patch:** `ApkLoginSerializer` makes `password` optional. Customers without a password get the OTP. Staff without a password get 401 `Invalid email or password.`. Three tests are added to `apps/apk/tests.py`. The patch is `email_only_login.patch` in the job folder; it is not applied to any repository.
@@ -61,11 +65,15 @@ Every app call in `API.md` was matched to a server URL pattern and HTTP method. 
 
 ### S-4. `warning_text` and `warningText` spellings
 
+- **Status (zip 17:36):** fixed on the server. Gateway-command answers carry `warning_text` and `warningText`.
+
 - **Evidence:** `apps/apk/views/apk/customer/gateway_command.py` returns `warning_text`. `apps/data_api/services.py` returns `warningText`. The app reads `warningText` (`lib/data/models.dart:436`).
 - **Effect:** the app is not affected today. A future client reading the gateway-command response would miss the warning.
 - **Fix:** use `warningText` in both (matches the data API). Pros: one spelling, one parser. Cons: a field rename for any client that already reads `warning_text`; none is known.
 
 ### S-5. Run limit range
+
+- **Status (server reply):** no change needed. The site setting accepts 5 to 60 (`customer_views.py`). The 1 to 60 in `ble.py` only checks a profile read from the Receiver.
 
 - **Evidence:** the server accepts a run limit of 1 to 60 minutes (`apps/data_api/ble.py:62`, `AUTO_STOP_MIN, AUTO_STOP_MAX = 1, 60`, "what the Receiver accepts"). The docs record the range as 5 to 60 minutes (`docs/SRS.md` F-SITE-5, `docs/OPEN_ITEMS_REPORT.md` PRD-1). The product spec figure is 5 to 120. The app range was not re-checked in this pass.
 - **Fix options:**
