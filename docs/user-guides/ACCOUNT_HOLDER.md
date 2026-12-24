@@ -6,7 +6,7 @@ For the customer who owns the AQUA account (role `parent_user`). You can see you
 **New customer:** open **AQUA COMMUNICA**, tap **New customer? Create account**, fill in every field (the GST number is optional) and tap **Create account**. Then sign in with that email and password:
 
 1. Open **AQUA COMMUNICA**.
-2. Enter your email and password, then tap **Continue & send OTP**.
+2. Enter your email, then tap **Continue & send OTP**.
 3. Enter the 4-digit code from your email. It is valid for 5 minutes; tap **Send a new code** if it runs out.
 4. If you are signed in on another phone, the app asks whether to sign that phone out.
 

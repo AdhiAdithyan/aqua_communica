@@ -109,12 +109,12 @@ All paths are under `/AQUACOMMUNICA/apk`. These calls carry no token unless mark
 ### `POST /AQUACOMMUNICA/apk/login/`
 **Use:** first sign-in step, for every role. Staff get tokens at once (the server sends no OTP to staff); customers get an OTP. No token.
 
-| Parameter  | Type   | Required | Notes                                                                   |
-| ---------- | ------ | -------- | ----------------------------------------------------------------------- |
-| `email`    | string | yes      | Trimmed                                                                 |
-| `password` | string | yes      |                                                                         |
-| `uid`      | string | yes      | Install id: a random id kept on the phone (see `_installId`)            |
-| `force`    | bool   | yes      | `false` first. `true` after the user agrees to sign out the other phone |
+| Parameter  | Type   | Required   | Notes                                                                   |     |
+| ---------- | ------ | ---------- | ----------------------------------------------------------------------- | --- |
+| `email`    | string | yes        | Trimmed                                                                 |     |
+| `password` | string | staff only | Omit for customers (email, then OTP)                                    |     |
+| `uid`      | string | yes        | Install id: a random id kept on the phone (see `_installId`)            |     |
+| `force`    | bool   | yes        | `false` first. `true` after the user agrees to sign out the other phone |     |
 
 **Answers:**
 ```jsonc

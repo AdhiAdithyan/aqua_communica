@@ -37,7 +37,7 @@ abstract class AuthRepository {
   /// Throws [ApiError]; `isSessionActive` means ask, then retry with force.
   Future<AppUser?> login({
     required String email,
-    required String password,
+    String? password,
     bool force = false,
   });
 
@@ -219,13 +219,13 @@ class HttpAuthRepository implements AuthRepository {
   @override
   Future<AppUser?> login({
     required String email,
-    required String password,
+    String? password,
     bool force = false,
   }) async {
     pendingRole = null;
     final body = await _post('${AppConfig.apkPrefix}/login/', {
       'email': email.trim(),
-      'password': password,
+      'password': ?password,
       'uid': await _installId(),
       'force': force,
     }, auth: false);
@@ -601,20 +601,20 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<AppUser?> login({
     required String email,
-    required String password,
+    String? password,
     bool force = false,
   }) async {
     pendingRole = null;
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    if (password.isEmpty) {
-      throw ApiError('Invalid email or password.', status: 401);
-    }
     await _loadAccounts();
     final key = email.trim().toLowerCase();
     final expected = _passwordHashes[key];
-    if (password == 'wrong' ||
-        // A new owner's password was only "emailed": any password works.
-        (expected != null && expected != _hashOf(key, password))) {
+    // Staff send a password; customers send none (email, then OTP).
+    if (password != null &&
+        (password.isEmpty ||
+            password == 'wrong' ||
+            // A new owner's password was only "emailed": any password works.
+            (expected != null && expected != _hashOf(key, password)))) {
       throw ApiError(
         'Invalid email or password.',
         status: 401,

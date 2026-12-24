@@ -4,7 +4,7 @@ For family members added by the account holder (role `child_user`). You see the 
 
 ## 1. Get started
 1. Open the email from AQUA and set your password.
-2. Open **AQUA COMMUNICA**, enter your email and password, then the 4-digit code from your email.
+2. Open **AQUA COMMUNICA**, enter your email, then the 4-digit code from your email.
 
 ## 2. What you can do
 

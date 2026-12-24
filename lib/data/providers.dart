@@ -148,7 +148,7 @@ class AuthNotifier extends Notifier<AuthState> {
   /// (customers) instead of signing in (staff).
   Future<bool> login(
     String email,
-    String password, {
+    String? password, {
     bool force = false,
   }) async {
     final user = await _repo.login(

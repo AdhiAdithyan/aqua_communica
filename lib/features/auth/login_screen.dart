@@ -43,9 +43,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _password.clear();
     setState(() {
       _error = null;
-      _notice =
-          'Account created. Sign in with your email and the password you '
-          'just chose.';
+      _notice = 'Account created. Sign in with your email.';
     });
   }
 
@@ -56,10 +54,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     final auth = ref.read(authProvider.notifier);
-    // Everyone: email + password. Customers then verify the emailed OTP;
-    // staff are signed in at once when the server returns tokens.
+    // Staff: email + password, signed in at once when the server returns
+    // tokens. Customers: email only, then the emailed OTP.
+    final usesOtp = ref.read(flavorProvider).usesOtp;
     Future<bool> start() =>
-        auth.login(_email.text, _password.text, force: force);
+        auth.login(_email.text, usesOtp ? null : _password.text, force: force);
 
     try {
       final needsOtp = await start();
@@ -156,7 +155,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      staff ? 'Enter your work email and password.' : 'Enter your email and password, then verify with a single-use code.',
+                      staff
+                          ? 'Enter your work email and password.'
+                          : 'Enter your email. We will send a single-use code.',
                       style: t.textTheme.bodyMedium?.copyWith(
                         color: Aqua.onSurfaceVariant,
                       ),
@@ -189,7 +190,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ? 'Enter a valid email address.'
                                 : null,
                           ),
-                          ...[
+                          if (staff) ...[
                             const SizedBox(height: 16),
                             const FieldLabel('Password'),
                             TextFormField(

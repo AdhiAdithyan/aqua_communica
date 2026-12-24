@@ -29,7 +29,9 @@ Future<void> login(
   await t.pumpWidget(app(flavor));
   await t.pumpAndSettle();
   await t.enterText(find.byKey(const Key('email')), email);
-  await t.enterText(find.byKey(const Key('password')), 'pw');
+  if (find.byKey(const Key('password')).evaluate().isNotEmpty) {
+    await t.enterText(find.byKey(const Key('password')), 'pw');
+  }
   await t.tap(find.byKey(const Key('login')));
   await t.pumpAndSettle();
   if (!flavor.usesOtp) {
@@ -154,11 +156,7 @@ void main() {
     await t.pageBack();
     await t.pumpAndSettle();
 
-    // Only the registered password works.
-    await t.enterText(find.byKey(const Key('password')), 'Another@1');
-    await tap('login');
-    expect(find.text('Invalid email or password.'), findsOneWidget);
-    await t.enterText(find.byKey(const Key('password')), 'Secret@123');
+    // Customers sign in with the email only, then the OTP.
     await tap('login');
     expect(find.text('Verify login'), findsOneWidget);
     await t.enterText(find.byKey(const Key('otp')), '1234');
@@ -220,7 +218,9 @@ void main() {
     await t.pumpWidget(app());
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('email')), 'a@b.co');
-    await t.enterText(find.byKey(const Key('password')), 'pw');
+    if (find.byKey(const Key('password')).evaluate().isNotEmpty) {
+      await t.enterText(find.byKey(const Key('password')), 'pw');
+    }
     await t.tap(find.byKey(const Key('login')));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('otp')), '9999');
@@ -236,7 +236,9 @@ void main() {
       await t.pumpWidget(app(flavor));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(const Key('email')), 'superadmin@x.in');
-      await t.enterText(find.byKey(const Key('password')), 'pw');
+      if (find.byKey(const Key('password')).evaluate().isNotEmpty) {
+        await t.enterText(find.byKey(const Key('password')), 'pw');
+      }
       await t.tap(find.byKey(const Key('login')));
       await t.pumpAndSettle();
       expect(
