@@ -19,7 +19,7 @@ Basis: app code at `c7ac29e` (unchanged on `main` at `de55015`). Server: `Backen
 | F-1   | Gateway                | Clear a Gateway whose two chips hold different identities          | None (shows mismatch text now)       | Open. Decision D-5                 |
 | F-2   | Repeater (FR#2)        | Advertise the blank name after its own copy is erased              | Reset relist (works after a restart) | Open                               |
 | F-3   | Receiver               | Profile read returns the active pump mode and pulse                | A-2                                  | Open                               |
-| F-4   | TX, repeater, Receiver | Input text that produces the test vectors                          | A-5                                  | Open. Gateway vector done (PR #93) |
+| F-4   | TX, repeater, Receiver | Answered (part 4). App tests in PR #112                            | A-5                                  | Open. Gateway vector done (PR #93) |
 | F-5   | Receiver               | Optional: true tank level in a status frame during a pump pattern  | A-4                                  | Open                               |
 | F-6   | Receiver               | Confirm code 3 on a settings write means busy, including stop hold | None (text done, PR #85)             | Confirm only                       |
 | F-7   | Receiver               | Confirm the Receiver never sends `mismatch`                        | None                                 | Confirm only                       |
@@ -34,19 +34,19 @@ Basis: app code at `c7ac29e` (unchanged on `main` at `de55015`). Server: `Backen
 
 ### 1.2 App items and what they wait for
 
-| ID    | App item                                    | Waits for                       | Status                         |
-| ----- | ------------------------------------------- | ------------------------------- | ------------------------------ |
-| A-1   | Re-issue sends the old serial as `previous` | S-1                             | Done (PR #99)                  |
-| A-2   | Settings save sends only changed fields     | F-3, decision D-4               | Open, blocked                  |
-| A-4   | Level shown during a run                    | F-5 or decision D-3             | Open, blocked (hidden for now) |
-| A-5   | Vector tests for TX, repeater, Receiver     | F-4 input text                  | Open, blocked                  |
-| A-7   | Gateway checksum tests                      | None                            | Done (PR #93)                  |
-| A-8   | Shared Gateway note                         | None                            | Done (PR #93)                  |
-| A-9   | Bench checks for PRs #84 and #85            | A bench Receiver and phone      | Open                           |
-| A-10  | Gateway clock warning; close handoff APP-2  | Decision D-9                    | Decision open                  |
-| A-11  | Replace shows the server's 409 message      | A bench check                   | Open (source check done)       |
-| APP-1 | Bench test: run limit, restart, reconnect   | A bench Receiver                | Open                           |
-| APP-3 | Bench test: Give Life refusal paths         | A bench device with server data | Open                           |
+| ID    | App item                                    | Waits for                       | Status                                        |
+| ----- | ------------------------------------------- | ------------------------------- | --------------------------------------------- |
+| A-1   | Re-issue sends the old serial as `previous` | S-1                             | Done (PR #99)                                 |
+| A-2   | Settings save sends only changed fields     | F-3, decision D-4               | Open, blocked. Run limit part fixed (PR #112) |
+| A-4   | Level shown during a run                    | F-5 or decision D-3             | Open, blocked (hidden for now)                |
+| A-5   | Vector tests for TX, repeater, Receiver     | None (F-4 answered)             | Done (PR #112)                                |
+| A-7   | Gateway checksum tests                      | None                            | Done (PR #93)                                 |
+| A-8   | Shared Gateway note                         | None                            | Done (PR #93); text fixed (PR #112)           |
+| A-9   | Bench checks for PRs #84 and #85            | A bench Receiver and phone      | Open                                          |
+| A-10  | Gateway clock warning; close handoff APP-2  | Decision D-9                    | Decision open                                 |
+| A-11  | Replace shows the server's 409 message      | A bench check                   | Open (source check done)                      |
+| APP-1 | Bench test: run limit, restart, reconnect   | A bench Receiver                | Open                                          |
+| APP-3 | Bench test: Give Life refusal paths         | A bench device with server data | Open                                          |
 
 ### 1.3 Items from the 24-12 firmware audit
 
@@ -625,7 +625,7 @@ These are in `PENDING_WORK.md` (audit section, 24-12).
 
 #### A-2. Settings save sends profile-read values
 
-**Blocked by:** F-3.
+**Blocked by:** F-3 (firmware). The run limit write now sends the pump mode and starter pulse shown on the Receiver screen (PR #112); the settings save is unchanged.
 
 **Example.** See F-3. A save with an unrelated pulse change switches start-hold off, because the profile read returned the old value.
 
@@ -650,11 +650,9 @@ These are in `PENDING_WORK.md` (audit section, 24-12).
 
 #### A-5. Vector tests for TX, repeater and Receiver
 
-**Blocked by:** F-4 (input text).
+**Done (PR #112).** Checksums for TX, repeater and Receiver from the firmware answers (part 4), in `test/receiver_vectors_test.dart`.
 
-**Example.** Once the Receiver text is given, `test/ble_config_test.dart` asserts the 12-field checksum `8733E157` for the Receiver frame built from it.
 
-**Options.** Wait for F-4, option A. No other option gives a real test.
 
 #### A-10. Gateway clock warning (decision, handoff APP-2)
 
@@ -689,7 +687,7 @@ These are in `PENDING_WORK.md` (audit section, 24-12).
 1. Bench session: APP-1, APP-3, A-9 and A-11 on one Receiver and one production phone. Report any difference to the server team.
 2. Decide D-5, D-7 and D-9 with the Gateway and firmware teams.
 3. Firmware: F-1 (per D-5), F-2, F-3, F-5, F-8 (per D-7), F-9, F-10.
-4. Send the TX, repeater and Receiver input texts (F-4); then the app writes A-5.
+4. F-4 answered (firmware answers, part 4). A-5 done (PR #112).
 5. Product owner: PRD-1 (D-10).
 6. App, once F-3 lands: A-2 (per D-4).
 7. Close APP-2 in the handoff (A-10).

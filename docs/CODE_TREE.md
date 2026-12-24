@@ -1,6 +1,6 @@
 # Code tree
 
-The app is about 14,100 lines of Dart in `lib/` and 23 test files in `test/`. It depends on `../aqua_kit` (path dependency `aqua_codec`), which must be cloned next to this folder.
+The app is about 14,100 lines of Dart in `lib/` and 57 test files in `test/`. It depends on `../aqua_kit` (path dependency `aqua_codec`), which must be cloned next to this folder.
 
 ## Layers
 
@@ -39,7 +39,7 @@ aqua_communica/
 │   │   ├── providers.dart            All Riverpod providers: auth state, APIs, polled level and alerts, accounts
 │   │   ├── license.dart              Staff license: gateway, store, state (client: packages/sil_license)
 │   │   ├── device_export.dart        Completed devices as a CSV file, share sheet
-│   │   ├── given_devices.dart        Devices completed on this phone (secure storage)
+│   │   ├── given_devices.dart        Devices completed on this phone (secure storage); unsent success reports (`PendingReportStore`)
 │   │   ├── label_printer.dart        2-inch ESC/POS label, Bluetooth printer (Android)
 │   │   ├── auth_repository.dart      Sign-in, OTP, logout, restore, device registration (live APK API) + fake
 │   │   ├── aqua_api.dart             AquaApi: sites, level, history, alerts, pump commands, Bluetooth frame signing

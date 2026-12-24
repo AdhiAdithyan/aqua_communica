@@ -20,7 +20,7 @@ This document says what is done, what is still open, and what must be checked on
 | Hardware checks                | Not done (see section 4)                                                                    |
 | Product decision F-SITE-5      | Open: spec says 5–120 min, server and app use 5–60                                          |
 
-Test status on `main`: `flutter analyze` clean, `flutter test` passes (440 tests, 8 skipped). Server tests were not run (the server venv does not run in the review sandbox).
+Test status on `main`: `flutter analyze` clean, `flutter test` passes (450 tests, 8 skipped). Server tests were not run (the server venv does not run in the review sandbox).
 
 ---
 
