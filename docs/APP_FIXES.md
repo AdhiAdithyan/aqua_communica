@@ -1,6 +1,6 @@
 # App fixes
 
-What the app team must fix, what is already done, and what waits for another team or a decision. Basis: app `main` at `124bbe4`. Requests to the firmware and server teams are in [FIRMWARE_SERVER_REQUESTS.md](FIRMWARE_SERVER_REQUESTS.md); the combined tracker is [OPEN_ISSUES.md](OPEN_ISSUES.md).
+What the app team must fix, what is already done, and what waits for another team or a decision. Basis: app `main` at `fe04099`. Requests to the firmware and server teams are in [FIRMWARE_SERVER_REQUESTS.md](FIRMWARE_SERVER_REQUESTS.md); the combined tracker is [OPEN_ISSUES.md](OPEN_ISSUES.md).
 
 ## Done (merged)
 
@@ -20,6 +20,7 @@ What the app team must fix, what is already done, and what waits for another tea
 | #85                | Settings busy text: pump running or stop hold                                   | `lib/core/result_texts.dart`                                                                    |
 | #85                | Send dialog says profile values can be older than the last save                 | `receiver_config_screen.dart`                                                                   |
 | #88                | `DeviceMismatch` text no longer says the device cannot be cleared               | `lib/ble/device_mapping.dart`                                                                   |
+| #93                | Gateway checksum tests; shared-Gateway note on the site screen                  | `test/ble_config_test.dart`, `lib/features/customers/site_config_screen.dart`                   |
 | #86, #87, #89, #90 | Docs: mismatch reports, open issues, stale docs, Gateway answers                | `docs/`                                                                                         |
 
 ## Open, app can fix without another team

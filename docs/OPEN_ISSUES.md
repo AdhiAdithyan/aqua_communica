@@ -1,6 +1,6 @@
 # Open issues: firmware, server and app
 
-What is still open between the app, the firmware and the server, what each side must do, and what the app team can still fix on its own. Source status is against `main` at `fb49345` (PRs #84, #85 and #88 merged; PR #86 added the mismatch reports under `docs/mismatch-reports/`; PR #87 added this document). Firmware and server sources are not in this repo, so their claims are marked **not verified** where they could not be checked here.
+What is still open between the app, the firmware and the server, what each side must do, and what the app team can still fix on its own. Source status is against `main` at `fe04099` (PRs #84, #85, #88 and #93 merged; PR #86 added the mismatch reports under `docs/mismatch-reports/`; PR #87 added this document). Firmware and server sources are not in this repo, so their claims are marked **not verified** where they could not be checked here.
 
 ## 1. Summary
 
@@ -88,6 +88,7 @@ What is still open between the app, the firmware and the server, what each side 
 - A 404 with code `device_reset` stops the change (PR #84).
 - History keeps one point per time (PR #84).
 - The mismatch text for other callers no longer says the device cannot be cleared (PR #88).
+- Gateway checksum tests, and the shared-Gateway note on the site screen (PR #93).
 - Receiver settings show a note when the values come from the stored profile, and the send dialog says so (PRs #84, #85).
 
 **Done, or blocked by the server**
@@ -136,6 +137,6 @@ New decisions:
 
 - Firmware sources and `Backend12.zip` are not in this repo. Firmware and server claims come from the reports in `docs/mismatch-reports/`.
 - No device tests were run.
-- Source line numbers are against `fb49345`. Re-check them after the next change.
+- Source line numbers are against `fe04099`. Re-check them after the next change.
 
 Related: `docs/mismatch-reports/` (the three reports this document comes from), `docs/BACKEND_MISMATCHES.md`, `docs/API.md`.

@@ -2,7 +2,7 @@
 
 What the Gateway, repeater, Receiver, TX and server teams must do before the app can fix the open items in [APP_FIXES.md](APP_FIXES.md). Each request says what the app sees now, what is needed, and what the app does in the meantime.
 
-Basis: app `main` at `124bbe4`. The firmware and server sources are not in this repo. Where a team's answer is taken from its own document, the request says so.
+Basis: app `main` at `fe04099`. The firmware and server sources are not in this repo. Where a team's answer is taken from its own document, the request says so.
 
 ## Summary
 
@@ -11,7 +11,7 @@ Basis: app `main` at `124bbe4`. The firmware and server sources are not in this 
 | F-1 | Gateway                | Clear a Gateway whose two copies hold different identities                                | Open. Recommendation: decision D-5                           |
 | F-2 | Repeater (FR#2)        | Advertise the blank name after its own copy is erased                                     | Open                                                         |
 | F-3 | Receiver               | Profile read returns the active pump mode and pulse                                       | Open                                                         |
-| F-4 | Gateway                | Test vector                                                                               | Given. Checksum usable in app tests                          |
+| F-4 | Gateway                | Test vector                                                                               | Given. Checksum tested in app (PR #93)                       |
 | F-4 | TX, repeater, Receiver | Test vectors                                                                              | Open                                                         |
 | F-5 | Receiver               | Optional: true tank level in a status frame during a pump pattern                         | Open                                                         |
 | F-6 | Receiver               | Confirm code 3 on a settings write                                                        | Confirm only                                                 |
