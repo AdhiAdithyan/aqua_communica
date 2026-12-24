@@ -7,7 +7,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import '../core/config.dart';
 import 'config_frames.dart';
 import 'device_activation.dart';
-import 'device_mapping.dart' show MappingException;
+import 'device_mapping.dart' show DeviceMismatch, MappingException;
 import 'rx_link.dart' show firstWithin;
 
 /// Smallest MTU that carries the configured reply (about 159 bytes + 3 ATT).
@@ -38,12 +38,6 @@ abstract class ConfigPort {
   /// Closes the connection. Best effort.
   Future<void> disconnect();
 }
-
-/// The device's copies of its identity differ. The app cannot clear it, and
-/// switching it off and on does not change that (firmware, Gateway and repeater).
-const _mismatchText =
-    'The device holds inconsistent data and cannot be cleared from the app. '
-    'Do not switch it off and on: that does not help. Tell the support team.';
 
 /// The production configuration link (AQUA COMMUNICA, 17-12-2026). The app
 /// sends the identity the server gave out; the device stores it or says why
@@ -134,7 +128,7 @@ class ConfigLink implements ActivationLink {
         return switch (r.status) {
           'not_configured' => null,
           'configured' => _identityOf(r),
-          'mismatch' => throw const MappingException(_mismatchText),
+          'mismatch' => throw const DeviceMismatch(),
           'format_error' => throw const MappingException(
             'The device rejected the check: the format does not match. Tell '
             'the server team.',
@@ -204,60 +198,66 @@ class ConfigLink implements ActivationLink {
   /// [settle] before it returns; otherwise the next connect fails with
   /// "Could not reach". No wait when nothing was cleared (no restart).
   @override
-  Future<void> clearIdentity(NearbyDevice device) async {
+  Future<void> clearIdentity(
+    NearbyDevice device, {
+    CreatedDevice? identity,
+  }) async {
     final restarted = await _with(device, (p) async {
       final r = await _exchange(p, device, configCheckFrame, 0);
+      final CreatedDevice id;
       switch (r.status) {
         case 'not_configured':
           return false;
         case 'configured':
-          final id = _identityOf(r);
-          final r2 = await _exchange(
-            p,
-            device,
-            configClearFrame(uid: id.uid, serial: id.serialNumber),
-            2,
-          );
-          switch (r2.status) {
-            case 'cleared':
-              if (r2.fields.length < 2 ||
-                  r2.fields[0] != id.uid ||
-                  r2.fields[1] != id.serialNumber) {
-                throw const MappingException(
-                  'The device confirmed clearing a different number.',
-                );
-              }
-              return true;
-            case 'not_configured':
-              // It was configured at the check, so an earlier clear went
-              // through and its `cleared` reply was lost: the device restarts
-              // as after a clear, so the settle wait is needed.
-              return true;
-            case 'wrong_device':
-              throw const MappingException(
-                'The device does not hold the number that was asked to clear.',
-              );
-            case 'format_error':
-              // Sending the same frame again gives the same answer: no retry.
-              throw const MappingException(
-                'The device rejected the clear: the format does not match. '
-                'Check the UID and serial.',
-              );
-            case 'store_failed':
-              throw const MappingException(
-                'Could not clear, try again. Nothing was cleared.',
-              );
-            case 'checksum_error':
-              throw const MappingException(
-                'The device did not accept the clear. Send again.',
-              );
-            default:
-              throw _unexpected(r2);
-          }
+          id = _identityOf(r);
         case 'mismatch':
-          throw const MappingException(_mismatchText);
+          // The reply names no UID or serial: the server's identity is used.
+          if (identity == null) throw const DeviceMismatch();
+          id = identity;
         default:
           throw _unexpected(r);
+      }
+      final r2 = await _exchange(
+        p,
+        device,
+        configClearFrame(uid: id.uid, serial: id.serialNumber),
+        2,
+      );
+      switch (r2.status) {
+        case 'cleared':
+          if (r2.fields.length < 2 ||
+              r2.fields[0] != id.uid ||
+              r2.fields[1] != id.serialNumber) {
+            throw const MappingException(
+              'The device confirmed clearing a different number.',
+            );
+          }
+          return true;
+        case 'not_configured':
+          // It was configured at the check, so an earlier clear went
+          // through and its `cleared` reply was lost: the device restarts
+          // as after a clear, so the settle wait is needed.
+          return true;
+        case 'wrong_device':
+          throw const MappingException(
+            'The device does not hold the number that was asked to clear.',
+          );
+        case 'format_error':
+          // Sending the same frame again gives the same answer: no retry.
+          throw const MappingException(
+            'The device rejected the clear: the format does not match. '
+            'Check the UID and serial.',
+          );
+        case 'store_failed':
+          throw const MappingException(
+            'Could not clear, try again. Nothing was cleared.',
+          );
+        case 'checksum_error':
+          throw const MappingException(
+            'The device did not accept the clear. Send again.',
+          );
+        default:
+          throw _unexpected(r2);
       }
     });
     if (restarted && settle > Duration.zero) {

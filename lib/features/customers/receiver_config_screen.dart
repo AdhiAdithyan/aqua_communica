@@ -179,7 +179,7 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
         _ok = res.result == 0;
         _result = res.result == 0 && back != null
             ? 'Saved on the receiver: pulse ${back.pulseS} s.'
-            : resultText(res.result);
+            : resultText(res.result, settings: true);
       });
     } catch (e) {
       if (!mounted) return;
@@ -234,7 +234,7 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
               'the old limit until then.';
         } else {
           _limitOk = false;
-          _limitResult = resultText(res.result);
+          _limitResult = resultText(res.result, settings: true);
         }
       });
     } catch (e) {
@@ -349,6 +349,15 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
                             'receiver\'s: check each one before sending.',
                             icon: Icons.warning_amber_rounded,
                             tone: Tone.warning,
+                          ),
+                        ],
+                        if (_fromReceiver) ...[
+                          const SizedBox(height: 12),
+                          const NoteBox(
+                            'These values come from the receiver\'s stored '
+                            'profile. It can show older settings than the last '
+                            'save.',
+                            icon: Icons.info_outline,
                           ),
                         ],
                         SwitchListTile(

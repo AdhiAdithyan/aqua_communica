@@ -187,8 +187,8 @@ class RegisteredDevice {
   String? get recreateRefusal {
     if (canRecreate) return null;
     return switch (recreateProblem) {
-      'device_assigned' => 'This device is on a site. Remove it from the site before it gets a new number.',
-      'device_on_tank' => 'This device is linked to a tank. Unlink it from the tank before it gets a new number.',
+      'device_assigned' => 'This device is on a site. It can get a new number only when it is given to a customer or dealer.',
+      'device_on_tank' => 'This device is linked to a tank. It can get a new number only when it is given to a customer or dealer.',
       _ => 'The server will not give this device a new number.',
     };
   }
@@ -241,7 +241,9 @@ abstract class ActivationLink {
   Future<void> writeIdentity(NearbyDevice device, CreatedDevice identity);
 
   /// Clears the data inside [device]; returns once the device confirms.
-  Future<void> clearIdentity(NearbyDevice device);
+  /// [identity] is the server's identity for the device: needed when the
+  /// device reports a mismatch, because its reply names no UID or serial.
+  Future<void> clearIdentity(NearbyDevice device, {CreatedDevice? identity});
 }
 
 /// The device confirmed the write, so it holds the identity, but the read-back
@@ -353,7 +355,10 @@ class DummyActivationLink implements ActivationLink {
   }
 
   @override
-  Future<void> clearIdentity(NearbyDevice device) async {
+  Future<void> clearIdentity(
+    NearbyDevice device, {
+    CreatedDevice? identity,
+  }) async {
     await Future<void>.delayed(delay);
     _held.remove(device.address);
   }
@@ -379,5 +384,6 @@ class UnavailableActivationLink implements ActivationLink {
   Future<void> writeIdentity(NearbyDevice device, CreatedDevice identity) =>
       throw _error;
   @override
-  Future<void> clearIdentity(NearbyDevice device) => throw _error;
+  Future<void> clearIdentity(NearbyDevice device, {CreatedDevice? identity}) =>
+      throw _error;
 }

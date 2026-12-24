@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:aqua_communica/ble/config_frames.dart';
 import 'package:aqua_communica/ble/config_link.dart';
 import 'package:aqua_communica/ble/device_activation.dart';
-import 'package:aqua_communica/ble/device_mapping.dart' show MappingException;
+import 'package:aqua_communica/ble/device_mapping.dart'
+    show DeviceMismatch, MappingException;
 import 'package:flutter_test/flutter_test.dart';
 
 /// Worked examples of "AQUA COMMUNICA production configuration over
@@ -539,6 +540,33 @@ void main() {
         r'$2,config_clear,10000002,202611TX00000002,4E6BD221#',
       ]);
     });
+
+    test(
+      'clearIdentity: a mismatch is cleared with the server identity',
+      () async {
+        final cleared = signed(r'$2,cleared,10000002,202611TX00000002,');
+        final mismatch = signed(r'$0,mismatch,');
+        final port = FakePort((f, n) => [n == 1 ? mismatch : cleared]);
+        await linkWith(port).clearIdentity(tx, identity: txIdentity());
+        expect(port.sent, [
+          configCheckFrame,
+          r'$2,config_clear,10000002,202611TX00000002,4E6BD221#',
+        ]);
+      },
+    );
+
+    test(
+      'clearIdentity: a mismatch without the server identity is refused',
+      () async {
+        final mismatch = signed(r'$0,mismatch,');
+        final port = FakePort((f, n) => [mismatch]);
+        await expectLater(
+          linkWith(port).clearIdentity(tx),
+          throwsA(isA<DeviceMismatch>()),
+        );
+        expect(port.sent, [configCheckFrame]);
+      },
+    );
 
     test(
       'clearIdentity: waits settle after cleared, the Gateway restarts',

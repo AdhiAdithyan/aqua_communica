@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ble/device_activation.dart';
 import '../../core/api_error.dart';
-import '../../ble/device_mapping.dart' show MappingException;
+import '../../ble/device_mapping.dart' show DeviceMismatch, MappingException;
 import '../../data/given_devices.dart';
 import '../../data/providers.dart';
 import '../common/widgets.dart';
@@ -153,10 +153,10 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       if (_reset && !registered.canReset) {
         throw ApiError(
           registered.assigned
-              ? 'This device is assigned to a site. Remove it from the site '
-                    'before a reset.'
-              : 'This device is on a tank. Remove it from the tank before a '
-                    'reset.',
+              ? 'This device is assigned to a site. It can be reset only when '
+                    'it is given to a customer or dealer.'
+              : 'This device is on a tank. It can be reset only when it is given '
+                    'to a customer or dealer.',
         );
       }
       final details = registered.identity;
@@ -240,9 +240,9 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
             'by its serial number afterwards.';
 
   /// Clears [device] and checks that it is blank.
-  Future<void> _clear(NearbyDevice device) async {
+  Future<void> _clear(NearbyDevice device, {CreatedDevice? identity}) async {
     final link = ref.read(activationLinkProvider);
-    await link.clearIdentity(device);
+    await link.clearIdentity(device, identity: identity);
     if (await link.readIdentity(device) != null) {
       throw const MappingException(
         'The device still holds its data. Try again.',
@@ -298,7 +298,15 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     await _step(_Busy.device, () async {
       if (_cleared == null) {
         final link = ref.read(activationLinkProvider);
-        final held = await link.readIdentity(device!);
+        CreatedDevice? held;
+        // A mismatch names no UID or serial: it is cleared with the server's
+        // identity for this serial number, as the reply cannot tell it.
+        var mismatch = false;
+        try {
+          held = await link.readIdentity(device!);
+        } on DeviceMismatch {
+          mismatch = true;
+        }
         // Null: an earlier clear arrived although its answer was lost.
         if (held != null && held.serialNumber != details.serialNumber) {
           throw MappingException(
@@ -307,7 +315,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
           );
         }
         if (!_clearOnly) await _clearOldDevices(details.serialNumber);
-        if (held != null) await _clear(device);
+        if (mismatch || held != null) await _clear(device!, identity: details);
         if (_clearOnly) {
           if (mounted) setState(() => _resetDone = true);
           return;
