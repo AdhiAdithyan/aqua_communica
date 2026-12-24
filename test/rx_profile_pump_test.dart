@@ -24,6 +24,31 @@ void main() {
     },
   );
 
+  test('crc32Ieee matches the standard check value', () {
+    expect(crc32Ieee('123456789'.codeUnits), 0xCBF43926);
+  });
+
+  test('profileBodyWith makes the body checksum again', () {
+    final profile = List<int>.filled(26, 0)
+      ..[2] = 1
+      ..[5] = 0x02
+      ..[16] = 2
+      ..[17] = 10;
+    final body = profileBodyWith(
+      profile,
+      const RxConfig(startHold: false, stopUntilStart: true, pulseS: 5),
+    );
+    final crc = crc32Ieee(body.sublist(0, 20));
+    expect(body.sublist(20, 24), [
+      crc & 0xFF,
+      (crc >> 8) & 0xFF,
+      (crc >> 16) & 0xFF,
+      (crc >> 24) & 0xFF,
+    ]);
+    expect(body[3], 0x02);
+    expect(body[14], 5);
+  });
+
   test('profileBodyWith refuses a pulse outside 1–10 s', () {
     expect(
       () => profileBodyWith(
