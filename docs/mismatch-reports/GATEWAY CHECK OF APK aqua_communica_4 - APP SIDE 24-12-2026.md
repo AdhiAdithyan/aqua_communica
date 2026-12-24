@@ -1,5 +1,7 @@
 # GATEWAY CHECK OF aqua_communica_4.zip (APP SIDE) AGAINST THE GATEWAY FIRMWARE (24-12-2026)
 
+> Status note (24-12-2026, later): the open items in this report were re-checked against `main` at `fb49345`. Current status and owners: see `docs/OPEN_ISSUES.md`.
+
 From: Gateway terminal (Gateway ESP32 `gateway_server_fw`, Gateway FR `gateway_fr`)
 For: App developer
 File checked: `D:\AQUA COMMUNICA APP\Adithyan chettan\aqua_communica_4.zip` (24-12-2026 10:48)

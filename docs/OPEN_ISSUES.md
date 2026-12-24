@@ -1,6 +1,6 @@
 # Open issues: firmware, server and app
 
-What is still open between the app, the firmware and the server, what each side must do, and what the app team can still fix on its own. Source status is against `main` at `601061c` (PRs #84 and #85 merged; PR #86 added the mismatch reports under `docs/mismatch-reports/`). Firmware and server sources are not in this repo, so their claims are marked **not verified** where they could not be checked here.
+What is still open between the app, the firmware and the server, what each side must do, and what the app team can still fix on its own. Source status is against `main` at `fb49345` (PRs #84, #85 and #88 merged; PR #86 added the mismatch reports under `docs/mismatch-reports/`; PR #87 added this document). Firmware and server sources are not in this repo, so their claims are marked **not verified** where they could not be checked here.
 
 ## 1. Summary
 
@@ -87,10 +87,11 @@ What is still open between the app, the firmware and the server, what each side 
 - Refusal texts say "belongs to a customer or dealer" and "remove it from the tank first" (PR #85).
 - A 404 with code `device_reset` stops the change (PR #84).
 - History keeps one point per time (PR #84).
+- The mismatch text for other callers no longer says the device cannot be cleared (PR #88).
 - Receiver settings show a note when the values come from the stored profile, and the send dialog says so (PRs #84, #85).
 
-**Open, app can fix now**
-- **A-3.** `lib/ble/device_mapping.dart` (`DeviceMismatch`) still says "cannot be cleared from the app" for every caller. Give Life and Reset now use their own wording. Reword the message for the remaining callers.
+**Done, or blocked by the server**
+- **A-3.** Done (PR #88): the `DeviceMismatch` text no longer says the device cannot be cleared.
 - **A-1, blocked by S-1.** Re-issue passes no old serial: `lib/features/devices/device_service_screen.dart` (about line 602) opens `GiveLifeScreen()` with no argument. Pass the old serial once S-1 is in place.
 
 **Open, decision needed in the app**
@@ -116,6 +117,6 @@ What is still open between the app, the firmware and the server, what each side 
 
 - Firmware sources and `Backend12.zip` are not in this repo. Firmware and server claims come from the reports in `docs/mismatch-reports/`.
 - No device tests were run.
-- Source line numbers are against `601061c`. Re-check them after the next change.
+- Source line numbers are against `fb49345`. Re-check them after the next change.
 
 Related: `docs/mismatch-reports/` (the three reports this document comes from), `docs/BACKEND_MISMATCHES.md`, `docs/API.md`.
