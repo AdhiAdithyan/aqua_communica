@@ -244,7 +244,7 @@ A detailed report on every open item between the app, the firmware and the serve
 **Example.**
 
 - A Gateway with serial `202611GW00000003` is not configurable (no secret, enc_uid or proof).
-- Production taps "Re-issue" in Give Life. The app today opens Give Life with no old serial and sends no `previous`.
+- Production taps "Re-issue" in Give Life. The app opened Give Life with no old serial and sent no `previous` (fixed in PR #99).
 - Once the app sends `"previous": {"sl_no": "202611GW00000003"}`, the server recreates the number for that device. Without it, the server answers 400.
 
 **Options.**
@@ -257,7 +257,7 @@ A detailed report on every open item between the app, the firmware and the serve
 
 **Recommendation.** Option A. Option B is not advised.
 
-**App meanwhile.** Re-issue opens Give Life with no serial (`device_service_screen.dart`, about line 602). Option C is possible until A-1 is done.
+**App meanwhile.** Done: A-1 (PR #99). Option C is no longer needed.
 
 ### S-2. Refusal fields (confirmed)
 
@@ -327,7 +327,7 @@ A detailed report on every open item between the app, the firmware and the serve
 
 **Status 2026-12-24:** done, merged in PR #99: the serial goes to Give Life and is sent as `previous: {sl_no}`.
 
-**Now.** Re-issue opens Give Life with no serial, so no `previous` is sent. The server (S-1) now accepts `previous` with `sl_no` only.
+**Before PR #99.** Re-issue opened Give Life with no serial, so no `previous` was sent. The server (S-1) accepts `previous` with `sl_no` only.
 
 **Example.** After the fix, a Gateway that is not configurable is re-issued under a new number with its owner and tank places kept. Without the fix, the blank unit gets an unrelated new number and the customer stays on the old one.
 

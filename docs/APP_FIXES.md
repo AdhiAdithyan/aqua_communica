@@ -1,27 +1,29 @@
 # App fixes
 
-What the app team must fix, what is already done, and what waits for another team or a decision. Basis: app `main` at `5172c40` (app code unchanged since `fe04099`). Requests to the firmware and server teams are in [FIRMWARE_SERVER_REQUESTS.md](FIRMWARE_SERVER_REQUESTS.md); the combined tracker is [OPEN_ISSUES.md](OPEN_ISSUES.md).
+What the app team must fix, what is already done, and what waits for another team or a decision. Basis: app `main` at `c7ac29e` (app code changed by PR #99 since `fe04099`). Requests to the firmware and server teams are in [FIRMWARE_SERVER_REQUESTS.md](FIRMWARE_SERVER_REQUESTS.md); the combined tracker is [OPEN_ISSUES.md](OPEN_ISSUES.md).
 
 ## Done (merged)
 
-| PR                 | Fix                                                                             | Where                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| #84                | START not disabled for stop hold or a full tank                                 | `lib/features/ble/rx_control_screen.dart`                                                       |
-| #84                | Level hidden while the pump is switched                                         | `rx_control_screen.dart` (about line 167)                                                       |
-| #84                | Mismatched device cleared with the server identity on Reset                     | `lib/ble/config_link.dart` (`clearIdentity`), `lib/features/devices/device_service_screen.dart` |
-| #84                | A 404 with code `device_reset` stops the change                                 | `lib/features/devices/give_life_screen.dart` (`_heldState`)                                     |
-| #84                | History keeps one point per time                                                | `lib/data/providers.dart` (`historyProvider`)                                                   |
-| #84                | Receiver settings note when values come from the stored profile                 | `lib/features/customers/receiver_config_screen.dart`                                            |
-| #85                | `wrong_device` after a mismatch raises the mismatch error                       | `lib/ble/config_link.dart`                                                                      |
-| #85                | Reset lists the blank name of the type; cleared only when it reports a mismatch | `device_service_screen.dart` (`_blankName`)                                                     |
-| #85                | Give Life stays on screen while the success report is pending                   | `lib/features/devices/give_life_screen.dart` (`canPop`)                                         |
-| #85                | Give Life mismatch says "Use Reset Device with the serial number on the label"  | `give_life_screen.dart` (`_readOrMismatch`)                                                     |
-| #85                | Refusal texts: belongs to a customer or dealer; remove it from the tank first   | `lib/ble/device_activation.dart`, `device_service_screen.dart`                                  |
-| #85                | Settings busy text: pump running or stop hold                                   | `lib/core/result_texts.dart`                                                                    |
-| #85                | Send dialog says profile values can be older than the last save                 | `receiver_config_screen.dart`                                                                   |
-| #88                | `DeviceMismatch` text no longer says the device cannot be cleared               | `lib/ble/device_mapping.dart`                                                                   |
-| #93                | Gateway checksum tests; shared-Gateway note on the site screen                  | `test/ble_config_test.dart`, `lib/features/customers/site_config_screen.dart`                   |
-| #86, #87, #89, #90 | Docs: mismatch reports, open issues, stale docs, Gateway answers                | `docs/`                                                                                         |
+| PR                 | Fix                                                                                     | Where                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| #84                | START not disabled for stop hold or a full tank                                         | `lib/features/ble/rx_control_screen.dart`                                                       |
+| #84                | Level hidden while the pump is switched                                                 | `rx_control_screen.dart` (about line 167)                                                       |
+| #84                | Mismatched device cleared with the server identity on Reset                             | `lib/ble/config_link.dart` (`clearIdentity`), `lib/features/devices/device_service_screen.dart` |
+| #84                | A 404 with code `device_reset` stops the change                                         | `lib/features/devices/give_life_screen.dart` (`_heldState`)                                     |
+| #84                | History keeps one point per time                                                        | `lib/data/providers.dart` (`historyProvider`)                                                   |
+| #84                | Receiver settings note when values come from the stored profile                         | `lib/features/customers/receiver_config_screen.dart`                                            |
+| #85                | `wrong_device` after a mismatch raises the mismatch error                               | `lib/ble/config_link.dart`                                                                      |
+| #85                | Reset lists the blank name of the type; cleared only when it reports a mismatch         | `device_service_screen.dart` (`_blankName`)                                                     |
+| #85                | Give Life stays on screen while the success report is pending                           | `lib/features/devices/give_life_screen.dart` (`canPop`)                                         |
+| #85                | Give Life mismatch says "Use Reset Device with the serial number on the label"          | `give_life_screen.dart` (`_readOrMismatch`)                                                     |
+| #85                | Refusal texts: belongs to a customer or dealer; remove it from the tank first           | `lib/ble/device_activation.dart`, `device_service_screen.dart`                                  |
+| #85                | Settings busy text: pump running or stop hold                                           | `lib/core/result_texts.dart`                                                                    |
+| #85                | Send dialog says profile values can be older than the last save                         | `receiver_config_screen.dart`                                                                   |
+| #88                | `DeviceMismatch` text no longer says the device cannot be cleared                       | `lib/ble/device_mapping.dart`                                                                   |
+| #93                | Gateway checksum tests; shared-Gateway note on the site screen                          | `test/ble_config_test.dart`, `lib/features/customers/site_config_screen.dart`                   |
+| #99                | Re-issue sends the old serial as `previous` (`{sl_no}`)                                 | `lib/features/devices/device_service_screen.dart`, `lib/data/auth_repository.dart`              |
+| #91-#98, #100      | Docs: team requests, detailed report, Gateway items, stale docs, reports, open items v3 | `docs/`                                                                                         |
+| #86, #87, #89, #90 | Docs: mismatch reports, open issues, stale docs, Gateway answers                        | `docs/`                                                                                         |
 
 ## Open, app can fix without another team
 
@@ -48,7 +50,7 @@ What the app team must fix, what is already done, and what waits for another tea
 
 ### A-1. Re-issue passes no old serial (done)
 - **Done:** the re-issue button passes the checked serial to Give Life (`GiveLifeScreen(previousSerial:)`). The create sends `previous: {sl_no}` on `recreate-device/` (`lib/data/auth_repository.dart`). Test: `test/http_contract_test.dart`.
-- **Where:** `lib/features/devices/device_service_screen.dart` (about line 602) opens `GiveLifeScreen()` with no argument.
+- **Where (before PR #99):** `lib/features/devices/device_service_screen.dart` (about line 602) opened `GiveLifeScreen()` with no argument.
 - **Test:** `test/http_contract_test.dart` checks the `sl_no`-only body.
 
 ### A-2. Settings save sends profile-read values
