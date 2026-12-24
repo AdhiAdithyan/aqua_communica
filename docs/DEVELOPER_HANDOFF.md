@@ -74,7 +74,7 @@ Run these on a real Receiver before release. Nothing in this list has been teste
 
 1. **Run limit write:** change the site run limit (for example 10 to 30 min). Expect "Stored on the receiver". The old limit stays active.
 2. **Restart:** tap "Restart receiver now" and confirm. The Bluetooth link drops. Tap Reconnect after a few seconds. The new limit is active (profile read shows it).
-3. **Restart during a pump run:** expect "The pump is running. Restart when it is idle." The stored limit stays pending.
+3. **Restart during a pump run or stop hold:** expect "The Receiver is busy: the pump is running or in stop hold. Restart when it is idle." The stored limit stays pending.
 4. **Power cycle:** power-cycle the Receiver without the restart button. The new limit is active.
 5. **Give Life, device on a site or tank:** expect the A-4 refusal text. The device is not cleared.
 6. **Gateway clock not set:** the tank screen device row shows the `warningText`.

@@ -1,5 +1,7 @@
 # App `aqua_communica_4.zip` compared with the firmware and server, 24-12-2026
 
+> Status note (24-12-2026, later): the open items in this report were re-checked against `main` at `fb49345`. Current status and owners: see `docs/OPEN_ISSUES.md`.
+
 App: `aqua_communica_4.zip`, 24-12 10:48, SHA-256 E66ADC18D225472652A1F23CC921C4923C0B2818A44B449E6D8022629DF8380A, one commit after `aqua_communica_3` (e9f4b08).
 Firmware: TX, repeater FR#1 and FR#2, Gateway (23-12) and Receiver (22-12), unchanged since the last comparison. Server: `Backend12.zip`, unchanged.
 Read from source. Nothing was built or run.

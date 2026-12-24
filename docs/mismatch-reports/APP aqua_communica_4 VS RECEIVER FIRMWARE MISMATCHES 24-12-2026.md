@@ -1,5 +1,7 @@
 # aqua_communica_4.zip against the Receiver firmware (24-12-2026)
 
+> Status note (24-12-2026, later): the open items in this report were re-checked against `main` at `fb49345`. Current status and owners: see `docs/OPEN_ISSUES.md`.
+
 From: Receiver firmware. To: APK team.
 Compared: `aqua_communica_4.zip` (24-12-2026 10:48, 914,510,710 bytes) against the Receiver source of 22-12-2026 (version 1.2.1) and against `aqua_communica_3.zip` (23-12 17:58), which I compared yesterday.
 Basis: 12 source files changed since the `_3` zip, none added or removed. I read the differences of all 12: `lib/core/result_texts.dart`, `lib/ble/device_mapping.dart`, `device_activation.dart`, `config_link.dart`, `lib/data/providers.dart`, `receiver_config_screen.dart`, `rx_control_screen.dart`, `give_life_screen.dart`, `device_service_screen.dart`, and the tests `ble_config_test.dart`, `give_life_test.dart`, `result_texts_test.dart` (the last two only by size). I did not re-read files that did not change. Nothing was run on a phone or a board.

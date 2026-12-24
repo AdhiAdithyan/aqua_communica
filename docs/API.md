@@ -282,7 +282,7 @@ The `device` fields used by the calls above (from `create-device/`):
 
 **Replaced devices.** After a replacement the old and the new device hold the same identity. Only the Bluetooth address tells them apart. Reset Device compares the address with `bt_address`: any other device is the old one and is only cleared, with no `reset-device/` call. Resetting the current device clears the old ones nearby first, then calls `reset-device/` once. iOS does not give apps the Bluetooth address, so this comparison works on Android only. The firmware's read command should return a hardware id for iOS.
 
-**Recovery.** Before `recreate-device/`, the app calls `device-details/` and refuses a device that was replaced, because its number belongs to the new device. A 404 means the number is free, and the app goes on, so `recreate-device/` must accept a `previous` that is not registered.
+**Recovery.** Before `recreate-device/`, the app calls `device-details/` and refuses a device that was replaced, because its number belongs to the new device. A 404 with code `device_reset` means the number was reset and cannot be used again: the change stops with the server's message. Any other 404 means the number is free, and the app goes on, so `recreate-device/` must accept a `previous` that is not registered.
 
 ---
 
@@ -408,7 +408,7 @@ Shared with the Bluetooth AQRA frame (`lib/core/result_texts.dart`):
 | 0    | OK                                                                   |
 | 1    | No fresh level data                                                  |
 | 2    | Tank is full                                                         |
-| 3    | Pump is in stop hold, try later (pump start or stop). For a restart (command 48): The pump is running. Restart when it is idle. |
+| 3    | Busy. Pump start or stop: "Pump is in stop hold, try later". Restart (command 48): "The Receiver is busy: the pump is running or in stop hold. Restart when it is idle." Settings write: "The Receiver is busy: the pump is running or in stop hold. Try again shortly." |
 | 4, 5 | Security check failed, try again                                     |
 | 6    | Pump is not running                                                  |
 | 7    | Command was not understood                                           |
