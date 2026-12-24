@@ -51,7 +51,7 @@ Earlier related PRs: #70 (M-01 run limit 5–60), #74 (write run limit over BLE)
 | APP-3 | Give Life refusal path not tested                               | A-4 refusal (on a site, on a tank) needs a Bluetooth link. Only model tests exist.                 | Hardware test (section 4)                   |
 | APP-4 | Documentation cosmetic                                          | `docs/MISMATCH_REPORT.md` header now names `main` at `c7ac29e`.                                    | Done: header now names `c7ac29e`            |
 | APP-6 | Child user can reach the Ack button (A-12)                      | Child users see Home only, but the Ack button has no role check.                                   | Done: D-11 = no; Ack hidden for child users |
-| APP-7 | Password change at first sign-in not built (A-13)               | A new owner or family member gets an emailed password.                                             | Decide D-12                                 |
+| APP-7 | Password change at first sign-in not built (A-13)               | Customers sign in with email and OTP only (PR #109). The emailed password still needs D-12.        | Decide D-12                                 |
 
 ### 3.2 Server
 
@@ -66,11 +66,11 @@ Earlier related PRs: #70 (M-01 run limit 5–60), #74 (write run limit over BLE)
 
 ### 3.3 Product
 
-| ID    | Item                                    | Detail                                                                          | Action                          |
-| ----- | --------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------- |
-| PRD-1 | F-SITE-5 pump run limit range           | `docs/SRS.md` F-SITE-5 still says 5–120 min. Server, Receiver and app use 5–60. | Product owner corrects the spec |
-| PRD-2 | Family member ack (D-11)                | Server allows it. The app does not show Alerts to child users.                  | Product owner decides           |
-| PRD-3 | Password change at first sign-in (D-12) | Server emails the password. No forced change.                                   | Product owner decides           |
+| ID    | Item                                    | Detail                                                                                | Action                          |
+| ----- | --------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------- |
+| PRD-1 | F-SITE-5 pump run limit range           | `docs/SRS.md` F-SITE-5 still says 5–120 min. Server, Receiver and app use 5–60.       | Product owner corrects the spec |
+| PRD-2 | Family member ack (D-11)                | Server allows it. The app does not show Alerts to child users.                        | Product owner decides           |
+| PRD-3 | Password change at first sign-in (D-12) | Customers no longer type a password (PR #109). The emailed password still needs D-12. | Product owner decides           |
 
 ---
 
