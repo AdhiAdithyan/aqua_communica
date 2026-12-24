@@ -15,7 +15,10 @@ import 'print_label.dart';
 /// serial number from the server. One that holds details already shows them,
 /// and gets new ones only after the user confirms.
 class GiveLifeScreen extends ConsumerStatefulWidget {
-  const GiveLifeScreen({super.key});
+  const GiveLifeScreen({super.key, this.previousSerial});
+
+  /// Re-issue of a device that cannot be read over Bluetooth: its serial number.
+  final String? previousSerial;
 
   @override
   ConsumerState<GiveLifeScreen> createState() => _GiveLifeScreenState();
@@ -208,7 +211,13 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         try {
           created = await ref
               .read(authRepositoryProvider)
-              .createDevice(type.deviceType, previous: _previous);
+              .createDevice(
+                type.deviceType,
+                previous: _previous,
+                previousSerial: _previous == null
+                    ? widget.previousSerial
+                    : null,
+              );
         } catch (e) {
           if (_outcomeUnknown(e)) {
             // Never send this create again from this screen: a second call

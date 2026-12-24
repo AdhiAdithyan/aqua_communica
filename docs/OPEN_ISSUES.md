@@ -22,7 +22,7 @@ What is still open between the app, the firmware and the server, what each side 
 | S-4   | M-07: `apk/create-child-user/`                                                            | Server                        | Closed: route removed from `Backend.zip`                                             |
 | S-5   | Replace of a Receiver while its pump runs: 409 `pump_running`                             | Server                        | Done on server; app message to check on bench (A-11)                                 |
 | PRD-1 | Run limit range in the spec (F-SITE-5)                                                    | Product owner                 | Open: spec says 5–120 min; in use 5–60                                               |
-| A-1   | Re-issue passes the old serial                                                            | App, unblocked (S-1 done)     | Open                                                                                 |
+| A-1   | Re-issue passes the old serial                                                            | App                           | Done: serial sent as `previous` (`{sl_no}`)                                          |
 | A-10  | Gateway clock warning: keep the device-row warning, close APP-2                           | App                           | Decision                                                                             |
 | A-11  | Check replace shows the server 409 `pump_running` message                                 | App, bench                    | Open                                                                                 |
 | A-2   | Settings save sends profile-read values                                                   | App partly, root in F-3       | Warning only                                                                         |
@@ -100,7 +100,7 @@ What is still open between the app, the firmware and the server, what each side 
 
 **Done, or blocked by the server**
 - **A-3.** Done (PR #88): the `DeviceMismatch` text no longer says the device cannot be cleared.
-- **A-1, unblocked (S-1 done).** Re-issue passes no old serial: `lib/features/devices/device_service_screen.dart` (about line 602) opens `GiveLifeScreen()` with no argument. Pass the old serial and send `previous: {sl_no}` on `apk/recreate-device/`.
+- **A-1, done.** Re-issue passes the old serial as `previous: {sl_no}` (`lib/features/devices/device_service_screen.dart`, `give_life_screen.dart`, `lib/data/auth_repository.dart`).
 
 **Open, decision needed in the app**
 - **A-4.** Level hidden during any run (`lib/features/ble/rx_control_screen.dart` about line 167). Options: keep it hidden (safe), or show it when not stopping and wait for F-5.
