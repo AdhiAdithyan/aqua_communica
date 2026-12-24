@@ -141,6 +141,41 @@ void main() {
   });
 
   group('frames', () {
+    // Gateway vector from the Gateway firmware test gw_test_idcfg.c, section 8
+    // (made-up secret 01..20). The proof is computed by the server; the test
+    // takes it as given and checks only the checksums.
+    const gwSet = ConfigSet(
+      encUid: '1B9E97AF',
+      serial: '202611GW00000001',
+      name: 'SILGW0001',
+      secret: secret,
+      licStart: 1794421800,
+      licEnd: 1952274599,
+      flag: 1,
+      setTime: 1794458765,
+    );
+    test('Gateway vector: 12-field frame checksum', () {
+      final frame = configSetFrame(
+        const ConfigSet(
+          encUid: '1B9E97AF',
+          serial: '202611GW00000001',
+          name: 'SILGW0001',
+          secret: secret,
+          licStart: 1794421800,
+          licEnd: 1952274599,
+          flag: 1,
+          setTime: 1794458765,
+          proof: '568CAFD07809C956123029A0',
+        ),
+      );
+      expect(frame.length, 180);
+      expect(frame, endsWith('1794458765,568CAFD07809C956123029A0,39B1D7C1#'));
+    });
+    test('Gateway vector: 11-field frame checksum', () {
+      final frame = configSetFrame(gwSet);
+      expect(frame.length, 155);
+      expect(frame, endsWith('1794458765,03247B67#'));
+    });
     test('set frame equals the document example', () {
       final frame = configSetFrame(
         const ConfigSet(
