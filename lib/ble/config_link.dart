@@ -217,6 +217,7 @@ class ConfigLink implements ActivationLink {
         default:
           throw _unexpected(r);
       }
+      final wasMismatch = r.status == 'mismatch';
       final r2 = await _exchange(
         p,
         device,
@@ -239,6 +240,9 @@ class ConfigLink implements ActivationLink {
           // as after a clear, so the settle wait is needed.
           return true;
         case 'wrong_device':
+          // After a mismatch the two copies hold different numbers: the server's
+          // number is not the one a clear can reach.
+          if (wasMismatch) throw const DeviceMismatch();
           throw const MappingException(
             'The device does not hold the number that was asked to clear.',
           );

@@ -8,28 +8,25 @@ const _restartCmd = 0x30;
 /// stop hold for a pump start or stop, but the pump running or in stop hold for
 /// a restart. [settings] is true for a settings write: code 3 there means the
 /// pump or an update is running, not a stop hold.
-String resultText(
-  int code, {
-  int? cmd,
-  bool settings = false,
-}) => switch (code) {
-  0 => 'OK',
-  1 => 'No fresh level data',
-  2 => 'Tank is full',
-  3 =>
-    cmd == _restartCmd
-        ? 'The Receiver is busy: the pump is running or in stop hold. Restart when it is idle.'
-        : settings
-        ? 'The Receiver is busy (pump or update running). Try again shortly.'
-        : 'Pump is in stop hold, try later',
-  4 || 5 => 'Security check failed, try again',
-  6 => 'Pump is not running',
-  7 => 'Command was not understood',
-  8 => 'Wrong receiver',
-  9 => 'Invalid settings',
-  10 => 'Could not save',
-  11 => 'Command expired, or the device clock is not set',
-  12 => 'This receiver or gateway does not support that command.',
-  13 => 'The command values are not accepted.',
-  _ => 'Unknown result ($code)',
-};
+String resultText(int code, {int? cmd, bool settings = false}) =>
+    switch (code) {
+      0 => 'OK',
+      1 => 'No fresh level data',
+      2 => 'Tank is full',
+      3 =>
+        cmd == _restartCmd
+            ? 'The Receiver is busy: the pump is running or in stop hold. Restart when it is idle.'
+            : settings
+            ? 'The Receiver is busy: the pump is running or in stop hold. Try again shortly.'
+            : 'Pump is in stop hold, try later',
+      4 || 5 => 'Security check failed, try again',
+      6 => 'Pump is not running',
+      7 => 'Command was not understood',
+      8 => 'Wrong receiver',
+      9 => 'Invalid settings',
+      10 => 'Could not save',
+      11 => 'Command expired, or the device clock is not set',
+      12 => 'This receiver or gateway does not support that command.',
+      13 => 'The command values are not accepted.',
+      _ => 'Unknown result ($code)',
+    };

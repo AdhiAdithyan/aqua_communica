@@ -10,14 +10,17 @@ void main() {
       expect(d.recreateRefusal, isNull);
     });
 
-    test('a device on a site is refused with the site reason', () {
-      const d = RegisteredDevice(
-        null,
-        canRecreate: false,
-        recreateProblem: 'device_assigned',
-      );
-      expect(d.recreateRefusal, contains('on a site'));
-    });
+    test(
+      'a device on a site is refused with the customer or dealer reason',
+      () {
+        const d = RegisteredDevice(
+          null,
+          canRecreate: false,
+          recreateProblem: 'device_assigned',
+        );
+        expect(d.recreateRefusal, contains('customer or dealer'));
+      },
+    );
 
     test('a device on a tank is refused with the tank reason', () {
       const d = RegisteredDevice(

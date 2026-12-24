@@ -49,6 +49,8 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   /// Bluetooth name to look for: the device's own (reset), or the one blank
   /// devices of its type show (replace).
   String _name = '';
+  // The blank name of the type: a repeater whose own copy is gone shows it.
+  String _blankName = '';
   List<NearbyDevice>? _found;
   NearbyDevice? _device;
 
@@ -153,10 +155,8 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       if (_reset && !registered.canReset) {
         throw ApiError(
           registered.assigned
-              ? 'This device is assigned to a site. It can be reset only when '
-                    'it is given to a customer or dealer.'
-              : 'This device is on a tank. It can be reset only when it is given '
-                    'to a customer or dealer.',
+              ? 'This device belongs to a customer or dealer and cannot be reset from the app.'
+              : 'This device is linked to a tank. Remove it from the tank first.',
         );
       }
       final details = registered.identity;
@@ -166,22 +166,26 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
         );
       }
       var name = details.bluetoothName;
+      var blank = '';
+      final types = await repo.activationTypes();
+      final type = types
+          .where((t) => t.deviceType == details.deviceType)
+          .firstOrNull;
       if (!_reset) {
-        final types = await repo.activationTypes();
-        final type = types
-            .where((t) => t.deviceType == details.deviceType)
-            .firstOrNull;
         if (type == null) {
           throw const MappingException(
             'The server sent no Bluetooth name for this type of device.',
           );
         }
         name = type.bluetoothName;
+      } else {
+        blank = type?.bluetoothName ?? '';
       }
       if (!mounted) return;
       setState(() {
         _registered = registered;
         _name = name;
+        _blankName = blank;
       });
     });
     if (mounted && _details != null) await _scan();
@@ -198,7 +202,10 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       _found = [
         for (final d in all)
           // SILTX0001 must not offer SILTX00012.
-          if (!_reset || d.name == _name) d,
+          if (!_reset ||
+              d.name == _name ||
+              (_blankName.isNotEmpty && d.name == _blankName))
+            d,
       ]..sort((a, b) => b.rssi.compareTo(a.rssi));
       if (_reset && _found!.length == 1) _device = _found!.single;
     });
@@ -307,6 +314,14 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
         } on DeviceMismatch {
           mismatch = true;
         }
+        // A unit with the blank name holds no number of its own: it is cleared
+        // only when it reports the mismatch, never when it is blank.
+        if (device!.name != _name && !mismatch) {
+          throw MappingException(
+            'This device has no number. Pick the device that holds serial number '
+            '${details.serialNumber}.',
+          );
+        }
         // Null: an earlier clear arrived although its answer was lost.
         if (held != null && held.serialNumber != details.serialNumber) {
           throw MappingException(
@@ -315,7 +330,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
           );
         }
         if (!_clearOnly) await _clearOldDevices(details.serialNumber);
-        if (mismatch || held != null) await _clear(device!, identity: details);
+        if (mismatch || held != null) await _clear(device, identity: details);
         if (_clearOnly) {
           if (mounted) setState(() => _resetDone = true);
           return;
