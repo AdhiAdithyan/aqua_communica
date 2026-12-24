@@ -1,0 +1,121 @@
+# Open issues: firmware, server and app
+
+What is still open between the app, the firmware and the server, what each side must do, and what the app team can still fix on its own. Source status is against `main` at `601061c` (PRs #84 and #85 merged; PR #86 added the mismatch reports under `docs/mismatch-reports/`). Firmware and server sources are not in this repo, so their claims are marked **not verified** where they could not be checked here.
+
+## 1. Summary
+
+| ID | Item | Owner | App status |
+|---|---|---|---|
+| F-1 | Gateway and FR clear when the two copies hold different identities | Firmware | Open. App shows the mismatch text |
+| F-2 | FR#2 keeps its numbered name after its own copy is erased | Firmware | Open. App lists the blank name, so Reset works after a restart |
+| F-3 | Receiver profile read returns the stored site profile, not the active pump mode and pulse | Firmware | Open. App warns on save |
+| F-4 | Input text for the TX, repeater, Gateway and Receiver proofs and checksums | Firmware | Open. No vector tests possible |
+| F-5 | Status frame with the true tank level during a pump pattern (optional) | Firmware | Open. App hides the level during a run |
+| F-6 | Confirm code 3 on a settings write means pump running or stop hold | Firmware | Confirm only. App text already says this |
+| F-7 | Confirm the Receiver never sends `mismatch` | Firmware | Confirm only |
+| F-8 | Factory record on a Receiver or Gateway FR: set it, or service step | Firmware and project | Open. App stops with "tell the support team" |
+| S-1 | `recreate-device/` accepts a serial-only `previous` for a device that is not configurable | Server | Open. App sends no `previous` |
+| S-2 | Confirm `can_reset`, `can_recreate` and `recreate_problem` meanings | Server | Open. App texts follow the doc's rule |
+| S-3 | Refuse `share-device` for a Gateway already used by another tank | Server and project | Open. App allows it |
+| A-1 | Re-issue passes the old serial | App, blocked by S-1 | Open |
+| A-2 | Settings save sends profile-read values | App partly, root in F-3 | Warning only |
+| A-3 | Mismatch text for callers other than Give Life | App | Open, can fix now |
+| A-4 | Level hidden during any pump run | App decision, real fix in F-5 | Open |
+| A-5 | Vector tests for the proofs and checksums | App, blocked by F-4 | Open |
+| A-6 | Manual device checks for PRs #84 and #85 | App team | Not run |
+
+## 2. Firmware needs
+
+**F-1. Gateway and FR clear, two different identities** (Gateway G-1, case 3)
+- Now: the Gateway ESP32 copy holds identity A and the FR copy holds B. A `$2` clear for either number returns `wrong_device`. The app shows "The device holds inconsistent data ... tell the support team" (`lib/ble/config_link.dart`, `clearIdentity`).
+- Needed: a clear that works whatever the two chips hold, or a defined way to pick which copy to keep.
+- Files: `gw_prodcfg.c` (clear path, about lines 184-205).
+
+**F-2. FR#2 name after its own copy is erased** (repeater C-8)
+- Now: after a mismatch clear, FR#2 is blank but still advertises `SILRP0001` until it restarts. Its back chip still holds the identity.
+- Needed: restart FR#2 when it erases its own copy, or advertise the blank name `SILRP` straight away.
+- Files: `fr2_prodcfg.c` (`clear_after_query`, and the `not_configured` answer that no longer restarts since 22-12), `fr2_app.c` (name set only at start-up).
+
+**F-3. Receiver profile read returns the stored profile** (APK C-5, APP N2 area)
+- Now: a settings write is stored apart from the site profile. The profile read (characteristic 0004) still returns the old mode and pulse. The app then shows old values, and a later save can switch an option back off.
+- Needed: the profile read returns the active pump mode (start-hold, stop-until-start) and the pulse.
+- Files: `app_main.c` (`pumpcfg`, profile read), `aqua_mgmt.h` profile layout (version 1).
+
+**F-4. Input text for the proofs and checksums** (APK C-6, APP P5)
+- Now: `test/` has no firmware vector. The app tests have only the standard CRC32C check value (`E3069283`).
+- Needed: for each device, the input text that produces the proof and the 12-field checksum: TX `AEAF391818994B95904F1FC4` / `F45C8050`, repeater `F72AF80DB33F0C86C0C81C7C` / `625193D9`, Gateway `568CAFD07809C956123029A0` / `39B1D7C1`, Receiver `1A1D325720EA6ABFBF42DE65` / `8733E157`.
+- Without the input text, the app cannot assert these in tests.
+
+**F-5. Level during a pump pattern** (APP N4, optional)
+- Now: the status frame gives the relay outputs after the pump pattern is applied (`app_main.c`, `publish_status`). The app derives the level from relays (`lib/ble/rx_frames.dart`, `RxStatus.level`), so it is wrong during a pattern.
+- Needed (optional): a new status frame version with the true tank level. Then the app can show the level during a run.
+
+**F-6. Code 3 on a settings write** (APP N2)
+- Confirm: BUSY on a settings write means the pump is not idle, including stop hold. App text: "The Receiver is busy: the pump is running or in stop hold. Try again shortly." (`lib/core/result_texts.dart`).
+
+**F-7. `mismatch` from the Receiver** (APP section 2)
+- Confirm: the Receiver never sends `mismatch`. The app handles every Receiver reply listed in the report.
+
+**F-8. Factory record** (APP RX-27, Gateway P-1)
+- Now: a Receiver whose `$0` is not configured and `$1` is already_configured, even after a clear, cannot take a new identity. A Gateway FR with a factory record can never be set. The app stops with "tell the support team" (`lib/ble/config_link.dart`, `already_configured` branch).
+- Needed: a decision on whether the record can be cleared, plus a service step for units already in the field. This is also the project decision on the Gateway FR store.
+
+## 3. Server needs
+
+**S-1. Re-issue with a serial-only `previous`** (APK C-2)
+- Now: `recreate-device/` expects `previous` as the full device as read over Bluetooth (`docs/API.md` line 223). For a device that is not configurable, the server gives no secret, enc_uid or proof, so the app cannot build that object.
+- Needed: accept `previous` with the serial number only, for a device that is not configurable, and keep the rule that a replaced device is refused. Also confirm the answer is repeatable (the app may send the same `previous` again).
+
+**S-2. Refusal fields** (APK C-1)
+- Now: the app says a device on a customer or dealer cannot be reset or get a new number, and a device on a tank must be removed from it first (`lib/ble/device_activation.dart` 190-192, `lib/features/devices/device_service_screen.dart` 156-159). The server source (`Backend12.zip`) was not checked here.
+- Needed: confirm that `can_reset`, `can_recreate` and `recreate_problem` (`device_assigned`, `device_on_tank`) mean what the texts say. If the rule differs, the texts change, not the server.
+
+**S-3. Shared Gateway** (Gateway P-3)
+- Now: `share-device` (`docs/API.md` line 551) allows a Gateway to be used by a second tank. The app offers it (`lib/data/customers.dart` 204-218). The Gateway's local link goes to one Receiver, so the second tank may not work.
+- Needed: a decision. Either the server refuses a Gateway already used by another tank, or the firmware supports sharing.
+
+## 4. App work
+
+**Done (merged)**
+- START not disabled for stop hold or a full tank (PR #84).
+- Level hidden while the pump is switched (PR #84).
+- Restart busy text covers stop hold; settings busy text says pump running or stop hold (PRs #84, #85).
+- Mismatched device cleared with the server identity on Reset (PR #84). `wrong_device` after a mismatch raises the mismatch error (PR #85).
+- Reset lists the blank name of the type; such a unit is cleared only when it reports a mismatch (PR #85).
+- Give Life stays on screen while the success report is pending (PR #85).
+- Give Life: a mismatch says "Use Reset Device with the serial number on the label" (PR #85).
+- Refusal texts say "belongs to a customer or dealer" and "remove it from the tank first" (PR #85).
+- A 404 with code `device_reset` stops the change (PR #84).
+- History keeps one point per time (PR #84).
+- Receiver settings show a note when the values come from the stored profile, and the send dialog says so (PRs #84, #85).
+
+**Open, app can fix now**
+- **A-3.** `lib/ble/device_mapping.dart` (`DeviceMismatch`) still says "cannot be cleared from the app" for every caller. Give Life and Reset now use their own wording. Reword the message for the remaining callers.
+- **A-1, blocked by S-1.** Re-issue passes no old serial: `lib/features/devices/device_service_screen.dart` (about line 602) opens `GiveLifeScreen()` with no argument. Pass the old serial once S-1 is in place.
+
+**Open, decision needed in the app**
+- **A-4.** Level hidden during any run (`lib/features/ble/rx_control_screen.dart` about line 167). Options: keep it hidden (safe), or show it when not stopping and wait for F-5.
+- **A-2.** Settings save sends profile-read values (`lib/features/customers/receiver_config_screen.dart`). The send dialog warns. A full fix needs F-3. Decide whether the dialog is enough until then.
+
+**Blocked**
+- **A-5.** Vector tests for the proofs and checksums: need F-4.
+
+**Not run**
+- **A-6.** Manual checks listed in PRs #84 and #85: Receiver START during stop hold, restart busy text, Reset with a mismatched repeater, Give Life report pending. Run on a Receiver and a production phone.
+
+## 5. Decisions needed
+
+| # | Decision | Who |
+|---|---|---|
+| D-1 | Factory record: can a Receiver or Gateway FR be set, and is a service step acceptable (F-8) | Project, firmware team |
+| D-2 | Shared Gateway: server refuses, or firmware supports it (S-3) | Project, server team |
+| D-3 | Is the level hidden during a run acceptable until F-5 (A-4) | Project, app team |
+| D-4 | Is the send dialog enough until F-3 (A-2) | Project, app team |
+
+## 6. Not verified
+
+- Firmware sources and `Backend12.zip` are not in this repo. Firmware and server claims come from the reports in `docs/mismatch-reports/`.
+- No device tests were run.
+- Source line numbers are against `601061c`. Re-check them after the next change.
+
+Related: `docs/mismatch-reports/` (the three reports this document comes from), `docs/BACKEND_MISMATCHES.md`, `docs/API.md`.
