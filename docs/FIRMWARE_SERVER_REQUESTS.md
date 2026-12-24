@@ -6,24 +6,38 @@ Basis: app `main` at `c7ac29e` (app code changed by PR #99 since `fe04099`). The
 
 ## Summary
 
-| ID   | Team                   | Request                                                                                   | Status                                   |
-| ---- | ---------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------- |
-| F-1  | Gateway                | Clear a Gateway whose two copies hold different identities                                | Open. Recommendation: decision D-5       |
-| F-2  | Repeater (FR#2)        | Advertise the blank name after its own copy is erased                                     | Open                                     |
-| F-3  | Receiver               | Profile read returns the active pump mode and pulse                                       | Open                                     |
-| F-4  | Gateway                | Test vector                                                                               | Given. Checksum tested in app (PR #93)   |
-| F-4  | TX, repeater, Receiver | Test vectors                                                                              | Open                                     |
-| F-5  | Receiver               | Optional: true tank level in a status frame during a pump pattern                         | Open                                     |
-| F-6  | Receiver               | Confirm code 3 on a settings write                                                        | Confirm only                             |
-| F-7  | Receiver               | Confirm the Receiver never sends `mismatch`                                               | Confirm only                             |
-| F-8  | Gateway FR             | Factory record: accept a set, as FR#1 of 22-12 does                                       | Open. Recommendation: decision D-7       |
-| F-9  | Gateway                | Send `status` with `src` `none` so the server raises the clock warning                    | Open (decision D-9)                      |
-| F-10 | Receiver               | Uplink to the server: pump phase, time left, online state                                 | Server done, waiting for firmware        |
-| S-1  | Server                 | `recreate-device/` accepts a serial-only `previous` for a device that is not configurable | Done in `Backend.zip`                    |
-| S-2  | Server                 | Confirm `can_reset`, `can_recreate` and `recreate_problem` meanings                       | Confirmed in `Backend.zip`               |
-| S-3  | Server                 | `share-device` for a Gateway already used by another tank                                 | Open. Decision D-8                       |
-| S-4  | Server                 | M-07: `apk/create-child-user/`                                                            | Closed: route removed from `Backend.zip` |
-| S-5  | Server                 | Replace of a Receiver while its pump runs: 409 `pump_running`                             | Done on server; check on bench (A-11)    |
+| ID       | Team                         | Request                                                                                   | Status                                   |
+| -------- | ---------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------- |
+| F-1      | Gateway                      | Clear a Gateway whose two copies hold different identities                                | Open. Recommendation: decision D-5       |
+| F-2      | Repeater (FR#2)              | Advertise the blank name after its own copy is erased                                     | Open                                     |
+| F-3      | Receiver                     | Profile read returns the active pump mode and pulse                                       | Open                                     |
+| F-4      | Gateway                      | Test vector                                                                               | Given. Checksum tested in app (PR #93)   |
+| F-4      | TX, repeater, Receiver       | Test vectors                                                                              | Open                                     |
+| F-5      | Receiver                     | Optional: true tank level in a status frame during a pump pattern                         | Open                                     |
+| F-6      | Receiver                     | Confirm code 3 on a settings write                                                        | Confirm only                             |
+| F-7      | Receiver                     | Confirm the Receiver never sends `mismatch`                                               | Confirm only                             |
+| F-8      | Gateway FR                   | Factory record: accept a set, as FR#1 of 22-12 does                                       | Open. Recommendation: decision D-7       |
+| F-9      | Gateway                      | Send `status` with `src` `none` so the server raises the clock warning                    | Open (decision D-9)                      |
+| F-10     | Receiver                     | Uplink to the server: pump phase, time left, online state                                 | Server done, waiting for firmware        |
+| G-3      | Gateway                      | Command cache keeps the answer per id, not only the id                                    | Open                                     |
+| G-7      | Gateway                      | Confirm `ADD_SOURCE` and `REMOVE_SOURCE` answers                                          | Confirm only                             |
+| G-8      | Gateway                      | `rcv` is `null` in every record: fill it with the Gateway time                            | Open                                     |
+| Q-1      | Transmitter                  | Session wraps 7 to 0: when it increases, whether the sequence restarts                    | Open                                     |
+| Q-2      | Gateway                      | Publish the UID in upper case on topics                                                   | Confirm only                             |
+| Q-3      | Gateway                      | Do not publish `status` retained                                                          | Confirm only                             |
+| Q-4      | Gateway                      | `FW_UPDATE` checks: signature or URL prefix list                                          | Open                                     |
+| Q-5      | Receiver                     | `status` carries a counter that only rises                                                | Open                                     |
+| Q-6      | Receiver                     | Refuse every profile body it cannot use                                                   | Confirm only                             |
+| Q-7      | Gateway                      | Journal number `j` on a resend                                                            | Low priority                             |
+| R-1, R-2 | Receiver                     | Commands over the internet on `cmd`, reply on `cmd/res`                                   | Open. `PUMP_COMMANDS_ENABLED` off        |
+| R-7      | Receiver                     | Accept or refuse restart (command 48) in the stop hold                                    | Decision                                 |
+| P-1      | Project owner, Gateway       | Records can be forged: MAC, or broker rule per Gateway                                    | Decision                                 |
+| P-2      | Project owner, firmware, app | Proof of possession for a serial number                                                   | Decision                                 |
+| S-1      | Server                       | `recreate-device/` accepts a serial-only `previous` for a device that is not configurable | Done in `Backend.zip`                    |
+| S-2      | Server                       | Confirm `can_reset`, `can_recreate` and `recreate_problem` meanings                       | Confirmed in `Backend.zip`               |
+| S-3      | Server                       | `share-device` for a Gateway already used by another tank                                 | Open. Decision D-8                       |
+| S-4      | Server                       | M-07: `apk/create-child-user/`                                                            | Closed: route removed from `Backend.zip` |
+| S-5      | Server                       | Replace of a Receiver while its pump runs: 409 `pump_running`                             | Done on server; check on bench (A-11)    |
 
 ## Gateway team
 
@@ -59,6 +73,18 @@ Basis: app `main` at `c7ac29e` (app code changed by PR #99 since `fe04099`). The
 - **Needed:** send `status` with `src` `none` when the Gateway clock is wrong.
 - **Decision:** D-9.
 - **App meanwhile:** no app change (A-10). The device row shows the warning once the server sends it.
+
+### Gateway items from the 24-12 firmware audit
+
+- **G-3. Command cache.** `gw_cmdcache` keeps the last 32 ids, not the answers. A repeat is ignored, so a lost reply ends as "expired" after 60 s. Needed: keep the answer per id for the 60 s window.
+- **G-7. Source commands.** The server uses `ADD_SOURCE` and `REMOVE_SOURCE` (`srcUid`, `srcCls` 1 or 3). Confirm the answers: 0 already present or gone, 2 list full, 13 unsupported class, 12 not built.
+- **G-8. `rcv` is null.** Every record has `"rcv": null` (`gw_srvjournal.c`). Needed: the Gateway fills `rcv` with its own time. Without it no level reaches a Receiver.
+- **Q-2. Upper-case UID.** Confirm the Gateway publishes the UID in upper case on topics.
+- **Q-3. Retained status.** Do not publish `status` retained; a stale status would look current.
+- **Q-4. `FW_UPDATE` checks.** Needed: the Gateway checks a signature, or the server keeps a list of allowed URL prefixes. Today the sender supplies both the URL and the hash.
+- **Q-7. Journal number.** Confirm whether `j` is reused on a resend. Needed for tests only.
+
+Options and pros and cons: `FIRMWARE_SERVER_APP_REPORT.md`, section 3.1.
 
 ## Repeater team (FR#2)
 
@@ -96,12 +122,29 @@ Basis: app `main` at `c7ac29e` (app code changed by PR #99 since `fe04099`). The
 - **Needed:** the Receiver connects to the server and sends its status.
 - **Server:** done.
 
+## Receiver team (24-12 audit)
+
+- **Q-5. Rising counter.** The Receiver has no clock. Add uptime seconds or a sequence to `status`, so the server can drop old messages delivered after an outage.
+- **Q-6. Profile body.** The server rewrites only the run limit (5 to 60). The Receiver must refuse every profile body it cannot use (communication loss time, stop hold, pulse, mode bits, source path). Confirm.
+- **R-1, R-2. Commands over the internet.** Accept commands on the Receiver's own `cmd` topic and answer on `cmd/res`. `PUMP_COMMANDS_ENABLED` stays off until then.
+- **R-7. Restart in the stop hold.** Today a restart is refused with 3 `BUSY` in every non-idle phase. Decide whether it is accepted in the stop hold. Either answer works if the app and server texts match.
+
+Options and pros and cons: `FIRMWARE_SERVER_APP_REPORT.md`, section 3.3.
+
+
 ## TX and repeater test vectors (F-4)
 
 - **Needed:** the input text that produces these values:
   - TX proof `AEAF391818994B95904F1FC4`, 12-field checksum `F45C8050`
   - Repeater proof `F72AF80DB33F0C86C0C81C7C`, 12-field checksum `625193D9`
 - **Without them:** the app cannot assert these in tests.
+
+## Transmitter team (24-12 audit)
+
+- **Q-1. Session wrap.** The session is 3 bits (0 to 7). Say when it increases, whether it wraps from 7 to 0, and whether the sequence restarts at 0 in a new session. The server keys a record by (transmitter, session, sequence), so a wrap can make an old row look like a duplicate or overwrite a newer level.
+
+Options and pros and cons: `FIRMWARE_SERVER_APP_REPORT.md`, section 3.4.
+
 
 ## Server team
 
@@ -126,6 +169,14 @@ Basis: app `main` at `c7ac29e` (app code changed by PR #99 since `fe04099`). The
 
 - **Now:** the server refuses with 409 `pump_running` (`apps/data_api/customers.py`, line 308). The app passes the server message on.
 - **Needed:** nothing on the server. Check the message on a bench (A-11 in `OPEN_ITEMS_REPORT.md`).
+
+## Project owner items (24-12 audit)
+
+- **P-1. Forged records.** The CRC is not a signature. Anyone who can publish on `aqua/v1/<UID>/rec` can send a valid record. Options: a MAC in the record, or a broker rule that lets each Gateway publish only on its own UID.
+- **P-2. Proof of possession.** A parent user who knows a stock serial can claim that device. Options: leave it, or the device answers a server challenge over Bluetooth.
+
+Options and pros and cons: `FIRMWARE_SERVER_APP_REPORT.md`, section 3.6.
+
 
 ## Decisions
 

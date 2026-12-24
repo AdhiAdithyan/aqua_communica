@@ -4,32 +4,48 @@ What is still open between the app, the firmware and the server, what each side 
 
 ## 1. Summary
 
-| ID    | Item                                                                                      | Owner                         | App status                                                                           |
-| ----- | ----------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------ |
-| F-1   | Gateway and FR clear when the two copies hold different identities                        | Firmware                      | Open. Gateway answer: recommendation, decision D-5                                   |
-| F-2   | FR#2 keeps its numbered name after its own copy is erased                                 | Firmware                      | Open. App lists the blank name, so Reset works after a restart                       |
-| F-3   | Receiver profile read returns the stored site profile, not the active pump mode and pulse | Firmware                      | Open. App warns on save                                                              |
-| F-4   | Input text for the TX, repeater, Gateway and Receiver proofs and checksums                | Firmware                      | Open for TX, repeater, Receiver. Gateway vector given (D-6)                          |
-| F-5   | Status frame with the true tank level during a pump pattern (optional)                    | Firmware                      | Open. App hides the level during a run                                               |
-| F-6   | Confirm code 3 on a settings write means pump running or stop hold                        | Firmware                      | Confirm only. App text already says this                                             |
-| F-7   | Confirm the Receiver never sends `mismatch`                                               | Firmware                      | Confirm only                                                                         |
-| F-8   | Factory record on a Receiver or Gateway FR: set it, or service step                       | Firmware and project          | Open. Gateway answer: recommendation, decision D-7                                   |
-| F-9   | Send `status` with `src` `none` so the server raises the Gateway clock warning            | Gateway                       | Open (firmware), decision D-9                                                        |
-| F-10  | Receiver uplink to the server: pump phase, time left, online state                        | Receiver                      | Server done, waiting for firmware                                                    |
-| S-1   | `recreate-device/` accepts a serial-only `previous` for a device that is not configurable | Server                        | Done in `Backend.zip`: `PreviousDeviceSerializer` takes `sl_no` only (see section 6) |
-| S-2   | Confirm `can_reset`, `can_recreate` and `recreate_problem` meanings                       | Server                        | Confirmed in `Backend.zip`: names and values match the app texts (see section 6)     |
-| S-3   | Refuse `share-device` for a Gateway already used by another tank                          | Server and project            | Open. Gateway answer: keep sharing with app note, decision D-8                       |
-| S-4   | M-07: `apk/create-child-user/`                                                            | Server                        | Closed: route removed from `Backend.zip`                                             |
-| S-5   | Replace of a Receiver while its pump runs: 409 `pump_running`                             | Server                        | Done on server; app message to check on bench (A-11)                                 |
-| PRD-1 | Run limit range in the spec (F-SITE-5)                                                    | Product owner                 | Open: spec says 5–120 min; in use 5–60                                               |
-| A-1   | Re-issue passes the old serial                                                            | App                           | Done: serial sent as `previous` (`{sl_no}`)                                          |
-| A-10  | Gateway clock warning: keep the device-row warning, close APP-2                           | App                           | Decision                                                                             |
-| A-11  | Check replace shows the server 409 `pump_running` message                                 | App, bench                    | Open                                                                                 |
-| A-2   | Settings save sends profile-read values                                                   | App partly, root in F-3       | Warning only                                                                         |
-| A-3   | Mismatch text for callers other than Give Life                                            | App                           | Done                                                                                 |
-| A-4   | Level hidden during any pump run                                                          | App decision, real fix in F-5 | Open                                                                                 |
-| A-5   | Vector tests for the proofs and checksums                                                 | App, blocked by F-4           | Open                                                                                 |
-| A-6   | Manual device checks for PRs #84 and #85                                                  | App team                      | Not run                                                                              |
+| ID       | Item                                                                                      | Owner                         | App status                                                                           |
+| -------- | ----------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------ |
+| F-1      | Gateway and FR clear when the two copies hold different identities                        | Firmware                      | Open. Gateway answer: recommendation, decision D-5                                   |
+| F-2      | FR#2 keeps its numbered name after its own copy is erased                                 | Firmware                      | Open. App lists the blank name, so Reset works after a restart                       |
+| F-3      | Receiver profile read returns the stored site profile, not the active pump mode and pulse | Firmware                      | Open. App warns on save                                                              |
+| F-4      | Input text for the TX, repeater, Gateway and Receiver proofs and checksums                | Firmware                      | Open for TX, repeater, Receiver. Gateway vector given (D-6)                          |
+| F-5      | Status frame with the true tank level during a pump pattern (optional)                    | Firmware                      | Open. App hides the level during a run                                               |
+| F-6      | Confirm code 3 on a settings write means pump running or stop hold                        | Firmware                      | Confirm only. App text already says this                                             |
+| F-7      | Confirm the Receiver never sends `mismatch`                                               | Firmware                      | Confirm only                                                                         |
+| F-8      | Factory record on a Receiver or Gateway FR: set it, or service step                       | Firmware and project          | Open. Gateway answer: recommendation, decision D-7                                   |
+| F-9      | Send `status` with `src` `none` so the server raises the Gateway clock warning            | Gateway                       | Open (firmware), decision D-9                                                        |
+| F-10     | Receiver uplink to the server: pump phase, time left, online state                        | Receiver                      | Server done, waiting for firmware                                                    |
+| G-3      | Gateway command cache keeps ids, not answers: a repeat is ignored                         | Firmware                      | Open. App shows "expired" after 60 s                                                 |
+| G-7      | Gateway confirms `ADD_SOURCE` and `REMOVE_SOURCE` answers                                 | Firmware                      | Confirm. Server uses them in place of `SET_SOURCE`                                   |
+| G-8      | Gateway sends `rcv` `null` in every record                                                | Firmware                      | Open. No level to Receivers; last reading time is arrival time                       |
+| Q-1      | Transmitter session wraps 7 to 0: record identity and reading order                       | Transmitter                   | Open. Server cannot order readings across a wrap                                     |
+| Q-2      | Gateway publishes its UID in upper case on topics                                         | Firmware                      | Confirm. Lower case would miss commands                                              |
+| Q-3      | Gateway does not publish `status` retained                                                | Firmware                      | Confirm. Stale status can look current                                               |
+| Q-4      | Gateway `FW_UPDATE` checks: signature or URL prefix list                                  | Firmware and project          | Open. Server cannot prove the sender                                                 |
+| Q-5      | Receiver `status` carries a counter that only rises                                       | Receiver                      | Open. Old status can look live after an outage                                       |
+| Q-6      | Receiver refuses every profile body it cannot use                                         | Receiver                      | Confirm. Server rewrites only the run limit                                          |
+| Q-7      | Gateway journal number `j` on a resend                                                    | Firmware                      | Low priority. Needed for tests only                                                  |
+| R-1, R-2 | Receiver commands over the internet (`cmd`, reply on `cmd/res`)                           | Receiver and server           | Open. `PUMP_COMMANDS_ENABLED` stays off                                              |
+| R-7      | Restart (command 48) accepted in the stop hold?                                           | Receiver and project          | Decision. App shows "busy, try later"                                                |
+| S-6      | `check-device-serial` roles for staff (audit says allowed)                                | Server                        | Live check pending. Staff app calls it                                               |
+| S-7      | Sign-in codes and new-user passwords not arriving by email                                | Mail domain owner             | Open, outside app. Customers cannot sign in                                          |
+| A-12     | Child user can reach the Ack button (no role check in code)                               | App                           | Open. Blocked by D-11                                                                |
+| A-13     | Password change at first sign-in not built                                                | App                           | Open. Blocked by D-12                                                                |
+| S-1      | `recreate-device/` accepts a serial-only `previous` for a device that is not configurable | Server                        | Done in `Backend.zip`: `PreviousDeviceSerializer` takes `sl_no` only (see section 6) |
+| S-2      | Confirm `can_reset`, `can_recreate` and `recreate_problem` meanings                       | Server                        | Confirmed in `Backend.zip`: names and values match the app texts (see section 6)     |
+| S-3      | Refuse `share-device` for a Gateway already used by another tank                          | Server and project            | Open. Gateway answer: keep sharing with app note, decision D-8                       |
+| S-4      | M-07: `apk/create-child-user/`                                                            | Server                        | Closed: route removed from `Backend.zip`                                             |
+| S-5      | Replace of a Receiver while its pump runs: 409 `pump_running`                             | Server                        | Done on server; app message to check on bench (A-11)                                 |
+| PRD-1    | Run limit range in the spec (F-SITE-5)                                                    | Product owner                 | Open: spec says 5–120 min; in use 5–60                                               |
+| A-1      | Re-issue passes the old serial                                                            | App                           | Done: serial sent as `previous` (`{sl_no}`)                                          |
+| A-10     | Gateway clock warning: keep the device-row warning, close APP-2                           | App                           | Decision                                                                             |
+| A-11     | Check replace shows the server 409 `pump_running` message                                 | App, bench                    | Open                                                                                 |
+| A-2      | Settings save sends profile-read values                                                   | App partly, root in F-3       | Warning only                                                                         |
+| A-3      | Mismatch text for callers other than Give Life                                            | App                           | Done                                                                                 |
+| A-4      | Level hidden during any pump run                                                          | App decision, real fix in F-5 | Open                                                                                 |
+| A-5      | Vector tests for the proofs and checksums                                                 | App, blocked by F-4           | Open                                                                                 |
+| A-6      | Manual device checks for PRs #84 and #85                                                  | App team                      | Not run                                                                              |
 
 ## 2. Firmware needs
 
@@ -114,12 +130,14 @@ What is still open between the app, the firmware and the server, what each side 
 
 ## 5. Decisions needed
 
-| #   | Decision                                                                                    | Who                    |
-| --- | ------------------------------------------------------------------------------------------- | ---------------------- |
-| D-1 | Factory record: can a Receiver or Gateway FR be set, and is a service step acceptable (F-8) | Project, firmware team |
-| D-2 | Shared Gateway: server refuses, or firmware supports it (S-3)                               | Project, server team   |
-| D-3 | Is the level hidden during a run acceptable until F-5 (A-4)                                 | Project, app team      |
-| D-4 | Is the send dialog enough until F-3 (A-2)                                                   | Project, app team      |
+| #    | Decision                                                                                    | Who                    |
+| ---- | ------------------------------------------------------------------------------------------- | ---------------------- |
+| D-1  | Factory record: can a Receiver or Gateway FR be set, and is a service step acceptable (F-8) | Project, firmware team |
+| D-2  | Shared Gateway: server refuses, or firmware supports it (S-3)                               | Project, server team   |
+| D-3  | Is the level hidden during a run acceptable until F-5 (A-4)                                 | Project, app team      |
+| D-4  | Is the send dialog enough until F-3 (A-2)                                                   | Project, app team      |
+| D-11 | Family member acknowledges alerts (A-12)                                                    | Project, product owner |
+| D-12 | New owner or family member changes the emailed password at first sign-in (A-13)             | Project, product owner |
 
 ## 6. Gateway answers (24-12-2026)
 Source: `GATEWAY ANSWERS TO OPEN_ISSUES 24-12-2026.md` (Desktop), from the Gateway source of 22-12-2026 and the Backend12 source. Nothing run on a board.
