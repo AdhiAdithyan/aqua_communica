@@ -55,10 +55,13 @@ abstract class AuthRepository {
 
   /// Asks the server for a new device identity. Every call uses one up.
   /// With [previous], the details the device holds now, the server deletes
-  /// those and creates the new ones in their place.
+  /// those and creates the new ones in their place. With only [previousSerial]
+  /// (a device that cannot be read over Bluetooth), the server gets the serial
+  /// number alone as `previous`.
   Future<CreatedDevice> createDevice(
     String deviceType, {
     CreatedDevice? previous,
+    String? previousSerial,
   });
 
   /// What is registered under [serialNumber].
@@ -388,13 +391,18 @@ class HttpAuthRepository implements AuthRepository {
   Future<CreatedDevice> createDevice(
     String deviceType, {
     CreatedDevice? previous,
+    String? previousSerial,
   }) async => CreatedDevice.fromJson(
     await _postForDevice(
-      previous == null ? 'create-device' : 'recreate-device',
+      previous == null && previousSerial == null
+          ? 'create-device'
+          : 'recreate-device',
       {
         'device_type': serverDeviceType(deviceType),
         'date_time': _now(),
         if (previous != null) 'previous': previous.toJson(),
+        if (previous == null && previousSerial != null)
+          'previous': {'sl_no': previousSerial},
       },
     ),
   );
@@ -754,6 +762,7 @@ class FakeAuthRepository implements AuthRepository {
   Future<CreatedDevice> createDevice(
     String deviceType, {
     CreatedDevice? previous,
+    String? previousSerial,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     final n = '${++_created}'.padLeft(4, '0');

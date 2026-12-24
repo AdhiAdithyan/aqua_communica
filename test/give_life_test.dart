@@ -26,11 +26,16 @@ class _Repo extends FakeAuthRepository {
   Future<CreatedDevice> createDevice(
     String deviceType, {
     CreatedDevice? previous,
+    String? previousSerial,
   }) {
     asked.add(deviceType);
     replaced.add(previous?.serialNumber);
     if (error != null) throw error!;
-    return super.createDevice(deviceType, previous: previous);
+    return super.createDevice(
+      deviceType,
+      previous: previous,
+      previousSerial: previousSerial,
+    );
   }
 
   @override

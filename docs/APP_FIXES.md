@@ -46,10 +46,10 @@ What the app team must fix, what is already done, and what waits for another tea
 
 ## Open, blocked by another team
 
-### A-1. Re-issue passes no old serial
-- **Unblocked:** S-1 is done in `Backend.zip` (serial-only `previous` accepted).
+### A-1. Re-issue passes no old serial (done)
+- **Done:** the re-issue button passes the checked serial to Give Life (`GiveLifeScreen(previousSerial:)`). The create sends `previous: {sl_no}` on `recreate-device/` (`lib/data/auth_repository.dart`). Test: `test/http_contract_test.dart`.
 - **Where:** `lib/features/devices/device_service_screen.dart` (about line 602) opens `GiveLifeScreen()` with no argument.
-- **Do:** pass the old serial to Give Life and send `previous: {sl_no}` on `apk/recreate-device/`.
+- **Test:** `test/http_contract_test.dart` checks the `sl_no`-only body.
 
 ### A-2. Settings save sends profile-read values
 - **Blocked by:** F-3 (profile read returns the active values).

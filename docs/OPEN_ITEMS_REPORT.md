@@ -43,7 +43,7 @@ A detailed report on every open item between the app, the firmware and the serve
 
 - Firmware: 8 open items (F-1, F-2, F-3, F-5, F-8, F-9, F-10, and the TX, repeater and Receiver vectors in F-4). 2 confirmations (F-6, F-7).
 - Server: no open code items. S-1, S-2 and S-4 are done or confirmed. S-3 and S-5 need a decision or a bench check.
-- App: 5 open code items (A-1, A-2, A-4, A-5, A-11). Bench or decision items: A-9, APP-1, APP-3, A-10.
+- App: 3 open code items (A-2, A-4, A-5). Bench or decision items: A-9, A-11, APP-1, APP-3, A-10.
 
 ## 2. Gateway
 
@@ -322,7 +322,9 @@ A detailed report on every open item between the app, the firmware and the serve
 
 ## 6. App
 
-### A-1. Re-issue sends no old serial (unblocked by S-1)
+### A-1. Re-issue sends no old serial (done)
+
+**Status 2026-12-24:** done on branch `fix/reissue-previous-serial`: the serial goes to Give Life and is sent as `previous: {sl_no}`.
 
 **Now.** Re-issue opens Give Life with no serial, so no `previous` is sent. The server (S-1) now accepts `previous` with `sl_no` only.
 
@@ -464,7 +466,7 @@ Done: "A tank that shares a Gateway gets its readings through the server only, n
 ## 8. Next steps (order of work)
 
 1. APP-1 and APP-3 bench session, with A-9 and A-11 on the same bench.
-2. A-1 (re-issue sends `previous: {sl_no}`): unblocked by S-1; app change only.
+2. A-1: done on branch `fix/reissue-previous-serial`.
 3. A-10: close the handoff APP-2 item; keep the device-row warning.
 4. F-4 vector inputs from the TX, repeater and Receiver teams; then A-5.
 5. Firmware decisions D-5, D-7 and D-9; firmware work F-1, F-2, F-3, F-5, F-8, F-9, F-10.

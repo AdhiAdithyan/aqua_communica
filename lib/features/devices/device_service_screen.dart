@@ -80,6 +80,9 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   /// Set when the device must be re-issued: the screen offers Give Life.
   bool _needsReissue = false;
 
+  /// The serial number last looked up; re-issue passes it to Give Life.
+  String _checkedSerial = '';
+
   /// The finished work could not be saved in Completed devices.
   String? _saveProblem;
 
@@ -141,6 +144,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       return;
     }
     FocusScope.of(context).unfocus();
+    _checkedSerial = serial;
     setState(() => _needsReissue = false);
     await _step(_Busy.find, () async {
       final repo = ref.read(authRepositoryProvider);
@@ -599,7 +603,8 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
                     label: const Text('Re-issue in Give Life'),
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => const GiveLifeScreen(),
+                        builder: (_) =>
+                            GiveLifeScreen(previousSerial: _checkedSerial),
                       ),
                     ),
                   ),

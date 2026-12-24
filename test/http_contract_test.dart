@@ -849,6 +849,30 @@ void main() {
       expect(server.log, hasLength(4));
     });
 
+    test('re-issue from the serial only sends sl_no as previous', () async {
+      server.on('POST', '$apk/recreate-device/', (r) {
+        expect(r.body['previous'], {'sl_no': 'OLD2'});
+        return (
+          201,
+          {
+            'success': true,
+            'data': {
+              'id': 43,
+              'device_type': 'transmitter',
+              'sl_no': 'NEW2',
+              'uid': '10000002',
+              'secret_code': '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',
+              'bt_name': 'SILTX0002',
+            },
+          },
+        );
+      });
+      final now = await auth.createDevice(
+        'transmitter',
+        previousSerial: 'OLD2',
+      );
+      expect(now.serialNumber, 'NEW2');
+    });
     test(
       'expired access token: refresh (rotating) and retry transparently',
       () async {
