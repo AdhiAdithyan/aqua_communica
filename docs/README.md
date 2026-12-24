@@ -15,6 +15,7 @@ Documents for the AQUA COMMUNICA mobile app (Flutter, Android and iOS). They des
 | [OPEN_ISSUES.md](OPEN_ISSUES.md)                           | Developers, firmware, server team | Open items: firmware and server needs, app fixes still to do, decisions           |
 | [FIRMWARE_SERVER_REQUESTS.md](FIRMWARE_SERVER_REQUESTS.md) | Firmware, server team             | What each team must change to close the open items                                |
 | [APP_FIXES.md](APP_FIXES.md)                               | Developers                        | App fixes: done, open, blocked by another team                                    |
+| [OPEN_ITEMS_REPORT.md](OPEN_ITEMS_REPORT.md)               | Everyone                          | Detailed report: every open item with examples, options, pros and cons            |
 | [DEVELOPER_HANDOFF.md](DEVELOPER_HANDOFF.md)               | Developers, server team           | Handoff: task status, open items, hardware checks, commands                       |
 | [TESTING.md](TESTING.md)                                   | Developers, test                  | Automated tests, demo accounts, manual test checklist                             |
 | [BUILD_AND_RELEASE.md](BUILD_AND_RELEASE.md)               | Developers                        | Flavors, build commands, settings, release steps                                  |
