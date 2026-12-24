@@ -2,7 +2,7 @@
 
 A detailed report on every open item between the app, the firmware and the server. For each item: what happens now, an example, the options, and the pros and cons of each option. The short lists are in [OPEN_ISSUES.md](OPEN_ISSUES.md), [FIRMWARE_SERVER_REQUESTS.md](FIRMWARE_SERVER_REQUESTS.md) and [APP_FIXES.md](APP_FIXES.md).
 
-Basis: app `main` at `bcd031d`. Firmware and server sources are not in this repo. Claims marked **not verified** come from another team's document and could not be checked here.
+Basis: app `main` at `fe04099`. Firmware and server sources are not in this repo. Claims marked **not verified** come from another team's document and could not be checked here.
 
 ## How to read this report
 
@@ -341,7 +341,7 @@ Basis: app `main` at `bcd031d`. Firmware and server sources are not in this repo
 
 ---
 
-### A-7. Gateway checksum in app tests
+### A-7. Gateway checksum in app tests (done, PR #93)
 
 **Needs:** D-6.
 
@@ -351,7 +351,7 @@ Basis: app `main` at `bcd031d`. Firmware and server sources are not in this repo
 
 ---
 
-### A-8. Shared Gateway note
+### A-8. Shared Gateway note (done, PR #93)
 
 **Needs:** D-8.
 
