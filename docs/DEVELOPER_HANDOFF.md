@@ -50,23 +50,49 @@ Earlier related PRs: #70 (M-01 run limit 5–60), #74 (write run limit over BLE)
 | APP-2 | Gateway clock warning not shown from the gateway list           | The app never calls `tank/<pk>/gateway-command/`. That route returns `warning` and `warning_text`. | Decide whether the app needs this list |
 | APP-3 | Give Life refusal path not tested                               | A-4 refusal (on a site, on a tank) needs a Bluetooth link. Only model tests exist.                 | Hardware test (section 4)              |
 | APP-4 | Documentation cosmetic                                          | `docs/MISMATCH_REPORT.md` header now names `main` at `c7ac29e`.                                    | Done: header now names `c7ac29e`       |
+| APP-6 | Child user can reach the Ack button (A-12)                      | Child users see Home only, but the Ack button has no role check.                                   | Decide D-11, then gate the button      |
+| APP-7 | Password change at first sign-in not built (A-13)               | A new owner or family member gets an emailed password.                                             | Decide D-12                            |
 
 ### 3.2 Server
 
-| ID    | Item                                                      | Detail                                                                                                                                                                    | Action                           |
-| ----- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| SRV-1 | M-07: `apk/create-child-user/` still in the server source | Removed from the server source (no references in `Backend.zip`). The data API `add_family_member` enforces the slot count. App does not call the route.                   | None: done on the server side    |
-| SRV-2 | Task file A-5 is wrong about the site `devices` list      | Task file says the site level `devices` list carries `warning` and `warningText`. `site_json` uses `_device_json`, which has neither. Only `GET /devices/<uid>` has them. | Fix the task file or the server  |
-| SRV-3 | Gateway command list key style                            | `tank/<pk>/gateway-command/` uses `warning` and `warning_text` (snake_case). `GET /devices/<uid>` uses `warningText` (camelCase).                                         | Align key style, or document it  |
-| SRV-4 | `WAIT_FRESH` not emitted                                  | The app treats `WAIT_FRESH` as a no-data state. The server checks it in `alerts.py` but `level_json` never sends it. Harmless.                                            | Remove the dead check or emit it |
+| ID    | Item                                                             | Detail                                                                                                                                                                    | Action                           |
+| ----- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| SRV-1 | M-07: `apk/create-child-user/` still in the server source        | Removed from the server source (no references in `Backend.zip`). The data API `add_family_member` enforces the slot count. App does not call the route.                   | None: done on the server side    |
+| SRV-2 | Task file A-5 is wrong about the site `devices` list             | Task file says the site level `devices` list carries `warning` and `warningText`. `site_json` uses `_device_json`, which has neither. Only `GET /devices/<uid>` has them. | Fix the task file or the server  |
+| SRV-3 | Gateway command list key style                                   | `tank/<pk>/gateway-command/` uses `warning` and `warning_text` (snake_case). `GET /devices/<uid>` uses `warningText` (camelCase).                                         | Align key style, or document it  |
+| SRV-4 | `WAIT_FRESH` not emitted                                         | The app treats `WAIT_FRESH` as a no-data state. The server checks it in `alerts.py` but `level_json` never sends it. Harmless.                                            | Remove the dead check or emit it |
+| SRV-5 | Sign-in codes and new-user passwords not arriving by email (S-7) | Mail domain owner fault. The server accepts every message (8 tested on 24-12). Customers cannot sign in.                                                                  | Mail domain owner fixes delivery |
+| SRV-6 | `check-device-serial` roles for staff (S-6)                      | 24-12 audit says dealer, executive and dealer_executive may call it. The staff app calls it. Not checked live.                                                            | Live check with a dealer token   |
 
 ### 3.3 Product
 
-| ID    | Item                          | Detail                                                                          | Action                          |
-| ----- | ----------------------------- | ------------------------------------------------------------------------------- | ------------------------------- |
-| PRD-1 | F-SITE-5 pump run limit range | `docs/SRS.md` F-SITE-5 still says 5–120 min. Server, Receiver and app use 5–60. | Product owner corrects the spec |
+| ID    | Item                                    | Detail                                                                          | Action                          |
+| ----- | --------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------- |
+| PRD-1 | F-SITE-5 pump run limit range           | `docs/SRS.md` F-SITE-5 still says 5–120 min. Server, Receiver and app use 5–60. | Product owner corrects the spec |
+| PRD-2 | Family member ack (D-11)                | Server allows it. The app does not show Alerts to child users.                  | Product owner decides           |
+| PRD-3 | Password change at first sign-in (D-12) | Server emails the password. No forced change.                                   | Product owner decides           |
 
 ---
+
+### 3.4 Firmware (24-12 audit)
+
+| ID       | Item                                     | Detail                                                                                       | Action                               |
+| -------- | ---------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------ |
+| G-3      | Command cache keeps ids, not answers     | `gw_cmdcache` keeps 32 ids. A repeat is ignored; a lost reply ends as "expired" after 60 s.  | Gateway team keeps the answer per id |
+| G-7      | `ADD_SOURCE` and `REMOVE_SOURCE` answers | Server uses them in place of `SET_SOURCE`. Expected answers 0, 2, 13, 12.                    | Gateway team confirms                |
+| G-8      | `rcv` is `null` in every record          | No level sent to Receivers. Last reading time is arrival time.                               | Gateway team fills `rcv`             |
+| Q-1      | Transmitter session wraps 7 to 0         | Server keys records by (transmitter, session, sequence). A wrap can overwrite a newer level. | Transmitter team answers             |
+| Q-2      | UID in upper case on topics              | Server publishes upper case. A lower-case subscriber would miss commands (not tested).       | Gateway team confirms                |
+| Q-3      | `status` published retained              | A stale status can look current.                                                             | Gateway team does not retain         |
+| Q-4      | `FW_UPDATE` checks                       | Server cannot prove the sender.                                                              | Gateway team and project owner       |
+| Q-5      | Rising counter in Receiver `status`      | Old status can look live after an outage.                                                    | Receiver team                        |
+| Q-6      | Receiver refuses unusable profile bodies | Server rewrites only the run limit.                                                          | Receiver team confirms               |
+| Q-7      | Journal number on a resend               | Needed for tests only.                                                                       | Gateway team confirms                |
+| R-1, R-2 | Receiver commands over the internet      | `PUMP_COMMANDS_ENABLED` off.                                                                 | Receiver and server teams            |
+| R-7      | Restart in the stop hold                 | App shows "busy, try later".                                                                 | Decision                             |
+| P-1      | Records can be forged                    | CRC is not a signature.                                                                      | Project owner and Gateway team       |
+| P-2      | Proof of possession                      | Server trusts the serial number.                                                             | Decision                             |
+
 
 ## 4. Hardware checks (not done)
 

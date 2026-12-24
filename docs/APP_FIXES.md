@@ -67,14 +67,28 @@ What the app team must fix, what is already done, and what waits for another tea
 - **Now:** the level is hidden during any pump run or stop hold (`rx_control_screen.dart`, about line 167).
 - **Decision:** D-3, keep it hidden (safe), or show it when not stopping.
 
+### A-12. Child user can reach the Ack button
+
+- **Now:** child users see the Home tab only (`lib/features/home/home_shell.dart`, lines 96–98). The Ack button in `lib/features/alerts/alerts_screen.dart` (trailing when `a.active && !a.acked`) has no role check.
+- **Blocked by:** D-11.
+- **Do:** if D-11 is no, hide the button for `childUser`. If yes, show it to child users and check the server 403 path.
+
+### A-13. Password change at first sign-in
+
+- **Now:** not built. A new owner or family member gets an emailed password (audit 24-12).
+- **Blocked by:** D-12.
+- **Do:** if D-12 is yes, the server adds a flag and the app adds a "choose a new password" step after first sign-in.
+
 ## Decisions for the app team
 
-| #   | Decision                                                   | Affects |
-| --- | ---------------------------------------------------------- | ------- |
-| D-3 | Level hidden during a run: keep, or show when not stopping | A-4     |
-| D-4 | Send dialog enough until F-3                               | A-2     |
-| D-6 | Gateway checksum in app tests                              | A-7     |
-| D-8 | Keep sharing a Gateway, with a note                        | A-8     |
+| #    | Decision                                                   | Affects |
+| ---- | ---------------------------------------------------------- | ------- |
+| D-3  | Level hidden during a run: keep, or show when not stopping | A-4     |
+| D-4  | Send dialog enough until F-3                               | A-2     |
+| D-6  | Gateway checksum in app tests                              | A-7     |
+| D-8  | Keep sharing a Gateway, with a note                        | A-8     |
+| D-11 | Family member acknowledges alerts (A-12)                   | A-12    |
+| D-12 | Password change at first sign-in (A-13)                    | A-13    |
 
 ## Not app work
 
