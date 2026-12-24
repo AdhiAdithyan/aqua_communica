@@ -140,6 +140,55 @@ class MemoryGivenDeviceStore implements GivenDeviceStore {
   Future<List<GivenDevice>> all() async => [..._all];
 }
 
+/// A success report the server did not get. Kept on this phone until sent.
+class PendingReport {
+  const PendingReport(this.serial, this.deviceType, this.at);
+  final String serial;
+  final String deviceType;
+  final DateTime at;
+
+  Map<String, dynamic> toJson() => {
+    'serial': serial,
+    'deviceType': deviceType,
+    'at': at.toUtc().toIso8601String(),
+  };
+
+  factory PendingReport.fromJson(Map j) => PendingReport(
+    j['serial'] as String,
+    j['deviceType'] as String,
+    DateTime.parse(j['at'] as String).toLocal(),
+  );
+}
+
+/// Unsent success reports, in secure storage, one entry per serial.
+class PendingReportStore {
+  PendingReportStore({bool demo = false})
+    : _prefix = demo ? 'aqua.demoPending.' : 'aqua.pending.';
+
+  static const _s = FlutterSecureStorage();
+  final String _prefix;
+
+  Future<void> add(PendingReport p) =>
+      _s.write(key: '$_prefix${p.serial}', value: jsonEncode(p.toJson()));
+
+  Future<void> remove(String serial) => _s.delete(key: '$_prefix$serial');
+
+  Future<List<PendingReport>> all() async {
+    final out = <PendingReport>[];
+    for (final e in (await _s.readAll()).entries) {
+      if (!e.key.startsWith(_prefix)) continue;
+      try {
+        out.add(PendingReport.fromJson(jsonDecode(e.value) as Map));
+      } catch (_) {}
+    }
+    return out;
+  }
+}
+
+final pendingReportStoreProvider = Provider<PendingReportStore>(
+  (ref) => PendingReportStore(demo: AppConfig.useFakeAuth),
+);
+
 final givenDeviceStoreProvider = Provider<GivenDeviceStore>(
   (ref) => SecureGivenDeviceStore(demo: AppConfig.useFakeAuth),
 );

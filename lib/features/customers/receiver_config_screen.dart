@@ -201,7 +201,8 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
         content: const Text(
           'The site\'s saved pump run limit is stored on the receiver. It '
           'becomes active after the receiver restarts. The pump keeps the old '
-          'limit until then.',
+          'limit until then. The pump mode and starter pulse shown on this screen '
+          'are written with it.',
         ),
         actions: [
           TextButton(
@@ -222,7 +223,11 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
       _limitOk = null;
     });
     try {
-      final res = await runRxProfile(_link, ref.read(aquaApiProvider));
+      final res = await runRxProfile(
+        _link,
+        ref.read(aquaApiProvider),
+        pump: _c,
+      );
       if (!mounted) return;
       setState(() {
         if (res.result == 0) {

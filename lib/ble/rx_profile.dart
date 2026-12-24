@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:uuid/uuid.dart';
 
 import '../data/aqua_api.dart';
+import 'rx_config.dart';
 import 'rx_frames.dart';
 import 'rx_link.dart';
 
@@ -22,6 +23,16 @@ int? runLimitFromProfile(List<int> b) {
   return m >= 1 && m <= 60 ? m : null;
 }
 
+/// The profile body (bytes [2–25]) with the pump mode and starter pulse of
+/// [pump] in it: body [3] mode bits (other bits kept), body [14] pulse.
+List<int> profileBodyWith(List<int> profile, RxConfig pump) {
+  if (!pump.valid) throw ArgumentError('Pulse must be 1–10 s.');
+  final body = profile.sublist(2).toList();
+  body[3] = (body[3] & ~3) | pump.modeBits;
+  body[14] = pump.pulseS;
+  return body;
+}
+
 /// Writes the site's saved run limit to the Receiver, keyless like the pump
 /// flow: read STATUS (challenge) and the profile -> server signs the profile
 /// with the new limit -> write the frame unchanged -> wait for the RESULT
@@ -36,6 +47,7 @@ int? runLimitFromProfile(List<int> b) {
 Future<RxResult> runRxProfile(
   RxProfileTransport t,
   AquaApi api, {
+  RxConfig? pump,
   Duration timeout = const Duration(seconds: 5),
 }) async {
   final key = const Uuid().v4();
@@ -49,7 +61,9 @@ Future<RxResult> runRxProfile(
     }
     final (frame, _) = await api.bleProfileFrame(
       st.rxUid,
-      profile: toHex(profile.sublist(2)),
+      profile: toHex(
+        pump == null ? profile.sublist(2) : profileBodyWith(profile, pump),
+      ),
       challenge: toHex(st.challenge),
       // A retry has a new challenge, so it is a new request.
       idempotencyKey: attempt == 0 ? key : const Uuid().v4(),

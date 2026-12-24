@@ -33,9 +33,9 @@ What the app team must fix, what is already done, and what waits for another tea
 - **Test file:** `test/ble_config_test.dart`.
 - **Note:** the proof is server-computed, so assert it only as a passed-in value.
 
-### A-8. Shared Gateway note (done)
+### A-8. Shared Gateway note (done; text fixed)
 - **Needs:** D-8 (keep sharing).
-- **Do:** on the site screen where a Gateway is shared (`lib/features/customers/site_config_screen.dart`, the sharing note near line 623), add: a second tank gets no readings from this Gateway today, because its Receiver cannot reach the server yet (F-10). The note text now in code says the opposite and needs a change.
+- **Done:** the sharing note on the site screen (`lib/features/customers/site_config_screen.dart`, about line 624) now says a Gateway sends readings to one Receiver only, and a second tank's Receiver does not get readings yet.
 - **Where the rule lives:** `shareableFor` in `lib/data/customers.dart` (about line 208).
 
 ### A-9. Manual checks for PRs #84 and #85
@@ -46,6 +46,10 @@ What the app team must fix, what is already done, and what waits for another tea
   - Reset with a repeater that has lost its own copy: it is listed by its blank name and cleared only after its mismatch.
   - Give Life with a pending report: Back is blocked until the report is sent.
 
+### A-14. Unsent success report lost on leave (done)
+- **Done:** a success report the server did not get is kept on the phone (`PendingReportStore` in `lib/data/given_devices.dart`) and sent the next time Give Life opens (`_resendPending` in `give_life_screen.dart`). The leave dialog says so. Not tested on a device.
+- **Test:** full suite only; no new test for the resend path yet.
+
 ## Open, blocked by another team
 
 ### A-1. Re-issue passes no old serial (done)
@@ -53,14 +57,13 @@ What the app team must fix, what is already done, and what waits for another tea
 - **Where (before PR #99):** `lib/features/devices/device_service_screen.dart` (about line 602) opened `GiveLifeScreen()` with no argument.
 - **Test:** `test/http_contract_test.dart` checks the `sl_no`-only body.
 
-### A-2. Settings save sends profile-read values
-- **Blocked by:** F-3 (profile read returns the active values).
+### A-2. Settings save sends profile-read values (run limit fixed)
+- **Firmware still open:** F-3 (profile read returns the active values).
+- **Done:** a run limit write now sends the pump mode and starter pulse shown on the Receiver screen (`runRxProfile(pump:)`, `profileBodyWith` in `lib/ble/rx_profile.dart`). The dialog says so. Test: `test/rx_profile_pump_test.dart`.
 - **Now:** the send dialog warns that values can be old (`receiver_config_screen.dart`, about line 145).
-- **Decision:** D-4, whether the dialog is enough until F-3.
 
-### A-5. Vector tests for the TX, repeater and Receiver
-- **Blocked by:** F-4 (input text for each device).
-- **Do once given:** assert the 12-field checksums and, where the input is known, the proofs.
+### A-5. Vector tests for the TX, repeater and Receiver (done)
+- **Done:** 12-field and 11-field checksums for TX, repeater and Receiver from the firmware answers part 4. Test: `test/receiver_vectors_test.dart`.
 
 ### A-4. Level hidden during a run
 - **Blocked by:** F-5 (true level in a status frame), or decision D-3.
