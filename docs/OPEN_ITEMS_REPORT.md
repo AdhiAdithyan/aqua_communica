@@ -1,38 +1,49 @@
 # Open items report: firmware, server and app
 
-A detailed report on every open item between the app, the firmware and the server. For each item: what happens now, an example, the options, and the pros and cons of each option. The short lists are in [OPEN_ISSUES.md](OPEN_ISSUES.md), [FIRMWARE_SERVER_REQUESTS.md](FIRMWARE_SERVER_REQUESTS.md) and [APP_FIXES.md](APP_FIXES.md).
+A detailed report on every open item between the app, the firmware and the server. For each item it gives: what happens now, a concrete example, the options, the pros and cons of each option, a recommendation, and what the app does meanwhile. The short lists are in [OPEN_ISSUES.md](OPEN_ISSUES.md), [FIRMWARE_SERVER_REQUESTS.md](FIRMWARE_SERVER_REQUESTS.md) and [APP_FIXES.md](APP_FIXES.md).
 
-Basis: app `main` at `fe04099`. Firmware and server sources are not in this repo. Claims marked **not verified** come from another team's document and could not be checked here.
+**Basis.** App `main` at `1ad4b07` (PR #96 merged). Server: `Backend.zip` (24-12-2026), read from source. Gateway: the Gateway team's answers of 24-12-2026. Firmware sources are not in this repo. Where a claim comes from another team's document, or was not checked in source, the report says so in [section 9](#9-not-verified).
 
 ## How to read this report
 
-- **Now:** the behaviour in the current code or firmware.
-- **Example:** a concrete case with real values.
-- **Options:** the choices open to the team that owns the item.
-- **Pros / cons:** the trade-offs of each option.
-- **Recommendation:** where a team has given one, and whose it is.
+- **Now:** the behaviour in the current app, server or firmware code.
+- **Example:** a concrete case with real-looking values.
+- **Options:** the choices open to the owning team.
+- **Pros and cons:** the trade-offs of each option.
+- **Recommendation:** where a team gave one, and whose it is.
 - **App meanwhile:** what the app does until the item is fixed.
-
----
 
 ## 1. Summary
 
-| ID  | Owner                  | Item                                                             | Blocks                                     | Decision    |
-| --- | ---------------------- | ---------------------------------------------------------------- | ------------------------------------------ | ----------- |
-| F-1 | Gateway                | Clear a Gateway whose two copies hold different identities       | Reset of such a Gateway                    | D-5         |
-| F-2 | Repeater               | FR#2 advertises the blank name after its own copy is erased      | Reset of a repeater after a mismatch clear | none        |
-| F-3 | Receiver               | Profile read returns the stored profile, not the active settings | Correct settings on open and save (A-2)    | none        |
-| F-4 | TX, repeater, Receiver | Test vectors                                                     | App tests (A-5)                            | none        |
-| F-4 | Gateway                | Test vector given                                                | App tests (A-7)                            | D-6         |
-| F-5 | Receiver               | True tank level in a status frame during a pump pattern          | Level display (A-4)                        | D-3         |
-| F-6 | Receiver               | Confirm code 3 on a settings write                               | none                                       | none        |
-| F-7 | Receiver               | Confirm the Receiver never sends `mismatch`                      | none                                       | none        |
-| F-8 | Gateway FR             | Factory record: refuse or accept a set                           | Set-up of such units                       | D-7 and D-1 |
-| S-1 | Server                 | `recreate-device/` accepts a serial-only `previous`              | Re-issue (A-1)                             | none        |
-| S-2 | Server                 | Confirm refusal fields                                           | Texts only                                 | none        |
-| S-3 | Server                 | Shared Gateway between tanks                                     | Sharing rule                               | D-8 and D-2 |
+### 1.1 Status by item
 
----
+| ID    | Owner                  | Item                                                                      | Status on `main` 1ad4b07                                                   | Blocks                                          | Decision |
+| ----- | ---------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------- | -------- |
+| F-1   | Gateway                | Clear a Gateway whose two chips hold different identities                 | Open (firmware)                                                            | Reset of such a Gateway                         | D-5      |
+| F-2   | Repeater               | FR#2 keeps advertising its numbered name after its own copy is erased     | Open (firmware)                                                            | Reset of a repeater after a mismatch clear      | none     |
+| F-3   | Receiver               | Profile read returns the stored profile, not the active settings          | Open (firmware)                                                            | Correct settings on open and save (A-2)         | D-4      |
+| F-4   | TX, repeater, Receiver | Test input text for the proofs and checksums                              | Open                                                                       | App vector tests (A-5)                          | none     |
+| F-4   | Gateway                | Test vector                                                               | Done in app tests (PR #93)                                                 | none                                            | D-6      |
+| F-5   | Receiver               | True tank level in a status frame during a pump pattern                   | Open, optional                                                             | Level display (A-4)                             | D-3      |
+| F-6   | Receiver               | Confirm code 3 on a settings write means pump running or stop hold        | Confirm only                                                               | none                                            | none     |
+| F-7   | Receiver               | Confirm the Receiver never sends `mismatch`                               | Confirm only                                                               | none                                            | none     |
+| F-8   | Gateway FR             | Factory record: refuse or accept a set                                    | Open (firmware)                                                            | Set-up of such units                            | D-7, D-1 |
+| F-9   | Gateway                | Send `status` with `src` `none` so the server can raise the clock warning | Open (firmware)                                                            | Clock warning on the tank screen (A-10)         | D-9      |
+| F-10  | Receiver               | Uplink to the server: pump phase, time left, online state                 | Server done, waiting for firmware                                          | "Not reported" and "unknown" on the tank screen | none     |
+| S-1   | Server                 | `recreate-device/` accepts a serial-only `previous`                       | Done in `Backend.zip`: `PreviousDeviceSerializer` takes `sl_no` only       | Re-issue (A-1): app side only now               | none     |
+| S-2   | Server                 | Refusal fields `can_recreate` and `recreate_problem`                      | Names and values confirmed in `Backend.zip`                                | Texts only                                      | none     |
+| S-3   | Server                 | Sharing a Gateway or repeater between tanks                               | Server allows it inside one customer                                       | Sharing note (A-8, done)                        | D-8      |
+| S-4   | Server                 | M-07: `apk/create-child-user/`                                            | Closed: route removed from `Backend.zip`                                   | none                                            | none     |
+| S-5   | Server                 | Replace of a Receiver while its pump runs: 409 `pump_running`             | Done on server; app shows the server message, not yet checked on the bench | Replace flow (A-11)                             | none     |
+| PRD-1 | Product owner          | Run limit range in the spec (F-SITE-5)                                    | Open: spec still says 5–120 min; in use 5–60                               | Spec only                                       | D-10     |
+| APP-1 | App, bench             | Run limit, restart and reconnect on a real Receiver                       | Open: not run on hardware                                                  | Release of the Receiver settings                | none     |
+| APP-3 | App, bench             | Give Life refusal paths on a real device                                  | Open: not run on hardware                                                  | Release of Give Life                            | none     |
+
+### 1.2 Counts
+
+- Firmware: 8 open items (F-1, F-2, F-3, F-5, F-8, F-9, F-10, and the TX, repeater and Receiver vectors in F-4). 2 confirmations (F-6, F-7).
+- Server: no open code items. S-1, S-2 and S-4 are done or confirmed. S-3 and S-5 need a decision or a bench check.
+- App: 5 open code items (A-1, A-2, A-4, A-5, A-11). Bench or decision items: A-9, APP-1, APP-3, A-10.
 
 ## 2. Gateway
 
@@ -41,85 +52,85 @@ Basis: app `main` at `fe04099`. Firmware and server sources are not in this repo
 **Now.** The Gateway has two chips: the ESP32 (NVS copy) and the Gateway FR. Each holds an identity. If they differ, the Gateway is in mismatch.
 
 **Example.**
+
 - ESP32 holds serial `202611GW00000007`.
 - FR holds serial `202611GW00000009`.
-- User presses Reset with `202611GW00000007`. The app sends `$2,config_clear` with that UID and serial. The ESP32 asks the FR to clear; the FR refuses. Answer: `wrong_device`. Nothing is erased.
-- User presses Reset with `202611GW00000009`. The ESP32 refuses at once: `wrong_device`. Nothing is erased.
-- The app now shows "The device holds inconsistent data. Do not switch it off and on: that does not help. Tell the support team."
+- Reset with `202611GW00000007`: the app sends `$2,config_clear` with that UID and serial. The ESP32 asks the FR to clear; the FR refuses. Answer: `wrong_device`. Nothing is erased.
+- Reset with `202611GW00000009`: the ESP32 refuses at once with `wrong_device`. Nothing is erased.
+- The app shows the mismatch text: "The device holds inconsistent data. Do not switch it off and on: that does not help. Tell the support team."
 
 **Options.**
 
-| Option                                                                             | How it works                                                                                                                                                                                   | Pros                                                            | Cons                                                                                                                                                  |
-| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A. Keep as is                                                                      | Support team handles each unit                                                                                                                                                                 | No firmware change. No risk to data                             | Every swapped unit needs a visit. Support load                                                                                                        |
-| B. ESP32 erases its own copy on a matching clear (recommended by the Gateway team) | If the clear names the ESP32's serial, the ESP32 erases its copy and reports `cleared`, even if the FR holds another serial. Two Resets (first serial, then the other) leave the Gateway blank | No new frame. No app change. Works with the existing clear path | Changes the order "FR clears first" in the mismatch case only. Needs a decision (D-5). The FR's leftover identity must be cleared by the second Reset |
-| C. New clear frame that wipes both chips                                           | One command clears both copies whatever they hold                                                                                                                                              | One step for the user. Cleanest result                          | New frame in the firmware and the app. Needs a new protocol version. Longer change and test                                                           |
+| Option                                                                           | How it works                                                                                                                                                                                   | Pros                                                      | Cons                                                                                                                                 |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| A. Keep as is                                                                    | Support team handles each unit                                                                                                                                                                 | No firmware change. No risk to data                       | Each swapped unit needs a visit. Support load                                                                                        |
+| B. ESP32 erases its own copy on a matching clear (Gateway team's recommendation) | If the clear names the ESP32's serial, the ESP32 erases its copy and reports `cleared`, even if the FR holds another serial. Two Resets (first serial, then the other) leave the Gateway blank | No new frame. No app change. Uses the existing clear path | Changes the order "FR clears first" for the mismatch case only. Needs decision D-5. The FR's identity is cleared by the second Reset |
+| C. New clear frame that wipes both chips                                         | One command clears both copies whatever they hold                                                                                                                                              | One step for the user. Cleanest result                    | New frame in firmware and app. New protocol version. Longer change and test                                                          |
 
-**Recommendation.** Option B (Gateway team). Decision D-5 is needed from the project and firmware team.
+**Recommendation.** Option B (Gateway team). Decision D-5 from the project and firmware team.
 
-**App meanwhile.** Shows the mismatch text and tells the user to contact support.
+**App meanwhile.** Shows the mismatch text and says to contact support.
 
----
+### F-4. Gateway test vector (done in the app)
 
-### F-4. Gateway test vector (given)
+**Now.** The Gateway vector is in the app's tests (`test/ble_config_test.dart`, PR #93). The 12-field checksum `39B1D7C1` and the 11-field checksum `03247B67` are asserted. The proof `568CAFD07809C956123029A0` is passed in, because the server computes it.
 
-**Now.** The app has no vector test for the Gateway `$1,config` frame. It has only the standard CRC32C check value (`E3069283`).
-
-**Example.** Given in the Gateway firmware test `gateway_server_fw/test/host/gw_test_idcfg.c`, section 8:
-- Inputs: UID `40000001`, serial `202611GW00000001`, name `SILGW0001`, enc_uid `1B9E97AF`, lic_start `1794421800`, lic_end `1952274599`, flag `1`, set_time `1794458765`.
-- Secret: bytes `01` to `20` (made up, not a device secret).
-- Proof input: `40000001,202611GW00000001,SILGW0001,1794421800,1952274599,1`. Proof `568CAFD07809C956123029A0`.
-- Checksum, 12-field frame: `39B1D7C1` (frame 180 characters).
-- Checksum, 11-field frame: `03247B67` (frame 155 characters).
+**Example.** The 12-field frame is 180 characters and ends `1794458765,568CAFD07809C956123029A0,39B1D7C1#`. The 11-field frame is 155 characters and ends `1794458765,03247B67#`.
 
 **Options.**
 
-| Option                                                                                     | Pros                                                           | Cons                                                                                             |
-| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| A. Use the checksum in app tests (D-6)                                                     | Real check on the frame builder. Uses data that already exists | Covers the checksum only. The proof is server-computed, so the test does not cover it            |
-| B. Use the checksum and the proof, computing the proof in the test with the made-up secret | Covers more of the frame                                       | The test would reproduce a server algorithm in the app code. Risk of two copies that drift apart |
-| C. Wait for real device vectors                                                            | Tests use the real data                                        | Delay. Nothing is tested meanwhile                                                               |
+| Option                                                   | Pros                            | Cons                                                                 |
+| -------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------- |
+| A. Checksums only (current)                              | Real check on the frame builder | The proof is not computed in the app, so a wrong proof is not caught |
+| B. Compute the proof in the test with the made-up secret | Covers more of the frame        | The test would copy a server algorithm. Two copies can drift apart   |
 
-**Recommendation.** Option A now; option C for the TX, repeater and Receiver vectors.
-
-**App meanwhile.** No vector test for any device.
-
----
+**Recommendation.** Option A. It is in place.
 
 ### F-8. Gateway FR factory record
 
 **Now.** The Gateway FR configuration store is older than FR#1 of 22-12. It refuses a set when a factory record (AFID) exists and no configuration record exists (`fr1_config_store.c`, test `test_afid_refuses_set`). FR#1 of 22-12 no longer refuses.
 
 **Example.**
-- A Gateway FR chip has a factory record from production.
-- The app sends the set. The FR refuses. The app shows "The device holds a record the app cannot read or clear. Stop here and tell the support team; do not send it again."
-- No app action can fix this unit.
+
+- A Gateway FR chip carries a factory record from production.
+- The app sends the set. The FR refuses. The app shows: "The device holds a record the app cannot read or clear. Stop here and tell the support team; do not send it again."
+- No app action fixes this unit.
 
 **Not known.** Whether production chips carry a factory record. The FR team and production must answer.
 
 **Options.**
 
-| Option                                                                                  | Pros                                                                               | Cons                                                                             |
-| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| A. Bring the Gateway store in line with FR#1 of 22-12 (recommended by the Gateway team) | Units with a factory record can be set from the app. No service step. Matches FR#1 | Firmware change. Needs a test. Needs a decision on what the factory record means |
-| B. Keep the refusal; service step per unit                                              | No firmware change. Factory record stays protected                                 | Every such unit needs a visit. Support load                                      |
-| C. Mixed: accept only when the record is known to be a test record                      | Keeps protection for real factory records                                          | Needs a way to tell the records apart. More code                                 |
+| Option                                                                        | Pros                                                                 | Cons                                                                             |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| A. Align the Gateway store with FR#1 of 22-12 (Gateway team's recommendation) | Units with a factory record can be set from the app. No service step | Firmware change. Needs a test. Needs a decision on what the factory record means |
+| B. Keep the refusal; service step per unit                                    | No firmware change. Factory record stays protected                   | Each such unit needs a visit                                                     |
+| C. Accept only a known test record                                            | Keeps protection for real factory records                            | Needs a way to tell the records apart. More code                                 |
 
-**Recommendation.** Option A (Gateway team). Decision D-7, and D-1 for the policy.
+**Recommendation.** Option A. Decisions D-7 and D-1.
 
-**App meanwhile.** Shows the support message.
+### F-9. Gateway status for the clock warning (new)
 
----
+**Now.** The server raises the Gateway clock warning only when the Gateway sends `status` with `src` `none`. The Gateway firmware does not send `status` yet (server team's `MOBILE_APP_FIX_LIST.md`, APP-5). The app reads `warningText` from `GET /devices/<uid>` and shows it on the tank screen device row, so the warning cannot appear.
+
+**Example.** A Gateway's clock is 3 hours behind. The server receives no `status` with `src` `none`, so the tank screen shows no warning.
+
+**Options.**
+
+| Option                                                              | Pros                             | Cons                                     |
+| ------------------------------------------------------------------- | -------------------------------- | ---------------------------------------- |
+| A. Gateway sends `status` with `src` `none` when its clock is wrong | The warning works for real units | Firmware change and test                 |
+| B. Server team publishes a test `status` on the broker              | Lets the app be checked now      | Test only. Real units still show nothing |
+| C. Drop the clock warning                                           | No firmware change               | The user is not told about a wrong clock |
+
+**Recommendation.** Option A, with B for a first check. Decision D-9.
 
 ### S-3. Shared Gateway (Gateway side)
 
-**Now.** The Gateway's local Wi-Fi link goes to one Receiver. The internet path serves all tanks.
+**Now.** The Gateway's local Wi-Fi link goes to one Receiver. Tanks that share a Gateway reach the server through the internet path only.
 
-**Example.** Tank A and tank B share Gateway G. Tank A's Receiver gets local readings through G. Tank B's Receiver gets nothing through G locally; tank B gets readings through the server only.
+**Example.** Tank A and tank B share Gateway G. Tank A's Receiver gets local readings through G. Tank B's Receiver gets its readings through the server only.
 
-**Options.** See S-3 (server) in section 4.
-
----
+**Options.** See S-3 (server) in [section 5](#s-3-shared-gateway-server-side).
 
 ## 3. Repeater (FR#2)
 
@@ -128,23 +139,22 @@ Basis: app `main` at `fe04099`. Firmware and server sources are not in this repo
 **Now.** After a mismatch clear, FR#2 has no copy of its own but still advertises `SILRP0001` until it restarts. Its back chip still holds the identity.
 
 **Example.**
-- Repeater with the back chip holding `202611RP00000004`.
-- User runs Reset with the serial `202611RP00000004`. The app clears the mismatch. The repeater is now blank but still advertises `SILRP0001`.
-- Reset scan looks for the blank name `SILRP`. The repeater is not found until it is switched off and on.
+
+- Repeater back chip holds `202611RP00000004`.
+- Reset with serial `202611RP00000004`. The app clears the mismatch. The repeater is blank but advertises `SILRP0001`.
+- The Reset scan looks for the blank name `SILRP`, so the repeater is not found until it is switched off and on.
 
 **Options.**
 
-| Option                                                             | How it works                        | Pros                                 | Cons                                                                  |
-| ------------------------------------------------------------------ | ----------------------------------- | ------------------------------------ | --------------------------------------------------------------------- |
-| A. Restart FR#2 when it erases its own copy                        | Device restarts; advertises `SILRP` | Simple. Matches what the app expects | Restart takes time. Link drops during the restart                     |
-| B. Advertise `SILRP` straight away after erasing                   | No restart needed                   | Immediate. No user action            | Name change needs a code path in `fr2_app.c`, not only the clear path |
-| C. Keep as is; app asks the user to switch the repeater off and on | No firmware change                  | None                                 | Poor user experience. Support load                                    |
+| Option                                               | How it works                           | Pros                                 | Cons                                                           |
+| ---------------------------------------------------- | -------------------------------------- | ------------------------------------ | -------------------------------------------------------------- |
+| A. Restart FR#2 when it erases its own copy          | Device restarts and advertises `SILRP` | Simple. Matches what the app expects | Restart takes time. The link drops                             |
+| B. Advertise `SILRP` straight after erasing          | No restart needed                      | Immediate. No user action            | Needs a name change in `fr2_app.c`, not only in the clear path |
+| C. Keep as is; user switches the repeater off and on | No firmware change                     | None                                 | Poor user experience. Support load                             |
 
 **Recommendation.** Option B or A (repeater team to choose).
 
 **App meanwhile.** Reset lists the blank name too (PR #85). The unit is found only after a restart.
-
----
 
 ## 4. Receiver
 
@@ -153,150 +163,179 @@ Basis: app `main` at `fe04099`. Firmware and server sources are not in this repo
 **Now.** A settings write is stored apart from the site profile (`pumpcfg`). The profile read (characteristic 0004) still returns the old pump mode and pulse.
 
 **Example.**
-- Start-hold is off, pulse 2 s. User turns start-hold on, saves. The Receiver stores start-hold on and pulse 2 s.
-- User reopens the screen. The profile read still shows start-hold off.
-- User changes only the pulse to 5 s and saves. The save writes start-hold off (the shown value) and pulse 5 s. Start-hold is silently switched off.
+
+- Start-hold is off, pulse 2 s. The user turns start-hold on and saves. The Receiver stores start-hold on.
+- The user reopens the screen. The profile read still shows start-hold off.
+- The user changes only the pulse to 5 s and saves. The save writes start-hold off (the shown value) and pulse 5 s. Start-hold is silently switched off.
 
 **Options.**
 
-| Option                                                                              | How it works                                                 | Pros                                                  | Cons                                                                                 |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| A. Profile read returns the active mode and pulse (recommended by the app analysis) | The firmware reports the active settings in the profile read | Fixes the cause. App can show and save correct values | Firmware change. Profile layout or read logic changes                                |
-| B. App remembers what it saved                                                      | App keeps the last saved values per Receiver                 | No firmware change                                    | Wrong after another app or another phone changes the settings. Local state can drift |
-| C. App asks the Receiver for the settings with a separate read                      | A new read command for the active settings                   | Clean. No profile change                              | New command in firmware and app. Protocol change                                     |
-| D. Keep the warning only (current)                                                  | Dialog: "values can be older than the last save"             | No change                                             | The user must notice the warning. Easy to miss                                       |
+| Option                                            | How it works                                       | Pros                                                      | Cons                                                  |
+| ------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------- |
+| A. Profile read returns the active mode and pulse | Firmware reports the active settings               | Fixes the cause. The app can show and save correct values | Firmware change. Profile layout or read logic changes |
+| B. App remembers what it saved                    | App keeps the last saved values per Receiver       | No firmware change                                        | Wrong after another phone changes the settings        |
+| C. Separate read for the active settings          | A new read command                                 | Clean. No profile change                                  | New command in firmware and app                       |
+| D. Keep the warning only (current)                | Dialog says values can be older than the last save | No change                                                 | The user must notice the warning                      |
 
-**Recommendation.** Option A. Until then the app uses option D.
+**Recommendation.** Option A (firmware). Until then, option D in the app, or A-2 option B.
 
-**App meanwhile.** The settings screen notes the values come from the stored profile, and the send dialog says so.
+**App meanwhile.** The settings screen notes that values come from the stored profile; the send dialog says so.
 
----
+### F-5. True tank level during a pump pattern (optional)
 
-### F-5. True tank level during a pump pattern
+**Now.** The status frame gives relay outputs after the pump pattern is applied (`publish_status`). The app derives the level from them (`lib/ble/rx_frames.dart`, `RxStatus.level`), so the value is wrong during a pattern.
 
-**Now.** The status frame gives relay outputs after the pump pattern is applied (`app_main.c`, `publish_status`). The app derives the level from those relays (`lib/ble/rx_frames.dart`, `RxStatus.level`), so the value is wrong during a pattern.
-
-**Example.**
-- Tank at 50 %. User presses STOP. The Receiver starts the stop hold and forces all four level relays on.
-- The app derives 100 % from the relays. The screen would show 100 % for the whole hold.
+**Example.** Tank at 50 %. The user presses STOP. The Receiver starts the stop hold and forces all four level relays on. The app derives 100 % for the whole hold.
 
 **Options.**
 
-| Option                                               | How it works                                             | Pros                                     | Cons                                            |
-| ---------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------- |
-| A. New status frame version with the true level      | Firmware adds a level field                              | Correct level always. Simple for the app | Firmware and app change. Frame version handling |
-| B. Keep the level hidden during a run (current, D-3) | App hides the level when the pump is running or stopping | No change. Never shows a wrong value     | No level during a run; user cannot see the tank |
-| C. App estimates the level from history              | Uses the last reading before the pump started            | No firmware change                       | Estimate can be wrong. Misleading               |
+| Option                                          | How it works                                     | Pros                      | Cons                                            |
+| ----------------------------------------------- | ------------------------------------------------ | ------------------------- | ----------------------------------------------- |
+| A. New status frame version with the true level | Firmware adds a level field                      | Correct level always      | Firmware and app change. Frame version handling |
+| B. Hide the level during a run (current, D-3)   | App hides the level while the pump runs or stops | Never shows a wrong value | No level during a run                           |
+| C. Estimate from history                        | Uses the last reading before the pump started    | No firmware change        | Estimate can be wrong. Misleading               |
 
-**Recommendation.** Option A for the real fix. Option B until then (D-3).
-
-**App meanwhile.** Option B.
-
----
+**Recommendation.** Option A for the real fix; option B until then.
 
 ### F-6, F-7. Confirmations
 
-- **F-6, code 3 on a settings write.** Confirm: BUSY means the pump is not idle, including stop hold. Pros of confirming: the app text is then right. Cons: none. App text: "The Receiver is busy: the pump is running or in stop hold. Try again shortly."
-- **F-7, `mismatch` from the Receiver.** Confirm: the Receiver never sends `mismatch`. Pros: the app's Receiver mismatch handling is not needed for the Receiver. Cons: none.
+- **F-6, code 3 on a settings write.** Confirm that BUSY means the pump is not idle, including stop hold. Pros: the app text is correct. Cons: none. App text: "The Receiver is busy: the pump is running or in stop hold. Try again shortly." (done, PR #85).
+- **F-7, `mismatch` from the Receiver.** Confirm that the Receiver never sends `mismatch`. Pros: the app's Receiver handling is simpler. Cons: none.
 
----
+### F-10. Receiver uplink to the server (firmware)
+
+**Now.** The server sets `reporting` to `true`, and reports the pump phase, only after the Receiver's own status reaches it. Until then the server returns `online` `false`, `lastSeen` `null` and phase `UNKNOWN` (`docs/MISMATCH_REPORT.md`, S-3 and S-4, from `Backend.zip` of 23-12). The server side is done.
+
+**Example.** A Receiver with a running pump. The tank screen shows "Not reported" for the pump phase and "unknown" for online, although the pump runs.
+
+**Options.**
+
+| Option                                                           | Pros                                 | Cons                               |
+| ---------------------------------------------------------------- | ------------------------------------ | ---------------------------------- |
+| A. Receiver firmware connects and sends its status to the server | The tank screen shows the real state | Firmware change in the uplink path |
+| B. Keep "Not reported" until then (current)                      | No change                            | The user sees no state             |
+
+**Recommendation.** Option A. The server is ready.
 
 ### F-4. Receiver and TX, repeater test vectors
 
-**Needed.** The input text for these values:
+**Needed.** Input text that produces these values:
+
 - Receiver proof `1A1D325720EA6ABFBF42DE65`, 12-field checksum `8733E157`.
 - TX proof `AEAF391818994B95904F1FC4`, 12-field checksum `F45C8050`.
 - Repeater proof `F72AF80DB33F0C86C0C81C7C`, 12-field checksum `625193D9`.
 
 **Options.**
 
-| Option                                                        | Pros                                                      | Cons                                                     |
-| ------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------- |
-| A. Teams give the input text                                  | Real vector tests. Catches drift between app and firmware | Teams must produce the text                              |
-| B. App team reconstructs the input text from the frame format | No team work                                              | Guesses can be wrong. A passing test would prove nothing |
+| Option                                              | Pros                                                      | Cons                                                     |
+| --------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------- |
+| A. Teams give the input text                        | Real vector tests. Catches drift between app and firmware | Teams must produce the text                              |
+| B. App team rebuilds the input text from the format | No team work                                              | Guesses can be wrong. A passing test would prove nothing |
 
 **Recommendation.** Option A.
 
----
-
 ## 5. Server
 
-### S-1. Re-issue with a serial-only `previous`
+### S-1. Re-issue with a serial-only `previous` (done on the server)
 
-**Now.** `recreate-device/` takes `previous` as the full device as read over Bluetooth (`docs/API.md`, line 223). A device that is not configurable has no secret, enc_uid or proof, so the app cannot build that object. The app sends no `previous` on re-issue.
+**Now.** `Backend.zip` accepts `previous` with `sl_no` only. `PreviousDeviceSerializer` (`apps/apk/views/apk/production/device.py`, line 440) takes only the serial number. `previous` is a required field of `RecreateDeviceSerializer`, so the app must send it.
 
 **Example.**
-- A Gateway is not configurable (its record must be re-issued). Its serial is `202611GW00000003`.
-- Production taps "Re-issue in Give Life". The app opens Give Life with no serial. A blank unit gets an unrelated new number. The customer stays on the old device.
+
+- A Gateway with serial `202611GW00000003` is not configurable (no secret, enc_uid or proof).
+- Production taps "Re-issue" in Give Life. The app today opens Give Life with no old serial and sends no `previous`.
+- Once the app sends `"previous": {"sl_no": "202611GW00000003"}`, the server recreates the number for that device. Without it, the server answers 400.
 
 **Options.**
 
-| Option                                                                                                                  | How it works                               | Pros                         | Cons                                                                      |
-| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ---------------------------- | ------------------------------------------------------------------------- |
-| A. Accept `previous` with the serial only, for a non-configurable device (Gateway team: already accepted; not verified) | App sends `{"sl_no": "202611GW00000003"}`  | Small change. Fixes the bug  | Server must keep the refusal for a replaced device                        |
-| B. Server returns the previous device fields from `device-details/`                                                     | App fetches the full object, then sends it | Matches the current contract | Server must return secrets for a non-configurable device: a security risk |
-| C. Re-issue refused in the app; production uses Reset then Give Life                                                    | App shows "Reset first, then Give Life"    | No server change             | Two steps for production. Does not match the re-issue flow                |
+| Option                                                                             | How it works                           | Pros                                                              | Cons                             |
+| ---------------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------- | -------------------------------- |
+| A. App sends `previous` with `sl_no` (current server)                              | App passes the old serial to Give Life | Fixes the bug with no server change                               | App change (A-1)                 |
+| B. Server returns the full device from `device-details/` and the app sends it back | Matches the old contract               | Secrets would reach the app for a device that is not configurable | Security risk. Not advised       |
+| C. Hide re-issue in the app; use Reset then Give Life                              | No server or app change for this path  | Two steps for production                                          | Does not match the re-issue flow |
 
-**Recommendation.** Option A. Option B is not advised: it sends secrets to the app for a device that is not configurable.
+**Recommendation.** Option A. Option B is not advised.
 
-**App meanwhile.** Re-issue opens Give Life with no serial (`device_service_screen.dart`, about line 602). Option C is possible in the app now.
+**App meanwhile.** Re-issue opens Give Life with no serial (`device_service_screen.dart`, about line 602). Option C is possible until A-1 is done.
 
----
+### S-2. Refusal fields (confirmed)
 
-### S-2. Refusal fields
+**Now.** `Backend.zip` returns `can_recreate` and `recreate_problem` (`device_assigned`, `device_on_tank`) on `device-details/`. The app's texts say a device on a customer or dealer cannot be reset or get a new number from the app, and a device on a tank must be removed from it first.
 
-**Now.** The app says a device on a customer or dealer cannot be reset or get a new number from the app, and a device on a tank must be removed from it first.
+**Example.** Production taps Reset on a transmitter that belongs to a customer. The server refuses with `device_assigned`. The app shows "This device belongs to a customer or dealer and cannot be reset from the app."
 
-**Example.**
-- Production taps Reset on a transmitter that belongs to a customer. The app shows "This device belongs to a customer or dealer and cannot be reset from the app." The server refuses with `recreate_problem` `device_assigned`.
+**Options.** Keep the texts (done). Change them only if the rule changes.
 
-**Options.**
-
-| Option                                                                      | Pros                      | Cons                                              |
-| --------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------- |
-| A. Confirm the server meanings (Gateway team says they match; not verified) | No change                 | None                                              |
-| B. Change the texts if the server rule differs                              | Texts match the real rule | Texts must be updated again if the server changes |
-
-**Recommendation.** Option A once the server team confirms. Server document is not in the repo.
-
----
+**Recommendation.** Keep. No action.
 
 ### S-3. Shared Gateway (server side)
 
-**Now.** `share-device` (`docs/API.md`, line 551) allows a Gateway to be used by a second tank. The app offers it (`lib/data/customers.dart`, about line 208).
+**Now.** `share-device` (`POST sites/{id}/devices` with `uid`) allows a Gateway or repeater to be used by a second tank. The server text says "Gateways and repeaters can still be shared between sites of one customer." The app offers it (`lib/data/customers.dart`, `shareableFor`, about line 208).
 
-**Example.** Tank A uses Gateway G. Customer taps "Add tank" and shares G with tank B. Tank B's Receiver then depends on the server for readings, not on the local link.
+**Example.** Tank A uses Gateway G. The customer adds tank B and shares G. Tank B's Receiver gets its readings through the server only.
 
 **Options.**
 
-| Option                                                                                   | How it works                          | Pros                                        | Cons                                                                                         |
-| ---------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| A. Keep sharing; app note tells the user (Gateway team recommendation; D-8)              | Note on the site screen               | Customers keep the option. No server change | Customer must understand the note. Readings for tank B are slower and depend on the internet |
-| B. Server refuses a Gateway already used by another tank (S-3 in the server team's view) | `share-device` returns 409            | Clear rule. No surprise for the customer    | Customers cannot share a Gateway. Some installations need it                                 |
-| C. Firmware supports sharing over the local link                                         | Gateway serves more than one Receiver | Best result for the customer                | Large firmware change. Not planned                                                           |
+| Option                                                                            | How it works                          | Pros                                        | Cons                                                                        |
+| --------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------- |
+| A. Keep sharing; app note tells the user (current; Gateway team's recommendation) | Note on the site screen (done, A-8)   | Customers keep the option. No server change | The customer must read the note. Readings for tank B depend on the internet |
+| B. Refuse a Gateway already used by another tank                                  | `share-device` returns 409            | Clear rule                                  | Customers cannot share. Some installations need it                          |
+| C. Firmware supports sharing over the local link                                  | Gateway serves more than one Receiver | Best result for the customer                | Large firmware change. Not planned                                          |
 
-**Recommendation.** Option A (Gateway team). Decision D-8 and D-2.
+**Recommendation.** Option A. Decision D-8 (project).
 
----
+### S-4. M-07 closed
+
+**Now.** `apk/create-child-user/` is gone from `Backend.zip`. The app never called it. The app adds family members with `POST customers/{id}/users`, which enforces the slot count.
+
+**Action.** None on the server or in the app. Recorded in `DEVELOPER_HANDOFF.md` (closed).
+
+### S-5. Replace of a Receiver while its pump runs
+
+**Now.** The server refuses a replace of a Receiver whose pump is running with 409 `pump_running` (`apps/data_api/customers.py`, line 308). The app passes the server's message on.
+
+**Example.** The pump is running. The user taps "Replace" on the Receiver. The server returns 409 `pump_running`. The message the user should see: "Stop the pump first."
+
+**Options.**
+
+| Option                                                    | Pros                               | Cons                                                        |
+| --------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------- |
+| A. Show the server's message (current)                    | No duplicate text                  | The app must show the message. Not yet checked on the bench |
+| B. App checks the pump state first and shows its own text | The user is warned before the call | A second source of truth. Can lag behind the server         |
+
+**Recommendation.** Option A. Check on the bench (A-11).
+
+### PRD-1. Run limit range in the spec
+
+**Now.** `docs/SRS.md` F-SITE-5 still says 5–120 min; the change is pending the product owner. The Receiver holds at most 60 min; the server and the app use 5–60.
+
+**Example.** A user types 90 min. The app refuses ("Pump run limit must be 5–60 minutes."). The spec says 120 is allowed.
+
+**Options.**
+
+| Option                                                 | Pros                    | Cons                                             |
+| ------------------------------------------------------ | ----------------------- | ------------------------------------------------ |
+| A. Product owner sets 5–60 in the spec                 | Spec matches the device | The product owner must decide                    |
+| B. Keep 5–120 in the spec and raise the Receiver limit | Spec unchanged          | Firmware change. Receiver holds at most 60 today |
+
+**Recommendation.** Option A. The app developer should not edit the spec (server team's note).
 
 ## 6. App
 
-### A-1. Re-issue passes no old serial
+### A-1. Re-issue sends no old serial (unblocked by S-1)
 
-**Blocked by:** S-1.
+**Now.** Re-issue opens Give Life with no serial, so no `previous` is sent. The server (S-1) now accepts `previous` with `sl_no` only.
 
-**Example.** After S-1 is live, re-issue passes the serial to Give Life. Give Life sends `previous` with the serial. The server recreates the number for the same device. The customer keeps the device.
+**Example.** After the fix, a Gateway that is not configurable is re-issued under a new number with its owner and tank places kept. Without the fix, the blank unit gets an unrelated new number and the customer stays on the old one.
 
 **Options.**
 
-| Option                                                   | Pros                    | Cons                           |
-| -------------------------------------------------------- | ----------------------- | ------------------------------ |
-| A. Pass the serial and send it as `previous` (after S-1) | Fixes the bug           | Depends on the server          |
-| B. Hide the re-issue button until S-1                    | No wrong number is made | Feature missing for production |
+| Option                                                       | Pros                                    | Cons                                                                   |
+| ------------------------------------------------------------ | --------------------------------------- | ---------------------------------------------------------------------- |
+| A. Pass the serial to Give Life and send `previous: {sl_no}` | Fixes the bug. Uses the server as it is | App change in `device_service_screen.dart` and `give_life_screen.dart` |
+| B. Hide re-issue until A is done                             | No wrong number is made                 | Feature missing for production                                         |
 
-**Recommendation.** Option B now; option A after S-1.
-
----
+**Recommendation.** Option A now. Option B only if A cannot be released in time.
 
 ### A-2. Settings save sends profile-read values
 
@@ -306,15 +345,13 @@ Basis: app `main` at `fe04099`. Firmware and server sources are not in this repo
 
 **Options.**
 
-| Option                                                         | Pros                                                  | Cons                                                                                   |
-| -------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| A. Keep the send dialog (D-4)                                  | No change. The user can see the values before sending | The user may not notice the old values                                                 |
-| B. Send only the fields the user changed                       | Unchanged fields are not written. Avoids the revert   | The app needs to track changes per field. Other fields may still be stale in the write |
-| C. Block save until the user reads the values with a check box | Forces attention                                      | Slower. Annoying for trained users                                                     |
+| Option                                           | Pros                                                    | Cons                                                                 |
+| ------------------------------------------------ | ------------------------------------------------------- | -------------------------------------------------------------------- |
+| A. Keep the send dialog (D-4)                    | No change. The user sees the values                     | The user may not notice the old values                               |
+| B. Send only the fields the user changed         | Untouched fields are not written, so they cannot revert | The app must track changes per field. The write format must allow it |
+| C. Block save until the user confirms each value | Forces attention                                        | Slower. Annoying for trained users                                   |
 
-**Recommendation.** Option B, if the app team agrees and the send path can carry it. Not yet checked against the write code. Option A is the current state.
-
----
+**Recommendation.** Option B if the write format allows it; check against the write code first. Option A is the current state.
 
 ### A-4. Level hidden during a run
 
@@ -322,78 +359,121 @@ Basis: app `main` at `fe04099`. Firmware and server sources are not in this repo
 
 **Options.**
 
-| Option                        | Pros                      | Cons                                                                         |
-| ----------------------------- | ------------------------- | ---------------------------------------------------------------------------- |
-| A. Keep hidden (D-3, current) | Never shows a wrong value | No level during a run                                                        |
-| B. Show it when not stopping  | Level shown more often    | Level is wrong during a pattern, which is the case the hide protects against |
+| Option                        | Pros                      | Cons                                                       |
+| ----------------------------- | ------------------------- | ---------------------------------------------------------- |
+| A. Keep hidden (D-3, current) | Never shows a wrong value | No level during a run                                      |
+| B. Show it when not stopping  | Level shown more often    | Wrong during a pattern, the case the hide protects against |
 
 **Recommendation.** Option A until F-5.
 
----
-
 ### A-5. Vector tests for TX, repeater and Receiver
 
-**Blocked by:** F-4.
+**Blocked by:** F-4 (input text).
 
-**Example.** Once given, `test/ble_config_test.dart` asserts the 12-field checksum `8733E157` for a Receiver frame built from the given input.
+**Example.** Once the Receiver text is given, `test/ble_config_test.dart` asserts the 12-field checksum `8733E157` for the Receiver frame built from it.
 
-**Options.** Wait for F-4 (A) or skip vectors (no option).
+**Options.** Wait for F-4, option A. No other option gives a real test.
 
----
+### A-7. Gateway checksum tests (done, PR #93)
 
-### A-7. Gateway checksum in app tests (done, PR #93)
-
-**Needs:** D-6.
-
-**Example.** Build the 11-field frame with `configSetFrame` (`lib/ble/config_frames.dart`) from the vector inputs; assert the checksum `03247B67`. Build the 12-field frame; assert `39B1D7C1`.
-
-**Options.** See F-4 (Gateway).
-
----
+Done. See F-4 (Gateway).
 
 ### A-8. Shared Gateway note (done, PR #93)
 
-**Needs:** D-8.
+Done: "A tank that shares a Gateway gets its readings through the server only, not through the Gateway." (`lib/features/customers/site_config_screen.dart`). See S-3.
 
-**Example.** On the site screen (`lib/features/customers/site_config_screen.dart`, about line 623), add: "The second tank gets its readings through the server only, not through the Gateway's local link."
+### A-9. Bench checks for PRs #84 and #85
+
+**Example.**
+
+- START during stop hold and at a full tank: the Receiver's answer is shown, not a disabled button.
+- Restart during a pump run: "The Receiver is busy: the pump is running or in stop hold. Restart when it is idle."
+- Settings write during stop hold: "The Receiver is busy: the pump is running or in stop hold. Try again shortly."
+- Reset a repeater that lost its own copy: it is listed by its blank name and cleared only after its mismatch.
+- Give Life with a pending report: Back is blocked until the report is sent.
+
+**Options.** Run on a bench Receiver and a production phone. A bench run is the only proof for these texts.
+
+### APP-1. Bench test: run limit, restart and reconnect (server team's list)
+
+**Now.** Not run on hardware. The steps are in the server team's `MOBILE_APP_FIX_LIST.md`.
+
+**Example (steps from that list).**
+
+1. Set the site limit to 30 min and write it. Expect "Stored on the receiver", command `0x10`, result 0.
+2. Read the profile again. Expect the old value and byte [1] = 1 (restart needed).
+3. Tap "Restart receiver now". Expect result OK, then the link drops, then a reconnect.
+4. After the reconnect, read the profile. Expect the new limit 30 and byte [1] = 0.
+5. Start a run, then tap restart. Expect the busy text and result 3; no restart.
+6. Stop the pump and tap restart at once (stop hold). Expect the busy text and result 3.
+7. Write the same limit as the active one. Expect a stored result; byte [1] = 1 (the server raises the generation on every write).
+8. Write with the Receiver far away. Expect "No answer ... may have been saved: read the receiver again".
+
+**Options.** Run all eight steps, or steps 1 to 5 for a first pass.
+
+**Recommendation.** Run all eight before release. Report any difference from "Expect" to the server team with the screen text and the `AQRA` result bytes.
+
+### APP-3. Bench test: Give Life refusal paths
+
+**Example.**
+
+- A device assigned to a site shows the refusal and is not cleared.
+- A device linked to a tank shows its refusal.
+- A free device is cleared and re-issued normally.
+
+**Options.** Run on a bench device with real server data. Model tests exist; they are not enough.
+
+### A-10. Gateway clock warning (decision, APP-5)
+
+**Now.** The app reads `warningText` and shows it on the tank screen device row. The server team recommends not adding a `gateway-command` screen, and says the handoff item APP-2 can be closed.
 
 **Options.**
 
-| Option                           | Pros                 | Cons                                        |
-| -------------------------------- | -------------------- | ------------------------------------------- |
-| A. Add the note                  | Customer is informed | Text only                                   |
-| B. Also block sharing in the app | Clear rule           | Overrides the Gateway team's recommendation |
+| Option                                                              | Pros                           | Cons                                    |
+| ------------------------------------------------------------------- | ------------------------------ | --------------------------------------- |
+| A. Close APP-2; keep the device-row warning (server recommendation) | No new screen                  | The warning shows only once F-9 is done |
+| B. Add a gateway-command screen                                     | Warning shown in another place | Server says it is not needed. More code |
 
-**Recommendation.** Option A.
+**Recommendation.** Option A. Decision D-9 covers F-9.
 
----
+### A-11. Replace shows the server's pump message (new)
 
-### A-9. Manual checks for PRs #84 and #85
+**Now.** The server answers 409 `pump_running` on a Receiver replace (S-5). The app shows the server's message. The path has not been checked on the bench.
 
-**Example.** On a Receiver: START during stop hold. Expect the Receiver's answer, not a disabled button. On a production phone: Reset a repeater that lost its own copy. Expect it listed by the blank name, and cleared only after its mismatch.
+**Example.** The pump is running. The user taps Replace. Expected message: "Stop the pump first."
 
-**Options.** Run the checks on a bench device, or on a production phone with a real Receiver.
+**Options.** Check on the bench. If the message is not shown, add a line in the replace path that shows the server's `message` field.
 
----
+**Recommendation.** Check first (A-9 bench session).
 
 ## 7. Decisions
 
-| #   | Decision                  | Options                           | Recommendation                | Who                    |
-| --- | ------------------------- | --------------------------------- | ----------------------------- | ---------------------- |
-| D-1 | Factory record policy     | Set it / service step / mixed     | Set it (Gateway team)         | Project, firmware team |
-| D-2 | Shared Gateway            | Refuse / firmware supports it     | Keep sharing with a note      | Project, server team   |
-| D-3 | Level during a run        | Hide / show when not stopping     | Hide until F-5                | Project, app team      |
-| D-4 | Send dialog               | Enough / add per-field send       | Per-field send (A-2 option B) | Project, app team      |
-| D-5 | Gateway matching clear    | Erase own copy / new frame / keep | Erase own copy (Gateway team) | Project, firmware team |
-| D-6 | Gateway checksum in tests | Use / wait                        | Use now                       | App team               |
-| D-7 | Gateway FR store          | Align with FR#1 / keep refusal    | Align (Gateway team)          | Project, firmware team |
-| D-8 | Shared Gateway note       | Keep sharing with note / refuse   | Keep with note (Gateway team) | Project, app team      |
+| #    | Decision                             | Options                                  | Recommendation                                                 | Who                    |
+| ---- | ------------------------------------ | ---------------------------------------- | -------------------------------------------------------------- | ---------------------- |
+| D-1  | Factory record policy                | Set it / service step / mixed            | Set it (Gateway team)                                          | Project, firmware team |
+| D-2  | Shared Gateway                       | Refuse / firmware supports it            | Keep sharing with a note (current server allows it)            | Project, server team   |
+| D-3  | Level during a run                   | Hide / show when not stopping            | Hide until F-5                                                 | Project, app team      |
+| D-4  | Settings send                        | Send dialog only / per-field send        | Per-field send (A-2 option B), after checking the write format | Project, app team      |
+| D-5  | Gateway matching clear               | Erase own copy / new frame / keep        | Erase own copy (Gateway team)                                  | Project, firmware team |
+| D-6  | Gateway checksum in tests            | Checksums only / compute proof           | Checksums only (done)                                          | App team               |
+| D-7  | Gateway FR store                     | Align with FR#1 / keep refusal           | Align (Gateway team)                                           | Project, firmware team |
+| D-8  | Shared Gateway                       | Keep sharing with note / refuse          | Keep with note                                                 | Project, app team      |
+| D-9  | Gateway status for the clock warning | Firmware sends status / test only / drop | Firmware sends status (F-9)                                    | Project, firmware team |
+| D-10 | Run limit range in the spec          | 5–60 / raise the Receiver limit          | 5–60 (PRD-1)                                                   | Product owner          |
 
----
+## 8. Next steps (order of work)
 
-## 8. Not verified
+1. APP-1 and APP-3 bench session, with A-9 and A-11 on the same bench.
+2. A-1 (re-issue sends `previous: {sl_no}`): unblocked by S-1; app change only.
+3. A-10: close the handoff APP-2 item; keep the device-row warning.
+4. F-4 vector inputs from the TX, repeater and Receiver teams; then A-5.
+5. Firmware decisions D-5, D-7 and D-9; firmware work F-1, F-2, F-3, F-5, F-8, F-9, F-10.
+6. PRD-1 to the product owner (D-10).
 
-- Firmware and server sources are not in this repo.
-- `GATEWAY CHECK - SERVER SIDE 24-12-2026 (2).md` is not in the Desktop folder. S-1 and S-2 are unverified.
-- Gateway team's statements are their own; the app team has not tested them on a board.
-- No device tests were run.
+## 9. Not verified
+
+- Firmware sources are not in this repo. All firmware statements are the teams' own documents.
+- `GATEWAY CHECK - SERVER SIDE 24-12-2026 (2).md` is not in the Desktop folder. Server claims in the Gateway answers were checked only against `Backend.zip`.
+- The server's `previous` handling was read in source; it was not run against a live server.
+- The app's use of the 409 `pump_running` message (A-11) was not checked on the bench.
+- No device tests were run for this report.
