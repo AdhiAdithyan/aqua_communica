@@ -2,7 +2,7 @@
 
 What the Gateway, repeater, Receiver, TX and server teams must do before the app can fix the open items in [APP_FIXES.md](APP_FIXES.md). Each request says what the app sees now, what is needed, and what the app does in the meantime.
 
-Basis: app `main` at `5172c40` (app code unchanged since `fe04099`). The firmware and server sources are not in this repo. Where a team's answer is taken from its own document, the request says so.
+Basis: app `main` at `c7ac29e` (app code changed by PR #99 since `fe04099`). The firmware and server sources are not in this repo. Where a team's answer is taken from its own document, the request says so.
 
 ## Summary
 
@@ -109,7 +109,7 @@ Basis: app `main` at `5172c40` (app code unchanged since `fe04099`). The firmwar
 - **Now:** `recreate-device/` takes `previous` with `sl_no` only (`apps/apk/views/apk/production/device.py`, line 440). The app sends no `previous` on re-issue yet (A-1).
 - **Done on the server:** serial-only `previous` accepted; a replaced device refused; a repeated call is safe (`previous` may already be gone).
 - **Checked:** in `Backend.zip` (24-12-2026), source only, not run.
-- **App:** re-issue opens Give Life with no old serial (`lib/features/devices/device_service_screen.dart`, about line 602). Fix in A-1: send `previous: {sl_no}`.
+- **App:** done (PR #99): re-issue passes the old serial and sends `previous: {sl_no}`.
 
 ### S-2. Refusal fields
 - **Now:** the app says a device on a customer or dealer cannot be reset or get a new number from the app, and a device on a tank must be removed from it first (`lib/ble/device_activation.dart` 190-192, `lib/features/devices/device_service_screen.dart` 158-159).

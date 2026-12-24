@@ -1,6 +1,6 @@
 # Open issues: firmware, server and app
 
-What is still open between the app, the firmware and the server, what each side must do, and what the app team can still fix on its own. Source status is against `main` at `5172c40` (app code unchanged since `fe04099`) (PRs #84, #85, #88 and #93 merged; PR #86 added the mismatch reports under `docs/mismatch-reports/`; PR #87 added this document). Firmware and server sources are not in this repo, so their claims are marked **not verified** where they could not be checked here.
+What is still open between the app, the firmware and the server, what each side must do, and what the app team can still fix on its own. Source status is against `main` at `c7ac29e` (app code changed by PR #99 since `fe04099`) (PRs #84, #85, #88 and #93 merged; PR #86 added the mismatch reports under `docs/mismatch-reports/`; PR #87 added this document). Firmware and server sources are not in this repo, so their claims are marked **not verified** where they could not be checked here.
 
 ## 1. Summary
 
@@ -144,6 +144,6 @@ New decisions:
 
 - Firmware sources are not in this repo. `Backend.zip` (24-12-2026) was read from a scratch copy and is not kept here. Firmware and server claims come from the reports in `docs/mismatch-reports/` and from `Backend.zip`.
 - No device tests were run.
-- Source line numbers are against `fe04099`. Re-check them after the next change.
+- Source line numbers are against `c7ac29e`. Re-check them after the next change.
 
 Related: `docs/mismatch-reports/` (the three reports this document comes from), `docs/BACKEND_MISMATCHES.md`, `docs/API.md`.

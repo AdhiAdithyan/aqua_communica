@@ -1,6 +1,6 @@
 # aqua_communica_4.zip against the Receiver firmware (24-12-2026)
 
-> Status note (checked again 24-12-2026): checked against `main` at `5172c40`. The status in the update section at the end is current. Owners and open decisions: see `docs/OPEN_ISSUES.md`.
+> Status note (checked again 24-12-2026): checked against `main` at `c7ac29e`. The status in the update section at the end is current. Owners and open decisions: see `docs/OPEN_ISSUES.md`.
 
 From: Receiver firmware. To: APK team.
 Compared: `aqua_communica_4.zip` (24-12-2026 10:48, 914,510,710 bytes) against the Receiver source of 22-12-2026 (version 1.2.1) and against `aqua_communica_3.zip` (23-12 17:58), which I compared yesterday.
@@ -46,7 +46,7 @@ Checked against app `main` at `35a7eaf` (PRs #84 to #94 merged). Firmware and se
 | Item                             | Status                                                                                                                               | Firmware or server needed                                                                                        |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | C-1 refusal texts                | Done: `device_service_screen.dart:158-159`, `device_activation.dart:190-192`                                                         | Server: confirmed in `Backend.zip`.                                                                              |
-| C-2 re-issue, old serial         | Open: `device_service_screen.dart:602` opens `GiveLifeScreen()` with no `previous`                                                   | Done on the server (`Backend.zip`): `recreate-device/` accepts `previous` as a serial-only object                |
+| C-2 re-issue, old serial         | Done (PR #99): re-issue passes the old serial and sends `previous: {sl_no}`                                                          | Server: done (`Backend.zip`)                                                                                     |
 | C-3 lost report                  | Done (PR #85): `give_life_screen.dart:486` blocks Back while the report is pending                                                   | None                                                                                                             |
 | C-4 blank-name repeater on Reset | Done (PR #85): `_blankName`, `device_service_screen.dart:188` and `206-207`                                                          | Firmware: see C-8                                                                                                |
 | C-5 settings revert              | Partly: `receiver_config_screen.dart:145` warns that the values can be old                                                           | Firmware: profile read returns the active pump mode and pulse                                                    |
