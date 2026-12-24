@@ -611,7 +611,7 @@ The app runs the check first (`check-device-serial/`, then the Bluetooth step) b
 | `pincode`         | body   | string | yes      | 6 digits                                                            |
 | `gst_number`      | body   | string | no       | Omitted when empty                                                  |
 
-No password is sent: the server creates one and emails it. The server should make it temporary, so the new owner must choose a new one at first sign-in, because email is not private.
+No password is sent: the server creates one and emails it. The server should make it temporary, so the new owner must choose a new one at first sign-in, because email is not private. Customers sign in with email and OTP only (the app sends no password, PR #109), so the app does not use this password until D-12 is decided.
 
 **204.** **400:** the email already has an account (field error on `email`), or the customer has no sites. Nothing moves on any error.
 

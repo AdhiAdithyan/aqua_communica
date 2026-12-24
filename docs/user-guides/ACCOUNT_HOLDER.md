@@ -3,7 +3,7 @@
 For the customer who owns the AQUA account (role `parent_user`). You can see your tanks, start and stop the pump, and manage your sites, devices, settings and family members.
 
 ## 1. Create your account and sign in
-**New customer:** open **AQUA COMMUNICA**, tap **New customer? Create account**, fill in every field (the GST number is optional) and tap **Create account**. Then sign in with that email and password:
+**New customer:** open **AQUA COMMUNICA**, tap **New customer? Create account**, fill in every field (the GST number is optional) and tap **Create account**. Then sign in with that email and the code sent to it:
 
 1. Open **AQUA COMMUNICA**.
 2. Enter your email, then tap **Continue & send OTP**.
@@ -87,7 +87,7 @@ The internet is needed: the server signs every change.
 ## 6. Family members
 Family members can see your account and start or stop the pump. They cannot change anything else.
 
-- **Add**: **Home** → **Add family member** → first name, last name (optional) and email address → **Add**. They get an email to set their password, then sign in to AQUA COMMUNICA with the OTP like you.
+- **Add**: **Home** → **Add family member** → first name, last name (optional) and email address → **Add**. They sign in to AQUA COMMUNICA with their email address and the 4-digit code, like you.
 - **Remove**: the remove-person icon next to their name (tooltip "Remove <name>") → **Remove**.
 
 ### Transfer ownership

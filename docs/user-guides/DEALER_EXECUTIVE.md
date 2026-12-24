@@ -69,7 +69,7 @@ The screen also shows the limit the Receiver holds now.
 **Open live tank**: the level should show within a few minutes. Try **Start pump** and **Stop pump** with the customer.
 
 ### 4.6 Family members
-Customer page → **Add family member** → first name, last name (optional), email address → **Add**. The person gets an email to set a password. Remove with the remove-person icon next to their name. The account holder cannot be removed.
+Customer page → **Add family member** → first name, last name (optional), email address → **Add**. The person signs in with their email address and the code sent to it. Remove with the remove-person icon next to their name. The account holder cannot be removed.
 
 ## 5. Day to day
 - **Alerts**: open alerts first; **Ack** with a note when you have handled one.

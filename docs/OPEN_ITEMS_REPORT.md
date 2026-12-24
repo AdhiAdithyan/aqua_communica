@@ -56,7 +56,7 @@ A detailed report on every open item between the app, the firmware and the serve
 | S-6      | Server                 | `check-device-serial` roles for staff                                     | Live check pending                                                         | Staff device assign                             | none     |
 | S-7      | Mail domain owner      | Sign-in codes and passwords not arriving                                  | Open, outside app                                                          | Customer sign-in                                | none     |
 | A-12     | App                    | Child user can reach the Ack button                                       | Done (D-11 = no; `alerts_screen.dart` canAck)                              | Ack for family members                          | D-11     |
-| A-13     | App                    | Password change at first sign-in                                          | Open                                                                       | First sign-in                                   | D-12     |
+| A-13     | App                    | Password change at first sign-in                                          | Open (not needed for customer sign-in, PR #109)                            | First sign-in                                   | D-12     |
 
 ### 1.2 Counts
 

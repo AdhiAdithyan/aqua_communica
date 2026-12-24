@@ -74,7 +74,7 @@ What the app team must fix, what is already done, and what waits for another tea
 
 ### A-13. Password change at first sign-in
 
-- **Now:** not built. A new owner or family member gets an emailed password (audit 24-12).
+- **Now:** not built. Customers sign in with email and OTP only (PR #109), so this applies only if D-12 keeps the emailed password. A new owner or family member gets an emailed password (audit 24-12).
 - **Blocked by:** D-12.
 - **Do:** if D-12 is yes, the server adds a flag and the app adds a "choose a new password" step after first sign-in.
 

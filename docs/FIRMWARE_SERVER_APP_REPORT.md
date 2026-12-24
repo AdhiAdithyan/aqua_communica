@@ -612,7 +612,7 @@ These are in `PENDING_WORK.md` (audit section, 24-12).
 
 #### A-13. Password change at first sign-in
 
-**Now.** Not built. A new owner or family member gets an emailed password (audit 24-12). The audit suggests a server flag and an app step.
+**Now.** Not built. Customers sign in with email and OTP only (PR #109), so this applies only if D-12 keeps the emailed password. A new owner or family member gets an emailed password (audit 24-12). The audit suggests a server flag and an app step.
 
 **Blocked by:** decision D-12.
 

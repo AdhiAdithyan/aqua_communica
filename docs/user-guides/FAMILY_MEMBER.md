@@ -3,8 +3,8 @@
 For family members added by the account holder (role `child_user`). You see the **Home** page only: the account's sites, and you can start or stop the pump from it. Only the account holder can change sites, devices, settings or family members. There is no Tanks, Alerts, Nearby or Account tab.
 
 ## 1. Get started
-1. Open the email from AQUA and set your password.
-2. Open **AQUA COMMUNICA**, enter your email, then the 4-digit code from your email.
+1. Open **AQUA COMMUNICA** and enter your email address, then tap **Continue & send OTP**.
+2. Enter the 4-digit code from the email AQUA sends you.
 
 ## 2. What you can do
 
