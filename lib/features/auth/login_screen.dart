@@ -43,7 +43,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _password.clear();
     setState(() {
       _error = null;
-      _notice = 'Account created. Sign in with your email.';
+      _notice =
+          'Account created. You can sign in once your account is activated.';
     });
   }
 

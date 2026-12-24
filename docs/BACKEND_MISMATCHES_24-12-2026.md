@@ -83,7 +83,8 @@ Every app call in `API.md` was matched to a server URL pattern and HTTP method. 
 
 ### A-2. Registration notice promises sign-in
 
-- **Evidence:** the app shows "Account created. Sign in with your email." after registration (`lib/features/auth/login_screen.dart`). With S-1 open, sign-in is refused.
+- **Status:** fixed in the app (`fix/registration-notice`): the notice now says the account must be activated first.
+- **Evidence (before the fix):** the app showed "Account created. Sign in with your email." after registration (`lib/features/auth/login_screen.dart`). With S-1 open, sign-in is refused.
 - **Fix options:**
   1. Keep the notice, once S-1 is fixed. Pros: no change. Cons: wrong until S-1 is fixed.
   2. Change the notice to say the account needs verification, until S-1 is fixed. Pros: honest now. Cons: more text to change later.
