@@ -50,6 +50,10 @@ What the app team must fix, what is already done, and what waits for another tea
 - **Done:** a success report the server did not get is kept on the phone (`PendingReportStore` in `lib/data/given_devices.dart`) and sent the next time Give Life opens (`_resendPending` in `give_life_screen.dart`). The leave dialog says so. Not tested on a device.
 - **Test:** full suite only; no new test for the resend path yet.
 
+### A-15. Gateway result code 2 text (done)
+- **Done:** `gatewayResultText` in `lib/core/result_texts.dart` shows the server `reply.text`, or the Gateway table. Code 2 there is "The Gateway's sender list is full.", not "Tank is full" (the Receiver meaning). Test: `test/gateway_result_text_test.dart`.
+- **Now:** the app sends no Gateway commands yet, so no screen calls it. Use it when one does.
+
 ## Open, blocked by another team
 
 ### A-1. Re-issue passes no old serial (done)
