@@ -4,25 +4,25 @@ What is still open between the app, the firmware and the server, what each side 
 
 ## 1. Summary
 
-| ID  | Item                                                                                      | Owner                         | App status                                                     |
-| --- | ----------------------------------------------------------------------------------------- | ----------------------------- | -------------------------------------------------------------- |
-| F-1 | Gateway and FR clear when the two copies hold different identities                        | Firmware                      | Open. App shows the mismatch text                              |
-| F-2 | FR#2 keeps its numbered name after its own copy is erased                                 | Firmware                      | Open. App lists the blank name, so Reset works after a restart |
-| F-3 | Receiver profile read returns the stored site profile, not the active pump mode and pulse | Firmware                      | Open. App warns on save                                        |
-| F-4 | Input text for the TX, repeater, Gateway and Receiver proofs and checksums                | Firmware                      | Open. No vector tests possible                                 |
-| F-5 | Status frame with the true tank level during a pump pattern (optional)                    | Firmware                      | Open. App hides the level during a run                         |
-| F-6 | Confirm code 3 on a settings write means pump running or stop hold                        | Firmware                      | Confirm only. App text already says this                       |
-| F-7 | Confirm the Receiver never sends `mismatch`                                               | Firmware                      | Confirm only                                                   |
-| F-8 | Factory record on a Receiver or Gateway FR: set it, or service step                       | Firmware and project          | Open. App stops with "tell the support team"                   |
-| S-1 | `recreate-device/` accepts a serial-only `previous` for a device that is not configurable | Server                        | Open. App sends no `previous`                                  |
-| S-2 | Confirm `can_reset`, `can_recreate` and `recreate_problem` meanings                       | Server                        | Open. App texts follow the doc's rule                          |
-| S-3 | Refuse `share-device` for a Gateway already used by another tank                          | Server and project            | Open. App allows it                                            |
-| A-1 | Re-issue passes the old serial                                                            | App, blocked by S-1           | Open                                                           |
-| A-2 | Settings save sends profile-read values                                                   | App partly, root in F-3       | Warning only                                                   |
-| A-3 | Mismatch text for callers other than Give Life                                            | App                           | Done                                                           |
-| A-4 | Level hidden during any pump run                                                          | App decision, real fix in F-5 | Open                                                           |
-| A-5 | Vector tests for the proofs and checksums                                                 | App, blocked by F-4           | Open                                                           |
-| A-6 | Manual device checks for PRs #84 and #85                                                  | App team                      | Not run                                                        |
+| ID  | Item                                                                                      | Owner                         | App status                                                         |
+| --- | ----------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------ |
+| F-1 | Gateway and FR clear when the two copies hold different identities                        | Firmware                      | Open. Gateway answer: recommendation, decision D-5                 |
+| F-2 | FR#2 keeps its numbered name after its own copy is erased                                 | Firmware                      | Open. App lists the blank name, so Reset works after a restart     |
+| F-3 | Receiver profile read returns the stored site profile, not the active pump mode and pulse | Firmware                      | Open. App warns on save                                            |
+| F-4 | Input text for the TX, repeater, Gateway and Receiver proofs and checksums                | Firmware                      | Open for TX, repeater, Receiver. Gateway vector given (D-6)        |
+| F-5 | Status frame with the true tank level during a pump pattern (optional)                    | Firmware                      | Open. App hides the level during a run                             |
+| F-6 | Confirm code 3 on a settings write means pump running or stop hold                        | Firmware                      | Confirm only. App text already says this                           |
+| F-7 | Confirm the Receiver never sends `mismatch`                                               | Firmware                      | Confirm only                                                       |
+| F-8 | Factory record on a Receiver or Gateway FR: set it, or service step                       | Firmware and project          | Open. Gateway answer: recommendation, decision D-7                 |
+| S-1 | `recreate-device/` accepts a serial-only `previous` for a device that is not configurable | Server                        | Gateway team says server accepts it; not verified (see section 6)  |
+| S-2 | Confirm `can_reset`, `can_recreate` and `recreate_problem` meanings                       | Server                        | Gateway team says texts match server; not verified (see section 6) |
+| S-3 | Refuse `share-device` for a Gateway already used by another tank                          | Server and project            | Open. Gateway answer: keep sharing with app note, decision D-8     |
+| A-1 | Re-issue passes the old serial                                                            | App, blocked by S-1           | Open                                                               |
+| A-2 | Settings save sends profile-read values                                                   | App partly, root in F-3       | Warning only                                                       |
+| A-3 | Mismatch text for callers other than Give Life                                            | App                           | Done                                                               |
+| A-4 | Level hidden during any pump run                                                          | App decision, real fix in F-5 | Open                                                               |
+| A-5 | Vector tests for the proofs and checksums                                                 | App, blocked by F-4           | Open                                                               |
+| A-6 | Manual device checks for PRs #84 and #85                                                  | App team                      | Not run                                                            |
 
 ## 2. Firmware needs
 
@@ -113,7 +113,26 @@ What is still open between the app, the firmware and the server, what each side 
 | D-3 | Is the level hidden during a run acceptable until F-5 (A-4)                                 | Project, app team      |
 | D-4 | Is the send dialog enough until F-3 (A-2)                                                   | Project, app team      |
 
-## 6. Not verified
+## 6. Gateway answers (24-12-2026)
+Source: `GATEWAY ANSWERS TO OPEN_ISSUES 24-12-2026.md` (Desktop), from the Gateway source of 22-12-2026 and the Backend12 source. Nothing run on a board.
+
+- **F-1 (Gateway, two identities).** Now: ESP32 holds A, FR holds B. Clear for A returns `wrong_device`; clear for B is refused at once. Recommendation: on a matching clear the ESP32 erases its own copy and reports `cleared`. Two Resets (A, then B) return the Gateway to blank. No new frame, no app change. Needs decision D-5.
+- **F-4 (Gateway vector).** Test vector in the Gateway firmware test `gw_test_idcfg.c`, section 8. The secret is made up (bytes `01` to `20`). Proof input `40000001,202611GW00000001,SILGW0001,1794421800,1952274599,1` gives proof `568CAFD07809C956123029A0`. Checksums: 12-field `39B1D7C1` (180 characters), 11-field `03247B67` (155 characters). The app can use these in tests (A-5), but the proof is computed by the server, so the test covers the checksum only. TX, repeater and Receiver vectors still come from their teams.
+- **F-8 (Gateway FR factory record).** Gateway FR store is older than FR#1 of 22-12 and refuses a set when a factory record (AFID) exists and no configuration record exists (`fr1_config_store.c`, `test_afid_refuses_set`). Whether production chips carry a record: not known; FR team and production must answer. Recommendation: bring the store in line with FR#1 of 22-12. Needs decision D-7.
+- **S-3 (shared Gateway).** The Gateway's local Wi-Fi link goes to one Receiver; the internet path serves all tanks. Recommendation: keep sharing allowed, and the app tells the user that a second tank gets readings through the server only. App work once decided (D-8).
+- **S-1, S-2.** Gateway answer says the server accepts a serial-only `previous` and that `can_reset`, `can_recreate` and `recreate_problem` mean what the app texts say. The referenced server document (`GATEWAY CHECK - SERVER SIDE 24-12-2026 (2).md`) is not on the Desktop, so this is not verified.
+- **Not Gateway:** F-2 (repeater team); F-3, F-5, F-6, F-7 (Receiver team).
+
+New decisions:
+
+| #   | Decision                                                                         | Who                    |
+| --- | -------------------------------------------------------------------------------- | ---------------------- |
+| D-5 | F-1: allow ESP32 to erase its own copy on a matching clear (two Resets to blank) | Project, firmware team |
+| D-6 | F-4: use the Gateway test vector in app tests (checksum only)                    | App team               |
+| D-7 | F-8: bring the Gateway FR store in line with FR#1 of 22-12                       | Project, firmware team |
+| D-8 | S-3: keep sharing, app note for the second tank                                  | Project, app team      |
+
+## 7. Not verified
 
 - Firmware sources and `Backend12.zip` are not in this repo. Firmware and server claims come from the reports in `docs/mismatch-reports/`.
 - No device tests were run.
