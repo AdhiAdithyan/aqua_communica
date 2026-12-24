@@ -1,8 +1,8 @@
 # AQUA COMMUNICA: server and mobile mismatch report
 
-**Date:** 2026-12-23 (update 3)
+**Date:** 2026-12-23 (update 3; basis checked 2026-12-24)
 **Server code:** `Backend.zip` (file time 2026-12-23 11:01)
-**Mobile app:** `aqua_communica`, branch `main` at `6008f55`
+**Mobile app:** `aqua_communica`, branch `main` at `35a7eaf`
 **Method:** Static comparison of server routes, views, serializers and models with the app's HTTP calls, JSON parsing, enums, role rules and UI. The live server was not called. Product specification v1.1 was not in the zip; spec-dependent items are marked.
 
 ---

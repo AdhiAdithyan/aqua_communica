@@ -1,6 +1,6 @@
 # GATEWAY CHECK OF aqua_communica_4.zip (APP SIDE) AGAINST THE GATEWAY FIRMWARE (24-12-2026)
 
-> Status note (24-12-2026, later): the open items in this report were re-checked against `main` at `fb49345`. Current status and owners: see `docs/OPEN_ISSUES.md`.
+> Status note (checked again 24-12-2026): checked against `main` at `35a7eaf`. The status in the update section at the end is current. Owners and open decisions: see `docs/OPEN_ISSUES.md`.
 
 From: Gateway terminal (Gateway ESP32 `gateway_server_fw`, Gateway FR `gateway_fr`)
 For: App developer
@@ -24,7 +24,7 @@ Compared with: `aqua_communica_3.zip` (23-12-2026 17:58), which the last Gateway
 ### What the app does now
 - `config_link.dart` `clearIdentity(device, {identity})` (new parameter). On `$0,mismatch` it uses the identity the server holds for that serial (`identity`) and sends `$2,config_clear,<uid>,<serial>` (`config_link.dart` about lines 200-240). Reason in the app: the `mismatch` reply names no UID or serial.
 - `device_service_screen.dart` (about lines 300-320): on a mismatch it clears with the server details of the serial being reset.
-- If no identity is given, it throws `DeviceMismatch` with the text "cannot be cleared from the app ... Tell the support team" (`device_mapping.dart` 45-54).
+- If no identity is given, it throws `DeviceMismatch` with the 23-12 text (changed in PR #88) "cannot be cleared from the app ... Tell the support team" (`device_mapping.dart` 45-54).
 
 ### What the Gateway does with that `$2` (checked in `gw_prodcfg.c`)
 A Gateway is in mismatch when its two copies differ: the ESP32 copy (NVS) and the Gateway FR copy. There are three ways:
@@ -47,23 +47,27 @@ Matches the firmware for cases 1 and 2. Case 3 is G-1.
 ## 3. Mismatches and risks
 
 ### G-1. Case 3 (two different identities) is still not clearable, and the text the user gets is wrong
+
+Status 2026-12-24: the text is fixed (PR #85). After a mismatch, `wrong_device` raises the mismatch text (`config_link.dart:242-247`). Firmware case 3 is still open.
 - App: with the server identity X, the clear for case 3 ends in `wrong_device` and the app shows "The device does not hold the number that was asked to clear." (`config_link.dart`, `wrong_device` branch).
 - Firmware: the Gateway does hold an identity: one chip holds A, the other B. Neither chip can be cleared with one frame for X.
 - Simple example: the user sees "does not hold the number" and thinks the device is blank, then writes the details. The write fails with `already_configured`. The user is confused.
 - Suggestion: on `wrong_device` after a mismatch, show the same text as `DeviceMismatch` ("holds inconsistent data ... tell the support team"). A real fix needs a firmware step (a clear that works whatever the two chips hold). That is Gateway/FR work, not started. Decision needed.
 
 ### G-2. The `DeviceMismatch` text now says something the app sometimes does differently
-- `device_mapping.dart` 45-54: "cannot be cleared from the app ... Do not switch it off and on ... Tell the support team."
+
+Status 2026-12-24: done (PR #88). The text no longer says the device cannot be cleared.
+- `device_mapping.dart` 45-54 (23-12 text, changed in PR #88): "cannot be cleared from the app ... Do not switch it off and on ... Tell the support team."
 - The device service flow now does try to clear a mismatch from the app (section 2), and it works in cases 1 and 2. The text appears only where no server identity is given. A user can read the text as "never clearable".
 - Suggestion: keep the text for the places that stop, and word the clear failure for G-1 separately. Low priority.
 
 ## 4. Other changes (checked, no Gateway effect)
-| File                                                                   | Change                                                                                                  | Gateway view                                                                                       |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `device_activation.dart` 189-191, `device_service_screen.dart` 155-159 | Reset / new number only "when it is given to a customer or dealer" instead of "remove it from the site" | Server rule, not firmware. Not a Gateway matter.                                                   |
-| `give_life_screen.dart` 377-382                                        | A 404 with code `device_reset` stops the change; any other 404 still means "not registered"             | Matches the server code `device_reset` (404) seen in Backend2 (`device.py` 218-224). Not firmware. |
-| `result_texts.dart` 7-25                                               | Code 3 has a new text for a settings write: "The Receiver is busy (pump or update running)"             | Receiver wording. See P-4.                                                                         |
-| `providers.dart` 341-345                                               | Chart points: one point per time                                                                        | Not Gateway.                                                                                       |
+| File                                                                   | Change                                                                                                                                  | Gateway view                                                                                       |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `device_activation.dart` 189-191, `device_service_screen.dart` 155-159 | Reset / new number only "when it is given to a customer or dealer" instead of "remove it from the site"                                 | Server rule, not firmware. Not a Gateway matter.                                                   |
+| `give_life_screen.dart` 377-382                                        | A 404 with code `device_reset` stops the change; any other 404 still means "not registered"                                             | Matches the server code `device_reset` (404) seen in Backend2 (`device.py` 218-224). Not firmware. |
+| `result_texts.dart` 7-25                                               | Code 3 has a new text for a settings write: "The Receiver is busy (pump or update running)". Now: "pump running or in stop hold" (done) | Receiver wording. See P-4.                                                                         |
+| `providers.dart` 341-345                                               | Chart points: one point per time                                                                                                        | Not Gateway.                                                                                       |
 
 ## 5. Points from earlier checks, still open (nothing changed)
 | #   | Point                                                                                                                                                 | Still true? |
@@ -81,21 +85,22 @@ Matches the firmware for cases 1 and 2. Case 3 is G-1.
 
 No keys in this message.
 
-## Update: firmware and server needs (24-12-2026)
-Status against app `main` at `1dba133` (PRs #84 and #85 merged). Firmware and server sources are not in the app repo, so their answers are still open.
+## Update: status on 2026-12-24
 
-| Item                             | App status                                                                                                                              | Firmware or server needed                                                                                                                  |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| C-1 refusal texts                | Done: "belongs to a customer or dealer" / "Remove it from the tank first"                                                               | Server: confirm `can_reset` and `recreate_problem` (`device_assigned`, `device_on_tank`) mean that. `Backend12.zip` not checked.           |
-| C-2 re-issue, old serial         | Open. `device_service_screen.dart:602` opens `GiveLifeScreen()` with no `previous`                                                      | Server: `recreate-device/` accepts `previous` as a serial-only object for a device that is not configurable (no secret, enc_uid or proof). |
-| C-3 lost report                  | Done: `give_life_screen.dart:486` blocks Back while the report is pending                                                               | None                                                                                                                                       |
-| C-4 blank-name repeater on Reset | Done: lists the blank name, clears only when the device reports a mismatch                                                              | Firmware: see C-8                                                                                                                          |
-| C-5 settings revert              | Partly: send dialog warns the values may be old (`receiver_config_screen.dart:145`)                                                     | Firmware: profile read returns the active pump mode and pulse, not the stored site profile                                                 |
-| C-6 test vectors                 | Open: no proof or 12-field checksum tests                                                                                               | Firmware: the input text that produces each TX, repeater, Gateway and Receiver proof and checksum                                          |
-| C-7 mismatch text                | Done on Give Life (`give_life_screen.dart:111`). `device_mapping.dart:51` still says "cannot be cleared from the app" for other callers | None                                                                                                                                       |
-| C-8 FR#2 name after clear        | Open (app side is correct once the name is advertised)                                                                                  | Firmware: restart or re-advertise the blank name when FR#2 erases its own copy (`fr2_prodcfg.c` clear path, `fr2_app.c` name at start-up)  |
-| G-1 case 3, two identities       | Shown as the mismatch text (`config_link.dart:245`); cannot be cleared from the app                                                     | Firmware: a Gateway and FR clear that works whatever the two chips hold                                                                    |
-| P-1 / RX-27 factory record       | Open: app stops with "tell the support team" (`config_link.dart:167`)                                                                   | Firmware: whether a factory record can be set or needs a service step. Project decision.                                                   |
-| P-3 shared Gateway               | Open: app allows it (`customers.dart:204-218`)                                                                                          | Server: refuse `share-device` for a Gateway already used by another tank, or firmware must support sharing. Project decision.              |
-| N2 settings BUSY text            | Done: "pump running or in stop hold" (`result_texts.dart:20`)                                                                           | Firmware: confirm code 3 on a settings write means pump running or stop hold                                                               |
-| N4 level during a run            | Open, display only (`rx_control_screen.dart:167`)                                                                                       | Firmware, optional: a status frame version with the true tank level during a pump pattern                                                  |
+Checked against app `main` at `35a7eaf` (PRs #84 to #94 merged). Firmware and server sources are not in the app repo, so their answers are still open.
+
+| Item                             | Status                                                                                                                               | Firmware or server needed                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| C-1 refusal texts                | Done: `device_service_screen.dart:158-159`, `device_activation.dart:190-192`                                                         | Server: confirm `can_reset` and `recreate_problem` mean that. Server document not in the repo.                   |
+| C-2 re-issue, old serial         | Open: `device_service_screen.dart:602` opens `GiveLifeScreen()` with no `previous`                                                   | Server: `recreate-device/` accepts `previous` as a serial-only object for a device that is not configurable      |
+| C-3 lost report                  | Done (PR #85): `give_life_screen.dart:486` blocks Back while the report is pending                                                   | None                                                                                                             |
+| C-4 blank-name repeater on Reset | Done (PR #85): `_blankName`, `device_service_screen.dart:188` and `206-207`                                                          | Firmware: see C-8                                                                                                |
+| C-5 settings revert              | Partly: `receiver_config_screen.dart:145` warns that the values can be old                                                           | Firmware: profile read returns the active pump mode and pulse                                                    |
+| C-6 test vectors                 | Partly: Gateway checksums `39B1D7C1` and `03247B67` in `test/ble_config_test.dart` (PR #93). TX, repeater and Receiver vectors open. | Firmware: input text for the TX, repeater and Receiver proofs and checksums                                      |
+| C-7 mismatch text                | Done (PR #88): `device_mapping.dart:51` no longer says the device cannot be cleared. Give Life text at `give_life_screen.dart:111`.  | None                                                                                                             |
+| C-8 FR#2 name after clear        | Open                                                                                                                                 | Firmware: restart or re-advertise the blank name (`fr2_prodcfg.c`, `fr2_app.c`)                                  |
+| G-1 case 3, two identities       | Firmware case open. App text fixed (PR #85): `config_link.dart:242-247`                                                              | Firmware: a clear that works whatever the two chips hold                                                         |
+| P-1 / RX-27 factory record       | Open: app stops with "tell the support team" (`config_link.dart:167`)                                                                | Firmware: whether a factory record can be set or needs a service step. Project decision.                         |
+| P-3 shared Gateway               | Open: app allows it (`customers.dart:208`)                                                                                           | Server: refuse `share-device` for a Gateway already used by another tank, or firmware support. Project decision. |
+| N2 settings BUSY text            | Done: `result_texts.dart:18-20`                                                                                                      | Firmware: confirm code 3 on a settings write                                                                     |
+| N4 level during a run            | Open: `rx_control_screen.dart:167`                                                                                                   | Firmware, optional: a status frame with the true tank level during a pump pattern                                |
