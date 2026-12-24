@@ -59,7 +59,7 @@ What the app team must fix, what is already done, and what waits for another tea
 
 ### A-2. Settings save sends profile-read values (run limit fixed)
 - **Firmware still open:** F-3 (profile read returns the active values).
-- **Done:** a run limit write now sends the pump mode and starter pulse shown on the Receiver screen (`runRxProfile(pump:)`, `profileBodyWith` in `lib/ble/rx_profile.dart`). The dialog says so. Test: `test/rx_profile_pump_test.dart`.
+- **Done:** a run limit write now sends the pump mode and starter pulse shown on the Receiver screen (`runRxProfile(pump:)`, `profileBodyWith` in `lib/ble/rx_profile.dart`) and the body checksum is made again (`crc32Ieee`, zlib CRC-32; the server refuses a wrong one). The dialog says so. Test: `test/rx_profile_pump_test.dart`.
 - **Now:** the send dialog warns that values can be old (`receiver_config_screen.dart`, about line 145).
 
 ### A-5. Vector tests for the TX, repeater and Receiver (done)

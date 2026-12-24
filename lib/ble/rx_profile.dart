@@ -23,13 +23,33 @@ int? runLimitFromProfile(List<int> b) {
   return m >= 1 && m <= 60 ? m : null;
 }
 
+/// CRC-32 as zlib computes it (IEEE, reflected polynomial 0xEDB88320, init and
+/// final XOR 0xFFFFFFFF). "123456789" -> 0xCBF43926. Not CRC-32C.
+int crc32Ieee(List<int> data) {
+  var crc = 0xFFFFFFFF;
+  for (final b in data) {
+    crc ^= b;
+    for (var k = 0; k < 8; k++) {
+      crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320 : crc >> 1;
+    }
+  }
+  return crc ^ 0xFFFFFFFF;
+}
+
 /// The profile body (bytes [2–25]) with the pump mode and starter pulse of
-/// [pump] in it: body [3] mode bits (other bits kept), body [14] pulse.
+/// [pump] in it: body [3] mode bits (other bits kept), body [14] pulse. The
+/// body's checksum (body [20–23], CRC-32 of body [0–19], little-endian) is
+/// made again, because the Receiver's server side refuses a wrong one.
 List<int> profileBodyWith(List<int> profile, RxConfig pump) {
   if (!pump.valid) throw ArgumentError('Pulse must be 1–10 s.');
   final body = profile.sublist(2).toList();
   body[3] = (body[3] & ~3) | pump.modeBits;
   body[14] = pump.pulseS;
+  final crc = crc32Ieee(body.sublist(0, 20));
+  body[20] = crc & 0xFF;
+  body[21] = (crc >> 8) & 0xFF;
+  body[22] = (crc >> 16) & 0xFF;
+  body[23] = (crc >> 24) & 0xFF;
   return body;
 }
 
