@@ -174,9 +174,9 @@ Each item lists options in a table. "Pros" and "Cons" are for the project as a w
 
 **Recommendation.** Option A. Owner: Gateway team.
 
-#### G-8. `rcv` is null in every record
+#### G-8. `rcv` is null while the Gateway clock is not set
 
-**Now.** The Gateway sends `"rcv": null` in every record (`gw_srvjournal.c`). Without `rcv` the server sends no level to a Receiver. The tank's "last reading" time is the time the server received the record, not the time it was measured.
+**Now.** The source sends `"rcv": null` only while the Gateway clock is not set (`gw_clock.h`, `gw_mqttmsg.c`). Whether a clocked unit sends `rcv` was not checked on a device. No level reaches a Receiver today anyway (F-10). While `rcv` is null, the tank's "last reading" time is the time the server received the record, not the time it was measured.
 
 **Example.** A transmitter measures at 10:00. The record arrives at 10:20 through a backlog. The tank shows 10:20 as the last reading, and no level reaches the Receiver.
 
@@ -231,7 +231,7 @@ Each item lists options in a table. "Pros" and "Cons" are for the project as a w
 
 **Now.** The Gateway's local Wi-Fi link goes to one Receiver. Tanks that share a Gateway reach the server through the internet path only.
 
-**Example.** Tank A and tank B share Gateway G. Tank A's Receiver gets local readings through G. Tank B's Receiver gets its readings through the server only.
+**Example.** Tank A and tank B share Gateway G. Tank A's Receiver gets local readings through G. Tank B's Receiver gets no readings from G today: its build has no server CA (F-10).
 
 **Options:** see S-3 in [section 4.1](#41-s-3-shared-gateway).
 
@@ -358,7 +358,7 @@ Each item lists options in a table. "Pros" and "Cons" are for the project as a w
 
 #### F-10. Receiver uplink to the server
 
-**Now.** The server reports the Receiver's pump phase and online state only after the Receiver's own status reaches it (`docs/MISMATCH_REPORT.md`, S-3 and S-4, from `Backend.zip` of 23-12). Until then the server returns `online` `false`, `lastSeen` `null` and phase `UNKNOWN`. The server side is done.
+**Now.** The server reports the Receiver's pump phase and online state only after the Receiver's own status reaches it (`docs/MISMATCH_REPORT.md`, S-3 and S-4, from `Backend.zip` of 23-12). Until then the server returns `online` `false`, `lastSeen` `null` and phase `UNKNOWN`. The server side is done. The Receiver build cannot connect yet: it has no server CA (`srv_link.c:217`; `bench_srv_ca.h` is bench only).
 
 **Example.** A Receiver's pump runs. The tank screen shows "Not reported" for the pump phase and "unknown" for online, although the pump runs.
 
@@ -429,7 +429,7 @@ Each item lists options in a table. "Pros" and "Cons" are for the project as a w
 
 **Now.** `share-device` (`docs/API.md`, line 551) allows a Gateway to be used by a second tank. The app offers it (`lib/data/customers.dart`, `shareableFor`, about line 208).
 
-**Example.** Tank A already uses Gateway G. A second user shares G to tank B. Both tanks are now on one Gateway; tank B reads through the server only.
+**Example.** Tank A already uses Gateway G. A second user shares G to tank B. Both tanks are now on one Gateway; tank B gets no readings today (F-10).
 
 | Option                                           | Pros                                      | Cons                                                    |
 | ------------------------------------------------ | ----------------------------------------- | ------------------------------------------------------- |
@@ -698,6 +698,7 @@ These are in `PENDING_WORK.md` (audit section, 24-12).
 ## 8. Not verified
 
 - Firmware and server sources are not in this repository. Every firmware statement is the team's own document.
+- G-8, F-9, F-10 and the Receiver certificate were read in `ALL FIRMWARE SOURCE 24-12-2026.zip` (22-12 source), read only. Not run on a device.
 - `GATEWAY CHECK - SERVER SIDE 24-12-2026 (2).md` is not in the Desktop folder. The server claims were checked only in `Backend.zip`.
 - The server's `previous` handling (S-1) was read in source; it was not run against a live server.
 - The app's use of the 409 `pump_running` message (A-11) was not checked on the bench.

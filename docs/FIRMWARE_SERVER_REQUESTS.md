@@ -21,7 +21,7 @@ Basis: app `main` at `c7ac29e` (app code changed by PR #99 since `fe04099`). The
 | F-10     | Receiver                     | Uplink to the server: pump phase, time left, online state                                 | Server done, waiting for firmware        |
 | G-3      | Gateway                      | Command cache keeps the answer per id, not only the id                                    | Open                                     |
 | G-7      | Gateway                      | Confirm `ADD_SOURCE` and `REMOVE_SOURCE` answers                                          | Confirm only                             |
-| G-8      | Gateway                      | `rcv` is `null` in every record: fill it with the Gateway time                            | Open                                     |
+| G-8      | Gateway                      | `rcv` is `null` while the Gateway clock is not set                                        | Open                                     |
 | Q-1      | Transmitter                  | Session wraps 7 to 0: when it increases, whether the sequence restarts                    | Open                                     |
 | Q-2      | Gateway                      | Publish the UID in upper case on topics                                                   | Confirm only                             |
 | Q-3      | Gateway                      | Do not publish `status` retained                                                          | Confirm only                             |
@@ -64,7 +64,7 @@ Basis: app `main` at `c7ac29e` (app code changed by PR #99 since `fe04099`). The
 
 ### S-3 (Gateway facts for the decision)
 - The Gateway's local Wi-Fi link goes to one Receiver. The internet path serves all tanks.
-- **Recommendation (from the Gateway team):** keep sharing allowed; the app tells the user that a second tank gets readings through the server only.
+- **Recommendation (from the Gateway team):** keep sharing allowed; a second tank gets no readings from the Gateway yet (F-10).
 - **Decision:** D-8.
 
 ### F-9. Gateway status for the clock warning
@@ -78,7 +78,7 @@ Basis: app `main` at `c7ac29e` (app code changed by PR #99 since `fe04099`). The
 
 - **G-3. Command cache.** `gw_cmdcache` keeps the last 32 ids, not the answers. A repeat is ignored, so a lost reply ends as "expired" after 60 s. Needed: keep the answer per id for the 60 s window.
 - **G-7. Source commands.** The server uses `ADD_SOURCE` and `REMOVE_SOURCE` (`srcUid`, `srcCls` 1 or 3). Confirm the answers: 0 already present or gone, 2 list full, 13 unsupported class, 12 not built.
-- **G-8. `rcv` is null.** Every record has `"rcv": null` (`gw_srvjournal.c`). Needed: the Gateway fills `rcv` with its own time. Without it no level reaches a Receiver.
+- **G-8. `rcv` is null.** The source sends `"rcv": null` only while the Gateway clock is not set (`gw_clock.h`, `gw_mqttmsg.c`). Needed: confirm a clocked Gateway sends `rcv` on a device. No level reaches a Receiver today anyway (F-10).
 - **Q-2. Upper-case UID.** Confirm the Gateway publishes the UID in upper case on topics.
 - **Q-3. Retained status.** Do not publish `status` retained; a stale status would look current.
 - **Q-4. `FW_UPDATE` checks.** Needed: the Gateway checks a signature, or the server keeps a list of allowed URL prefixes. Today the sender supplies both the URL and the hash.
@@ -119,6 +119,7 @@ Options and pros and cons: `FIRMWARE_SERVER_APP_REPORT.md`, section 3.1.
 ### F-10. Receiver uplink to the server
 
 - **Now:** the server reports the Receiver's pump phase and online state only after the Receiver's own status reaches it (`docs/MISMATCH_REPORT.md`, S-3 and S-4). Until then the tank screen shows "Not reported" and "unknown".
+- **Blocked:** the Receiver build has no server CA, so it cannot connect (`srv_link.c:217` refuses; `bench_srv_ca.h` is bench only). The site CA comes from IT.
 - **Needed:** the Receiver connects to the server and sends its status.
 - **Server:** done.
 
@@ -162,7 +163,7 @@ Options and pros and cons: `FIRMWARE_SERVER_APP_REPORT.md`, section 3.4.
 ### S-3. Shared Gateway
 - **Now:** `share-device` (`docs/API.md`, line 551) allows a Gateway to be used by a second tank. The app offers it (`lib/data/customers.dart`, about line 208).
 - **Needed:** a decision. Either refuse a Gateway already used by another tank, or the firmware supports sharing.
-- **Recommendation (from the Gateway team):** keep sharing; the app notes that the second tank gets readings through the server only.
+- **Recommendation (from the Gateway team):** keep sharing; the app note says the second tank gets readings through the server only. That is not true today (F-10, G-8).
 - **Decision:** D-8.
 
 ### S-5. Replace of a Receiver while its pump runs

@@ -41,7 +41,7 @@ A detailed report on every open item between the app, the firmware and the serve
 | A-1      | App                    | Re-issue sends the old serial as `previous`                               | Done: PR #99 (`previous: {sl_no}`)                                         | none                                            |          |
 | G-3      | Gateway                | Command cache keeps ids, not answers                                      | Open (firmware)                                                            | Lost replies end as "expired"                   | none     |
 | G-7      | Gateway                | `ADD_SOURCE` and `REMOVE_SOURCE` answers                                  | Confirm only                                                               | Source commands                                 | none     |
-| G-8      | Gateway                | `rcv` is `null` in every record                                           | Open (firmware)                                                            | Level to Receivers; last reading time           | none     |
+| G-8      | Gateway                | `rcv` is `null` while the Gateway clock is not set                        | Open (firmware)                                                            | Level to Receivers; last reading time           | none     |
 | Q-1      | Transmitter            | Session wraps 7 to 0                                                      | Open (firmware)                                                            | Reading order across a wrap                     | none     |
 | Q-2      | Gateway                | UID in upper case on topics                                               | Confirm only                                                               | Commands reach the Gateway                      | none     |
 | Q-3      | Gateway                | `status` not published retained                                           | Confirm only                                                               | Clock warning age                               | none     |
@@ -148,7 +148,7 @@ A detailed report on every open item between the app, the firmware and the serve
 
 **Now.** The Gateway's local Wi-Fi link goes to one Receiver. Tanks that share a Gateway reach the server through the internet path only.
 
-**Example.** Tank A and tank B share Gateway G. Tank A's Receiver gets local readings through G. Tank B's Receiver gets its readings through the server only.
+**Example.** Tank A and tank B share Gateway G. Tank A's Receiver gets local readings through G. Tank B's Receiver gets no readings from G today: its build has no server CA (F-10).
 
 **Options.** See S-3 (server) in [section 5](#s-3-shared-gateway-server-side).
 
@@ -224,6 +224,8 @@ A detailed report on every open item between the app, the firmware and the serve
 
 ### F-10. Receiver uplink to the server (firmware)
 
+**Blocked.** The Receiver build has no server CA, so it cannot connect (`srv_link.c:217`; `bench_srv_ca.h` is bench only). The site CA comes from IT.
+
 **Now.** The server sets `reporting` to `true`, and reports the pump phase, only after the Receiver's own status reaches it. Until then the server returns `online` `false`, `lastSeen` `null` and phase `UNKNOWN` (`docs/MISMATCH_REPORT.md`, S-3 and S-4, from `Backend.zip` of 23-12). The server side is done.
 
 **Example.** A Receiver with a running pump. The tank screen shows "Not reported" for the pump phase and "unknown" for online, although the pump runs.
@@ -292,7 +294,7 @@ A detailed report on every open item between the app, the firmware and the serve
 
 **Now.** `share-device` (`POST sites/{id}/devices` with `uid`) allows a Gateway or repeater to be used by a second tank. The server text says "Gateways and repeaters can still be shared between sites of one customer." The app offers it (`lib/data/customers.dart`, `shareableFor`, about line 208).
 
-**Example.** Tank A uses Gateway G. The customer adds tank B and shares G. Tank B's Receiver gets its readings through the server only.
+**Example.** Tank A uses Gateway G. The customer adds tank B and shares G. Tank B's Receiver gets no readings from G today: its build has no server CA (F-10).
 
 **Options.**
 
@@ -402,7 +404,7 @@ Done. See F-4 (Gateway).
 
 ### A-8. Shared Gateway note (done, PR #93)
 
-Done: "A tank that shares a Gateway gets its readings through the server only, not through the Gateway." (`lib/features/customers/site_config_screen.dart`). See S-3.
+Done (text now stale): "A tank that shares a Gateway gets its readings through the server only, not through the Gateway." (`lib/features/customers/site_config_screen.dart`). The text is stale: see S-3.
 
 ### A-9. Bench checks for PRs #84 and #85
 

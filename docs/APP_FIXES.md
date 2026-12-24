@@ -35,7 +35,7 @@ What the app team must fix, what is already done, and what waits for another tea
 
 ### A-8. Shared Gateway note (done)
 - **Needs:** D-8 (keep sharing).
-- **Do:** on the site screen where a Gateway is shared (`lib/features/customers/site_config_screen.dart`, the sharing note near line 623), add: a second tank gets its readings through the server only, not the Gateway's local link.
+- **Do:** on the site screen where a Gateway is shared (`lib/features/customers/site_config_screen.dart`, the sharing note near line 623), add: a second tank gets no readings from this Gateway today, because its Receiver cannot reach the server yet (F-10). The note text now in code says the opposite and needs a change.
 - **Where the rule lives:** `shareableFor` in `lib/data/customers.dart` (about line 208).
 
 ### A-9. Manual checks for PRs #84 and #85
