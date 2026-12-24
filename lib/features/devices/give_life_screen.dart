@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ble/device_activation.dart';
+import '../../ble/device_mapping.dart' show DeviceMismatch, MappingException;
 import '../../core/api_error.dart';
 import '../../data/given_devices.dart';
 import '../../data/providers.dart';
@@ -97,6 +98,22 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
     }
   }
 
+  /// The identity the device holds. A mismatch is refused here with the
+  /// Reset Device instruction: Give Life cannot clear it.
+  Future<CreatedDevice?> _readOrMismatch(
+    ActivationLink link,
+    NearbyDevice device,
+  ) async {
+    try {
+      return await link.readIdentity(device);
+    } on DeviceMismatch {
+      throw const MappingException(
+        'The device holds inconsistent data here. Use Reset Device with the '
+        'serial number on the label.',
+      );
+    }
+  }
+
   Future<void> _scan(ActivationType type) async {
     // Each scan has a number: a result of an earlier scan (the same type
     // chosen again meanwhile) must not overwrite the newer one.
@@ -146,7 +163,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
     });
     try {
       if (_created == null) {
-        final held = await link.readIdentity(device);
+        final held = await _readOrMismatch(link, device);
         if (!mounted) return;
         // Not the details the user has seen and confirmed: show them first.
         final seen = _previous;
@@ -414,8 +431,11 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
       builder: (c) => AlertDialog(
         title: const Text('Leave without sending?'),
         content: Text(
-          'Serial number ${_created!.serialNumber} is created, but the '
-          'device has not confirmed it. If you leave, this app cannot send it any more.',
+          _reportPending
+              ? 'The device is ready, but its success report is not sent. If you '
+                    'leave, the server does not move the customer and tanks to this device.'
+              : 'Serial number ${_created!.serialNumber} is created, but the '
+                    'device has not confirmed it. If you leave, this app cannot send it any more.',
         ),
         actions: [
           TextButton(
@@ -463,7 +483,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   Widget build(BuildContext context) {
     final type = _type, found = _found, created = _created;
     return PopScope(
-      canPop: !_working && !_unsent,
+      canPop: !_working && !_unsent && !_reportPending,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) _confirmLeave();
       },

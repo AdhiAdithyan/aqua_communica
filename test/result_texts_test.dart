@@ -15,10 +15,10 @@ void main() {
     );
   });
 
-  test('BUSY on a settings write means the pump or an update is running', () {
+  test('BUSY on a settings write means the pump runs or is in stop hold', () {
     expect(
       resultText(3, settings: true),
-      'The Receiver is busy (pump or update running). Try again shortly.',
+      'The Receiver is busy: the pump is running or in stop hold. Try again shortly.',
     );
   });
 

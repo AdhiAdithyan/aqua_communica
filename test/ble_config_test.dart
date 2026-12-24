@@ -569,6 +569,19 @@ void main() {
     );
 
     test(
+      'clearIdentity: wrong_device after a mismatch is the mismatch error',
+      () async {
+        final mismatch = signed(r'$0,mismatch,');
+        final wrong = signed(r'$2,wrong_device,');
+        final port = FakePort((f, n) => [n == 1 ? mismatch : wrong]);
+        await expectLater(
+          linkWith(port).clearIdentity(tx, identity: txIdentity()),
+          throwsA(isA<DeviceMismatch>()),
+        );
+      },
+    );
+
+    test(
       'clearIdentity: waits settle after cleared, the Gateway restarts',
       () async {
         final cleared = signed(r'$2,cleared,10000002,202611TX00000002,');

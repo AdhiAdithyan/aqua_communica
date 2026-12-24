@@ -187,8 +187,9 @@ class RegisteredDevice {
   String? get recreateRefusal {
     if (canRecreate) return null;
     return switch (recreateProblem) {
-      'device_assigned' => 'This device is on a site. It can get a new number only when it is given to a customer or dealer.',
-      'device_on_tank' => 'This device is linked to a tank. It can get a new number only when it is given to a customer or dealer.',
+      'device_assigned' => 'This device belongs to a customer or dealer and cannot get a new number from the app.',
+      'device_on_tank' =>
+        'This device is linked to a tank. Remove it from the tank first.',
       _ => 'The server will not give this device a new number.',
     };
   }

@@ -142,7 +142,7 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
           'RX-$_rxUid: start-hold ${_c.startHold ? 'on' : 'off'}, '
           'stop-until-start ${_c.stopUntilStart ? 'on' : 'off'}, '
           'pulse ${_c.pulseS} s.'
-          '${_fromReceiver ? '' : '\n\nThe receiver\'s current settings could '
+          '${_fromReceiver ? '\n\nThe values come from the receiver\'s stored profile and can be older than the last save.' : '\n\nThe receiver\'s current settings could '
                     'not be read: these are defaults, not the receiver\'s.'}',
         ),
         actions: [

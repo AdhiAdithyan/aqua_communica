@@ -197,6 +197,7 @@ Future<_Printer> _open(
   ActivationLink link, {
   GivenDeviceStore? store,
   AppUser? user,
+  bool signedIn = true,
 }) async {
   final printer = _Printer();
   t.view.physicalSize = const Size(1080, 6000);
@@ -211,7 +212,9 @@ Future<_Printer> _open(
         givenDeviceStoreProvider.overrideWithValue(
           store ?? MemoryGivenDeviceStore(),
         ),
-        currentUserProvider.overrideWith((ref) => user),
+        currentUserProvider.overrideWith(
+          (ref) => signedIn ? (user ?? _signedInUser) : null,
+        ),
       ],
       child: const MaterialApp(home: RegisterDeviceScreen()),
     ),
@@ -289,7 +292,7 @@ void main() {
     t,
   ) async {
     final repo = _Repo();
-    await _open(t, repo, DummyActivationLink());
+    await _open(t, repo, DummyActivationLink(), signedIn: false);
     await _tap(t, find.byKey(const Key('type-transmitter')));
     await _tap(t, find.textContaining('Weak signal'));
     await _tap(t, create);
@@ -445,11 +448,11 @@ void main() {
     final printer = await _open(t, _Repo(), DummyActivationLink());
     printer._chosen = const PrinterDevice('00:11', 'Printer A');
     await _tap(t, find.byKey(const Key('type-transmitter')));
-    // This one fails: it must not be listed until it confirms.
+    // This one fails: it must not be listed until it confirms. Its unused
+    // number is removed, so leaving needs no confirmation.
     await _tap(t, find.textContaining('Weak signal'));
     await _tap(t, create);
     await _tap(t, find.byType(BackButton));
-    await _tap(t, find.text('Leave'));
     await _tap(t, find.byKey(const Key('completedDevices')));
     expect(find.textContaining('No device has been set up'), findsOneWidget);
     await _tap(t, find.byType(BackButton));
@@ -547,7 +550,7 @@ void main() {
       String button, {
       GivenDeviceStore? store,
     }) async {
-      final printer = await _open(t, repo, link, store: store);
+      final printer = await _open(t, repo, link, store: store, signedIn: true);
       printer._chosen = const PrinterDevice('00:11', 'Printer A');
       await _tap(t, find.byKey(const Key('type-gateway')));
       await _tap(t, find.textContaining('Strong signal'));
@@ -761,7 +764,7 @@ void main() {
 
     testWidgets('a report without a signed-in email stays pending', (t) async {
       final repo = _Repo();
-      await _open(t, repo, DummyActivationLink());
+      await _open(t, repo, DummyActivationLink(), signedIn: false);
       await _tap(t, find.byKey(const Key('type-transmitter')));
       await _tap(t, find.textContaining('Strong signal'));
       await _tap(t, create);
