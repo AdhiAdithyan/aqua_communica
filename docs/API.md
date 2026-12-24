@@ -216,11 +216,11 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 ### `POST /AQUACOMMUNICA/apk/recreate-device/` *(route on the server; not yet verified against the app)*
 **Use:** Give Life To Device, "change details" on a device that already has details. The user confirms. The server deletes the old identity and creates a new one. Bearer token, production only.
 
-| Parameter     | Type   | Required | Notes                                                               |
-| ------------- | ------ | -------- | ------------------------------------------------------------------- |
-| `device_type` | string | yes      |                                                                     |
-| `date_time`   | string | yes      |                                                                     |
-| `previous`    | object | yes      | The device as read over Bluetooth (same fields as the device below) |
+| Parameter     | Type   | Required | Notes                                                                                     |
+| ------------- | ------ | -------- | ----------------------------------------------------------------------------------------- |
+| `device_type` | string | yes      |                                                                                           |
+| `date_time`   | string | yes      |                                                                                           |
+| `previous`    | object | yes      | `{"sl_no": "<serial>"}` only: the old device's serial number. Other fields are not needed |
 
 **201:** the new device (same `data` shape as `create-device/`).
 **Rules:** if the answer is lost, the app may send the same `previous` again. It is deleted by then, which must not be an error. The app refuses to call this for a device that was replaced, because its number belongs to the new device.

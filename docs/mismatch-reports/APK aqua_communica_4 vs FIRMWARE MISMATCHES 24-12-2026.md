@@ -1,6 +1,6 @@
 # App `aqua_communica_4.zip` compared with the firmware and server, 24-12-2026
 
-> Status note (checked again 24-12-2026): checked against `main` at `35a7eaf`. The status in the update section at the end is current. Owners and open decisions: see `docs/OPEN_ISSUES.md`.
+> Status note (checked again 24-12-2026): checked against `main` at `5172c40`. The status in the update section at the end is current. Owners and open decisions: see `docs/OPEN_ISSUES.md`.
 
 App: `aqua_communica_4.zip`, 24-12 10:48, SHA-256 E66ADC18D225472652A1F23CC921C4923C0B2818A44B449E6D8022629DF8380A, one commit after `aqua_communica_3` (e9f4b08).
 Firmware: TX, repeater FR#1 and FR#2, Gateway (23-12) and Receiver (22-12), unchanged since the last comparison. Server: `Backend12.zip`, unchanged.
@@ -82,8 +82,8 @@ Checked against app `main` at `35a7eaf` (PRs #84 to #94 merged). Firmware and se
 
 | Item                             | Status                                                                                                                               | Firmware or server needed                                                                                        |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| C-1 refusal texts                | Done: `device_service_screen.dart:158-159`, `device_activation.dart:190-192`                                                         | Server: confirm `can_reset` and `recreate_problem` mean that. Server document not in the repo.                   |
-| C-2 re-issue, old serial         | Open: `device_service_screen.dart:602` opens `GiveLifeScreen()` with no `previous`                                                   | Server: `recreate-device/` accepts `previous` as a serial-only object for a device that is not configurable      |
+| C-1 refusal texts                | Done: `device_service_screen.dart:158-159`, `device_activation.dart:190-192`                                                         | Server: confirmed in `Backend.zip`.                                                                              |
+| C-2 re-issue, old serial         | Open: `device_service_screen.dart:602` opens `GiveLifeScreen()` with no `previous`                                                   | Done on the server (`Backend.zip`): `recreate-device/` accepts `previous` as a serial-only object                |
 | C-3 lost report                  | Done (PR #85): `give_life_screen.dart:486` blocks Back while the report is pending                                                   | None                                                                                                             |
 | C-4 blank-name repeater on Reset | Done (PR #85): `_blankName`, `device_service_screen.dart:188` and `206-207`                                                          | Firmware: see C-8                                                                                                |
 | C-5 settings revert              | Partly: `receiver_config_screen.dart:145` warns that the values can be old                                                           | Firmware: profile read returns the active pump mode and pulse                                                    |

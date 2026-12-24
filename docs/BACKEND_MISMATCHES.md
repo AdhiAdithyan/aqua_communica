@@ -2,6 +2,8 @@
 
 Compares the Django web server source (`Backend.zip`, the version supplied on 2026-12-23) with this app on `main`. Scope: `apps/apk`, `apps/core`, `apps/data_api`. `apps/frontend` (the web dashboard) is not used by the app. `apps/mqtt` was not reviewed.
 
+**Re-checked 2026-12-24** against `Backend.zip` (24-12-2026): the routes and the checked request and response keys match the app. The route `apk/create-child-user/` has been removed (M-07 closed). The table below is the 23-12 record.
+
 Method: every app HTTP call (method and path) matched to the server URLconf and view class; request keys matched to the server serializers; response keys matched to the server builders.
 
 Status of each item is as of this document. Fixed items keep their row so the history stays visible.
