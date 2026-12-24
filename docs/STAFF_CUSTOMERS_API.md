@@ -119,7 +119,7 @@ The same `Idempotency-Key` again returns the first result: the app resends after
 
 Sharing a Gateway or repeater by `uid` skips these steps: it is already mapped to the customer.
 
-Open on the server: `check-device-serial/` (`apps/apk/.../customer/device.py`) answers 403 to every role except `parent_user`, so the staff app cannot check a device. It answers 409 for every device that has an owner or a dealer. It must also accept a device allocated to the customer's own dealer, and one that was removed from a site of the same customer, or these can never be assigned again.
+Open on the server: `check-device-serial/` (`apps/apk/.../customer/device.py`). The 24-12 server audit says `parent_user`, `dealer`, `executive` and `dealer_executive` may call it. Not checked on a live server yet (see FIRMWARE_SERVER_APP_REPORT section 4.8). It answers 409 for every device that has an owner or a dealer. It must also accept a device allocated to the customer's own dealer, and one that was removed from a site of the same customer, or these can never be assigned again.
 
 **Device replacement rules** (`PUT /sites/{siteId}/devices/{uid}`):
 - The new device must be registered (else 404) and on no site at all (else 409 `device_assigned`), and must be the same class as the old one (else 400).

@@ -48,6 +48,29 @@ Basis: app code at `c7ac29e` (unchanged on `main` at `de55015`). Server: `Backen
 | APP-1 | Bench test: run limit, restart, reconnect   | A bench Receiver                | Open                           |
 | APP-3 | Bench test: Give Life refusal paths         | A bench device with server data | Open                           |
 
+### 1.3 Items from the 24-12 firmware audit
+
+The server team's firmware audit (`REPORT TO FIRMWARE DEVELOPER FULL AUDIT 24-12-2026`, `QUESTIONS FOR FIRMWARE DEVELOPERS 24-12-2026`) uses its own IDs. This table maps them to this report.
+
+| Audit ID     | This report    | Team                   | Status       |
+| ------------ | -------------- | ---------------------- | ------------ |
+| G-1          | F-9            | Gateway                | Open         |
+| G-3          | 3.1 (G-3)      | Gateway                | Open         |
+| G-7          | 3.1 (G-7)      | Gateway                | Confirm      |
+| G-8          | 3.1 (G-8)      | Gateway                | Open         |
+| Q-1          | 3.4 (Q-1)      | Transmitter            | Open         |
+| Q-2          | 3.1 (Q-2)      | Gateway                | Confirm      |
+| Q-3          | 3.1 (Q-3)      | Gateway                | Confirm      |
+| Q-4          | 3.1 (Q-4)      | Gateway                | Open         |
+| Q-5          | 3.3 (Q-5)      | Receiver               | Open         |
+| Q-6          | 3.3 (Q-6)      | Receiver               | Confirm      |
+| Q-7          | 3.1 (Q-7)      | Gateway                | Low priority |
+| R-1, R-2     | 3.3 (R-1, R-2) | Receiver               | Open         |
+| R-7          | 3.3 (R-7)      | Receiver               | Decision     |
+| P-1          | 3.6 (P-1)      | Project owner, Gateway | Decision     |
+| P-2          | 3.6 (P-2)      | Project owner, app     | Decision     |
+| Broker, host | 4.9            | Project owner          | Open         |
+
 ## 2. How to read the options
 
 Each item lists options in a table. "Pros" and "Cons" are for the project as a whole, not only for one team. The recommendation is the owning team's where the item says so; otherwise it is this report's. A decision number (D-n) is in [section 6](#6-decisions).
@@ -124,6 +147,85 @@ Each item lists options in a table. "Pros" and "Cons" are for the project as a w
 **Recommendation.** Option A, with B for a first check. Decision D-9.
 
 **App meanwhile.** No change (A-10). The device row shows the warning once the server sends it.
+
+#### G-3. Command cache keeps ids, not answers
+
+**Now.** `gw_cmdcache` keeps the last 32 command ids, not the answers. A repeated command is ignored, so a lost reply ends as "expired" after 60 s (`FIRMWARE_FIX_LIST.md`).
+
+**Example.** The app sends a command. The Gateway runs it, but the reply is lost. The app resends the same id. The Gateway ignores it, and the app reports "expired" after 60 s, although the first command ran.
+
+| Option                                        | Pros                                         | Cons                                            |
+| --------------------------------------------- | -------------------------------------------- | ----------------------------------------------- |
+| A. Keep the answer per id for the 60 s window | A repeat gets the same answer. No double run | Memory on the Gateway. Firmware change and test |
+| B. Keep as is; the app shows "expired"        | No change                                    | The user cannot tell whether the command ran    |
+
+**Recommendation.** Option A. Owner: Gateway team.
+
+#### G-7. ADD_SOURCE and REMOVE_SOURCE answers
+
+**Now.** The server uses `ADD_SOURCE` and `REMOVE_SOURCE` (`srcUid` 8 hex digits; `srcCls` 1 = transmitter, 3 = FR#2) in place of `SET_SOURCE`. The expected answers are 0 when already present or already gone, 2 when the list is full, 13 for an unsupported class, and 12 until built (`GATEWAY_TEAM_SERVER_ANSWERS.md` section 5.2).
+
+**Example.** A transmitter is added to a Gateway that already holds it. The answer must be 0, not an error.
+
+| Option                                           | Pros               | Cons                               |
+| ------------------------------------------------ | ------------------ | ---------------------------------- |
+| A. Gateway confirms the answers as listed        | Server unchanged   | Gateway must test each answer      |
+| B. Server maps the Gateway's answers its own way | No firmware change | Two rule sets that can drift apart |
+
+**Recommendation.** Option A. Owner: Gateway team.
+
+#### G-8. `rcv` is null in every record
+
+**Now.** The Gateway sends `"rcv": null` in every record (`gw_srvjournal.c`). Without `rcv` the server sends no level to a Receiver. The tank's "last reading" time is the time the server received the record, not the time it was measured.
+
+**Example.** A transmitter measures at 10:00. The record arrives at 10:20 through a backlog. The tank shows 10:20 as the last reading, and no level reaches the Receiver.
+
+| Option                                               | Pros                                         | Cons                                      |
+| ---------------------------------------------------- | -------------------------------------------- | ----------------------------------------- |
+| A. Gateway fills `rcv` with its own time             | Level reaches the Receiver. True reading age | The Gateway clock must be right (see F-9) |
+| B. Keep `null`; server stamps arrival time (current) | No change                                    | No level to Receivers. Wrong reading age  |
+
+**Recommendation.** Option A. Owner: Gateway team.
+
+#### Q-2. Upper-case UID in topic names
+
+**Now.** The server publishes commands and levels on `aqua/v1/<UID>/...` with an upper-case UID. A Gateway that subscribes with a lower-case UID would not receive them (not tested).
+
+| Option                               | Pros               | Cons                                   |
+| ------------------------------------ | ------------------ | -------------------------------------- |
+| A. Gateway uses upper case (confirm) | Matches the server | None                                   |
+| B. Server publishes both cases       | Works with either  | Doubles traffic. Hides a real mismatch |
+
+**Recommendation.** Option A. Owner: Gateway team.
+
+#### Q-3. Retained `status`
+
+**Now.** The server cannot tell how old a retained `status` is. It stamps it with the time it is received, so a stale "clock not set" or "src none" would look current. The Receiver's retained status is already ignored.
+
+| Option                                    | Pros                       | Cons                                        |
+| ----------------------------------------- | -------------------------- | ------------------------------------------- |
+| A. Do not retain `status`                 | Old state cannot look live | None                                        |
+| B. Keep retained; server ignores retained | No firmware change         | Loses a real current status after a restart |
+
+**Recommendation.** Option A. Owner: Gateway team.
+
+#### Q-4. Firmware update checks
+
+**Now.** `FW_UPDATE` carries a URL and a SHA-256 chosen by the sender. The server cannot prove who made the hash. The Gateway checks only the hash today (unknown; the firmware team must confirm).
+
+| Option                                     | Pros              | Cons                                |
+| ------------------------------------------ | ----------------- | ----------------------------------- |
+| A. Gateway verifies a signature            | Proves the author | Key management. Longer change       |
+| B. Gateway allows only listed URL prefixes | Simple. No keys   | Prefix list must be kept up to date |
+| C. Hash only (current)                     | No change         | No proof of who sent the update     |
+
+**Recommendation.** Option B now, option A later. Owner: Gateway team and project owner.
+
+#### Q-7. Journal number on a resend
+
+**Now.** When a record is resent after a lost ack, the journal number `j` may be reused or new. The server de-duplicates by (transmitter, session, sequence), so both work. The answer is needed only to confirm the tests.
+
+**Recommendation.** Confirm either way; low priority. Owner: Gateway team.
 
 #### S-3 (Gateway side). Shared Gateway facts
 
@@ -208,6 +310,52 @@ Each item lists options in a table. "Pros" and "Cons" are for the project as a w
 
 **Confirm.** The Receiver never sends `mismatch`. The app's Receiver handling is then simpler. **Cons:** none. The app handles every Receiver reply listed in `docs/mismatch-reports/`.
 
+#### Q-5. Rising counter in `status`
+
+**Now.** The Receiver has no clock. When the server was down, the broker delivers queued status messages later, and the server stamps them with arrival time. An old "pump RUNNING" can then look live.
+
+**Example.** The server is down for an hour. On recovery the broker delivers a "pump RUNNING" from before the outage. The server shows the pump as running.
+
+| Option                                                        | Pros                             | Cons                                |
+| ------------------------------------------------------------- | -------------------------------- | ----------------------------------- |
+| A. Add uptime seconds or a sequence to `status` (recommended) | The server can drop old messages | Firmware change in the status frame |
+| B. Keep arrival time only (current)                           | No change                        | Old status cannot be told from new  |
+
+**Owner:** Receiver team.
+
+#### Q-6. Profile body the Receiver must check
+
+**Now.** The server signs the profile body the phone sends and rewrites only the run limit (5 to 60). The other bytes (communication loss time, stop hold, pulse, mode bits, source path) are not checked by the server.
+
+| Option                                          | Pros                      | Cons                               |
+| ----------------------------------------------- | ------------------------- | ---------------------------------- |
+| A. Receiver refuses every unusable profile body | One place for the rules   | Firmware change and test           |
+| B. Server checks each byte                      | Fails before the Receiver | Two rule sets that can drift apart |
+
+**Recommendation.** Option A. Owner: Receiver team. Confirm (audit Q-6).
+
+#### R-1, R-2. Receiver commands over the internet
+
+**Now.** `PUMP_COMMANDS_ENABLED` is off on the server. The Receiver must accept commands on its own `cmd` topic and answer on `cmd/res`.
+
+| Option                               | Pros                | Cons                |
+| ------------------------------------ | ------------------- | ------------------- |
+| A. Enable when the firmware is ready | Remote pump control | Firmware work first |
+| B. Keep bench-only (current)         | No risk yet         | No remote control   |
+
+**Owner:** Receiver team and server team.
+
+#### R-7. Restart during the stop hold
+
+**Now.** A restart (command 48) is refused with 3 `BUSY` in every non-idle pump phase. The app shows "busy, try later".
+
+| Option                               | Pros                         | Cons                                           |
+| ------------------------------------ | ---------------------------- | ---------------------------------------------- |
+| A. Accept a restart in the stop hold | The user can restart at once | A restart during a stop hold needs a safe rule |
+| B. Refuse until idle (current)       | Safe                         | The user waits                                 |
+
+**Recommendation.** Either works; the server and app texts must match the decision. Owner: Receiver team and project owner.
+
 #### F-10. Receiver uplink to the server
 
 **Now.** The server reports the Receiver's pump phase and online state only after the Receiver's own status reaches it (`docs/MISMATCH_REPORT.md`, S-3 and S-4, from `Backend.zip` of 23-12). Until then the server returns `online` `false`, `lastSeen` `null` and phase `UNKNOWN`. The server side is done.
@@ -223,6 +371,21 @@ Each item lists options in a table. "Pros" and "Cons" are for the project as a w
 
 ### 3.4 TX team
 
+#### Q-1. Session number wraps
+
+**Now.** The session is 3 bits (0 to 7) in the record. The server keys a record by (transmitter, session, sequence) and orders readings only inside one session.
+
+**Example.** The session wraps from 7 to 0. An old row with the same triple now makes a new record look like a duplicate or a conflict. A late backlog from an old session can overwrite a newer tank level (audit finding 1).
+
+**Needed.** When the session increases, whether it wraps from 7 to 0, and whether the sequence restarts at 0 in a new session.
+
+| Option                                                                | Pros                                   | Cons                                        |
+| --------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------- |
+| A. Session increases on each boot; wrap and sequence reset documented | No frame change. Server adds the rules | Server rules must be written and tested     |
+| B. Longer session field                                               | Wrap is far away                       | Frame size change. Firmware and server work |
+
+**Recommendation.** Option A now. Owner: Transmitter team.
+
 #### F-4 (TX). Test vector
 
 **Needed.** The input text that produces the TX proof `AEAF391818994B95904F1FC4` and the 12-field checksum `F45C8050`.
@@ -234,6 +397,31 @@ Each item lists options in a table. "Pros" and "Cons" are for the project as a w
 #### F-4 (repeater). Test vector
 
 **Needed.** The input text that produces the repeater proof `F72AF80DB33F0C86C0C81C7C` and the 12-field checksum `625193D9`. Same options and recommendation as the TX vector (section 3.4).
+
+### 3.6 Cross-team and project-owner items
+
+#### P-1. Records can be forged
+
+**Now.** The CRC is not a signature. Anyone who can publish on `aqua/v1/<UID>/rec` can send a record with a valid CRC.
+
+| Option                                                     | Pros               | Cons                                 |
+| ---------------------------------------------------------- | ------------------ | ------------------------------------ |
+| A. MAC in the record                                       | Proves the sender  | Protocol change. Firmware and server |
+| B. Broker rule: each Gateway publishes only on its own UID | No firmware change | Broker setup per Gateway login       |
+| C. Both                                                    | Strongest          | Most work                            |
+
+**Recommendation.** Option B now, option C later. Owner: project owner (broker) and Gateway team.
+
+#### P-2. Proof of possession for a serial number
+
+**Now.** A parent user who knows a stock serial number can claim that device. The server cannot see that the phone holds the device, so it trusts the serial number.
+
+| Option                                              | Pros                              | Cons                                    |
+| --------------------------------------------------- | --------------------------------- | --------------------------------------- |
+| A. Leave as it is                                   | No change                         | Anyone with a serial can claim a device |
+| B. Device answers a server challenge over Bluetooth | Proves the phone holds the device | Firmware and app change                 |
+
+**Recommendation.** Option B. Interim: option A with a note in the app. Owner: firmware, app, project owner.
 
 ## 4. Server requests
 
@@ -293,6 +481,36 @@ Each item lists options in a table. "Pros" and "Cons" are for the project as a w
 ### 4.6 S-4. M-07 closed
 
 **Now.** `apk/create-child-user/` is removed from `Backend.zip` (no references). The data API `add_family` path is the one in use. No action.
+
+#### 4.7 Email delivery (outside the app and firmware)
+
+**Now.** Sign-in codes (4 digits) and new-user passwords are sent by email. The mail server accepts every message, but nothing arrives in the mailbox (8 messages tested on 24-12). The fault is on the mail domain owner's side (`EMAIL_DELIVERY_ISSUE_FOR_IT.md`).
+
+**Effect.** A customer cannot sign in, because the code never arrives.
+
+**Needed.** The mail domain owner fixes delivery. Nothing in the app or firmware changes.
+
+#### 4.8 check-device-serial roles
+
+**Now.** The 24-12 server audit says `parent_user`, `dealer`, `executive` and `dealer_executive` may call `check-device-serial/`. `STAFF_CUSTOMERS_API.md` (section on device assign) said every role except `parent_user` gets 403. The staff app calls it (`lib/data/customers.dart`, `HttpStaffApi`, about line 433).
+
+**Needed.** A live check with a dealer token. If the server still answers 403, the staff device assign fails. Then either the server allows staff, or the staff app uses another route.
+
+| Option                               | Pros                     | Cons                                           |
+| ------------------------------------ | ------------------------ | ---------------------------------------------- |
+| A. Server allows staff roles (audit) | Staff can assign devices | Server change if the live check fails          |
+| B. Staff app uses another route      | No server change         | Staff loses the check step; new route to build |
+
+**Recommendation.** Option A after the live check.
+
+#### 4.9 Host and broker (project owner)
+
+- Broker password: change it. Give each Gateway its own login, with publish rights only on `aqua/v1/<its UID>/#` (P-1).
+- Database port: published to the network on the server host. Restrict it.
+- Retention: the record, level, rejected-message and command tables keep no history. Decide the retention policy.
+- Web server: the development server, with no TLS in the repository. Put a TLS proxy in front.
+
+These are in `PENDING_WORK.md` (audit section, 24-12).
 
 ## 5. App fixes
 
@@ -370,7 +588,7 @@ Each item lists options in a table. "Pros" and "Cons" are for the project as a w
 
 #### A-11. Replace shows the server's pump message
 
-**Now.** The server answers 409 `pump_running` on a Receiver replace (S-5). A source check (24-12-2026) shows `ApiError` keeps the server's message for display, so no code change is needed. The path has not been checked on the bench.
+**Now.** The server answers 409 `pump_running` on a Receiver replace and on remove (S-5; audit 24-12, remove added). A source check (24-12-2026) shows `ApiError` keeps the server's message for display, so no code change is needed. The path has not been checked on the bench.
 
 **Example.** The pump runs. The user taps Replace. The screen should show the server's message. The message in this example is illustrative, not the server's exact text.
 
@@ -380,6 +598,28 @@ Each item lists options in a table. "Pros" and "Cons" are for the project as a w
 | B. If the message is not shown, add a line that shows `message` | Sure to show the text | Only needed if A fails |
 
 **Recommendation.** Check first (in the A-9 bench session).
+
+#### A-12. Child user can reach the ack button
+
+**Now.** A child user sees the Home tab only: the app removes the Alerts tab for child users (`lib/features/home/home_shell.dart`, lines 96–98). The ack button in `lib/features/alerts/alerts_screen.dart` (about line 175) has no role check. If a child user reached Alerts (for example through a future link), the server answers 403.
+
+**Blocked by:** decision D-11 (may a family member acknowledge alerts).
+
+| Option                                                  | Pros                        | Cons                                              |
+| ------------------------------------------------------- | --------------------------- | ------------------------------------------------- |
+| A. If no (recommended): hide the button for child users | Matches the child user rule | A child user who needs to ack must ask a parent   |
+| B. If yes: keep the button for child users              | Family can ack              | Tab stays hidden today; needs a change to show it |
+
+#### A-13. Password change at first sign-in
+
+**Now.** Not built. A new owner or family member gets an emailed password (audit 24-12). The audit suggests a server flag and an app step.
+
+**Blocked by:** decision D-12.
+
+| Option                                                            | Pros                         | Cons                          |
+| ----------------------------------------------------------------- | ---------------------------- | ----------------------------- |
+| A. Server flag and app "choose a new password" step (recommended) | Emailed password is replaced | Server flag and app work      |
+| B. Keep the emailed password (current)                            | No change                    | Emailed password stays in use |
 
 ### 5.3 Open: blocked by another team
 
@@ -429,18 +669,20 @@ Each item lists options in a table. "Pros" and "Cons" are for the project as a w
 
 ## 6. Decisions
 
-| #    | Decision                                   | Options                                  | Recommendation                                  | Who                    |
-| ---- | ------------------------------------------ | ---------------------------------------- | ----------------------------------------------- | ---------------------- |
-| D-1  | Factory record policy (F-8)                | Set it / service step / mixed            | Set it (Gateway team)                           | Project, firmware team |
-| D-2  | Shared Gateway, server (S-3)               | Refuse / firmware supports it            | Keep sharing with a note                        | Project, server team   |
-| D-3  | Level during a run (A-4, F-5)              | Hide / show when not stopping            | Hide until F-5                                  | Project, app team      |
-| D-4  | Settings send (A-2)                        | Send dialog only / per-field send        | Per-field send, after checking the write format | Project, app team      |
-| D-5  | Gateway matching clear (F-1)               | Erase own copy / new frame / keep        | Erase own copy (Gateway team)                   | Project, firmware team |
-| D-6  | Gateway checksum in tests (A-7)            | Checksums only / compute proof           | Checksums only (done)                           | App team               |
-| D-7  | Gateway FR store (F-8)                     | Align with FR#1 / keep refusal           | Align (Gateway team)                            | Project, firmware team |
-| D-8  | Shared Gateway, app note (A-8)             | Keep sharing with note / refuse          | Keep with note                                  | Project, app team      |
-| D-9  | Gateway status for the clock warning (F-9) | Firmware sends status / test only / drop | Firmware sends status                           | Project, firmware team |
-| D-10 | Run limit range in the spec (PRD-1)        | 5–60 / raise the Receiver limit          | 5–60; correct the spec                          | Product owner          |
+| #    | Decision                                                       | Options                                  | Recommendation                                  | Who                    |
+| ---- | -------------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------- | ---------------------- |
+| D-1  | Factory record policy (F-8)                                    | Set it / service step / mixed            | Set it (Gateway team)                           | Project, firmware team |
+| D-2  | Shared Gateway, server (S-3)                                   | Refuse / firmware supports it            | Keep sharing with a note                        | Project, server team   |
+| D-3  | Level during a run (A-4, F-5)                                  | Hide / show when not stopping            | Hide until F-5                                  | Project, app team      |
+| D-4  | Settings send (A-2)                                            | Send dialog only / per-field send        | Per-field send, after checking the write format | Project, app team      |
+| D-5  | Gateway matching clear (F-1)                                   | Erase own copy / new frame / keep        | Erase own copy (Gateway team)                   | Project, firmware team |
+| D-6  | Gateway checksum in tests (A-7)                                | Checksums only / compute proof           | Checksums only (done)                           | App team               |
+| D-7  | Gateway FR store (F-8)                                         | Align with FR#1 / keep refusal           | Align (Gateway team)                            | Project, firmware team |
+| D-8  | Shared Gateway, app note (A-8)                                 | Keep sharing with note / refuse          | Keep with note                                  | Project, app team      |
+| D-9  | Gateway status for the clock warning (F-9)                     | Firmware sends status / test only / drop | Firmware sends status                           | Project, firmware team |
+| D-10 | Run limit range in the spec (PRD-1)                            | 5–60 / raise the Receiver limit          | 5–60; correct the spec                          | Product owner          |
+| D-11 | Family member acknowledges alerts (A-12)                       | Yes / No                                 | No: family views only (child_user rule)         | Project, product owner |
+| D-12 | New owner or family member changes the emailed password (A-13) | Change at first sign-in / keep           | Change at first sign-in                         | Project, product owner |
 
 ## 7. Order of work
 
@@ -451,6 +693,7 @@ Each item lists options in a table. "Pros" and "Cons" are for the project as a w
 5. Product owner: PRD-1 (D-10).
 6. App, once F-3 lands: A-2 (per D-4).
 7. Close APP-2 in the handoff (A-10).
+8. Decide D-11 and D-12; then A-12 and A-13 in the app. Live check of check-device-serial roles (4.8).
 
 ## 8. Not verified
 
@@ -460,3 +703,4 @@ Each item lists options in a table. "Pros" and "Cons" are for the project as a w
 - The app's use of the 409 `pump_running` message (A-11) was not checked on the bench.
 - The examples in this report (serials, times, texts) are illustrative unless a line says it is the source text.
 - No device tests were run for this report.
+- `Backend.zip` is no longer on the Desktop. The audit claims for check-device-serial roles, remove `pump_running` and email delivery were not re-checked here.

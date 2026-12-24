@@ -106,7 +106,7 @@ Basis: app `main` at `c7ac29e` (app code changed by PR #99 since `fe04099`). The
 ## Server team
 
 ### S-1. Re-issue with a serial-only `previous`
-- **Now:** `recreate-device/` takes `previous` with `sl_no` only (`apps/apk/views/apk/production/device.py`, line 440). The app sends no `previous` on re-issue yet (A-1).
+- **Now:** `recreate-device/` takes `previous` with `sl_no` only (`apps/apk/views/apk/production/device.py`, line 440). The app sends `previous: {sl_no}` since PR #99 (A-1).
 - **Done on the server:** serial-only `previous` accepted; a replaced device refused; a repeated call is safe (`previous` may already be gone).
 - **Checked:** in `Backend.zip` (24-12-2026), source only, not run.
 - **App:** done (PR #99): re-issue passes the old serial and sends `previous: {sl_no}`.
