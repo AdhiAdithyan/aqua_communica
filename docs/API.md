@@ -2,13 +2,13 @@
 
 Every server call the AQUA COMMUNICA and AQUA Staff apps make. For each call: what it is for, who uses it, the parameters the app sends, what it answers and the errors the app handles. Code: `lib/data/auth_repository.dart` (sign-in, devices), `lib/data/aqua_api.dart` (tanks, alerts, pump), `lib/data/customers.dart` (customers, sites, family), `lib/ble/device_activation.dart` and `lib/ble/device_mapping.dart` (device shapes), `packages/sil_license` (license).
 
-| Group                               | Base path                                                                                                                      | Status                                                                                                                          |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| Sign-in and devices                 | `/AQUACOMMUNICA/apk`                                                                                                           | Live on the server; device calls marked *not yet verified* are not yet tested against the app                                                                 |
-| Token refresh                       | `/AQUACOMMUNICA/web/core/token/refresh/`                                                                                       | Live                                                                                                                            |
+| Group                               | Base path                                                                                                                      | Status                                                                                                                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in and devices                 | `/AQUACOMMUNICA/apk`                                                                                                           | Live on the server; device calls marked *not yet verified* are not yet tested against the app                                                                              |
+| Token refresh                       | `/AQUACOMMUNICA/web/core/token/refresh/`                                                                                       | Live                                                                                                                                                                       |
 | Tanks, alerts, pump commands        | `DATA_API_PATH` (default `/api/v1`)                                                                                            | Spec v1.1 section 12. Live on the server (the app's default). `FakeAquaApi` serves the same shapes with `USE_FAKE_DATA=true`, except `ble-command`, which it refuses (501) |
-| Customers, sites, family, ownership | `DATA_API_PATH`                                                                                                                | Live on the server. Contract: [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md). `FakeStaffApi` serves it with `USE_FAKE_DATA=true` |
-| Softland license                    | `https://licencemanagement.softlandindia.net/public/api/` (LIVE) or `https://202.88.237.210:8093/LicenceMgmt/public/api/` (QA) | Softland's server, not AQUA's                                                                                                   |
+| Customers, sites, family, ownership | `DATA_API_PATH`                                                                                                                | Live on the server. Contract: [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md). `FakeStaffApi` serves it with `USE_FAKE_DATA=true`                                         |
+| Softland license                    | `https://licencemanagement.softlandindia.net/public/api/` (LIVE) or `https://202.88.237.210:8093/LicenceMgmt/public/api/` (QA) | Softland's server, not AQUA's                                                                                                                                              |
 
 The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`). The data path is `DATA_API_PATH`.
 
@@ -184,7 +184,7 @@ Production uses these in the Register tab. The Bluetooth steps of these flows ar
 
 | Field             | Notes                                                                                                                                                            |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `device_type`     | `transmitter`, `repeater`, `gateway`, `receiver`                                                                            |
+| `device_type`     | `transmitter`, `repeater`, `gateway`, `receiver`                                                                                                                 |
 | `label`           | Text shown to the user                                                                                                                                           |
 | `default_bt_name` | Prefix used as the Bluetooth scan filter. Items without one are left out. `SILRP` is shared by both repeater types, so the app asks the user to check the device |
 
@@ -247,11 +247,11 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 
 ### `POST /AQUACOMMUNICA/apk/device-registration-status/` *(route on the server; not yet verified against the app)*
 **Use:** Give Life, after the device has its details. The app reports `success` once the read-back matches. It reports `fail` only for a number the device never took (it still holds nothing): the server then deletes that device row, so the number is dead. Bearer token, production only.
-| Parameter             | Type   | Required | Notes                                 |
-| --------------------- | ------ | -------- | ------------------------------------- |
-| `serial_number`       | string | yes      | The number created                    |
-| `registration_status` | string | yes      | `success` or `fail`                   |
-| `device_type`         | string | yes      | Must match the device                 |
+| Parameter             | Type   | Required | Notes                                  |
+| --------------------- | ------ | -------- | -------------------------------------- |
+| `serial_number`       | string | yes      | The number created                     |
+| `registration_status` | string | yes      | `success` or `fail`                    |
+| `device_type`         | string | yes      | Must match the device                  |
 | `email`               | string | yes      | Email of the signed-in production user |
 **201** on `success`; **200** on `fail` (`deleted: true`). On a re-issue the reply carries `replaces` (the old serial), at the top or in `data`; the app shows the owner-and-tanks move only after this reply. **409 `already_registered`** on a repeat `success`: the app treats it as done. **404** on a repeat `fail`: treated as done. Other errors keep the report pending, and the app sends it again on request.
 
@@ -315,11 +315,11 @@ Base `DATA_API_PATH`, default `/api/v1`. Spec v1.1 section 12. Customers see the
 ### `GET /devices/{txUid}/levels`
 **Use:** Level history screen (24 hours, 7 days or 30 days).
 
-| Parameter | In    | Type         | Required | Notes                              |
-| --------- | ----- | ------------ | -------- | ---------------------------------- |
-| `txUid`   | path  | string       | yes      | Transmitter UID                    |
-| `from`    | query | ISO 8601 UTC | yes      | Start of the range                 |
-| `to`      | query | ISO 8601 UTC | yes      | End of the range                   |
+| Parameter | In    | Type         | Required | Notes                                     |
+| --------- | ----- | ------------ | -------- | ----------------------------------------- |
+| `txUid`   | path  | string       | yes      | Transmitter UID                           |
+| `from`    | query | ISO 8601 UTC | yes      | Start of the range                        |
+| `to`      | query | ISO 8601 UTC | yes      | End of the range                          |
 | `bucket`  | query | string       | yes      | `5m` for 24 hours, `1h` for 7 and 30 days |
 
 **Answer:** `[LevelPoint]`.
@@ -403,21 +403,21 @@ Used by the tank screen's Start pump and Stop pump, for staff and customers (`ca
 ### Result codes
 Shared with the Bluetooth AQRA frame (`lib/core/result_texts.dart`):
 
-| Code | Text                                                                 |
-| ---- | -------------------------------------------------------------------- |
-| 0    | OK                                                                   |
-| 1    | No fresh level data                                                  |
-| 2    | Tank is full                                                         |
+| Code | Text                                                                                                                                                                                                                                                                     |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0    | OK                                                                                                                                                                                                                                                                       |
+| 1    | No fresh level data                                                                                                                                                                                                                                                      |
+| 2    | Tank is full                                                                                                                                                                                                                                                             |
 | 3    | Busy. Pump start or stop: "Pump is in stop hold, try later". Restart (command 48): "The Receiver is busy: the pump is running or in stop hold. Restart when it is idle." Settings write: "The Receiver is busy: the pump is running or in stop hold. Try again shortly." |
-| 4, 5 | Security check failed, try again                                     |
-| 6    | Pump is not running                                                  |
-| 7    | Command was not understood                                           |
-| 8    | Wrong receiver                                                       |
-| 9    | Invalid settings                                                     |
-| 10   | Could not save                                                       |
-| 11   | Command expired, or the device clock is not set                      |
-| 12   | This receiver or gateway does not support that command.              |
-| 13   | The command values are not accepted.                                 |
+| 4, 5 | Security check failed, try again                                                                                                                                                                                                                                         |
+| 6    | Pump is not running                                                                                                                                                                                                                                                      |
+| 7    | Command was not understood                                                                                                                                                                                                                                               |
+| 8    | Wrong receiver                                                                                                                                                                                                                                                           |
+| 9    | Invalid settings                                                                                                                                                                                                                                                         |
+| 10   | Could not save                                                                                                                                                                                                                                                           |
+| 11   | Command expired, or the device clock is not set                                                                                                                                                                                                                          |
+| 12   | This receiver or gateway does not support that command.                                                                                                                                                                                                                  |
+| 13   | The command values are not accepted.                                                                                                                                                                                                                                     |
 
 Code 3 depends on the command: `resultText(code, cmd:)` in `lib/core/result_texts.dart` picks the text.
 
@@ -448,12 +448,12 @@ The app checks the Receiver's AQRA read-back (mode [10], pulse [11]) against wha
 ### `POST /devices/{rxUid}/ble-profile`
 **Use:** writes the site's saved pump run limit into the Receiver's profile over Bluetooth (Receiver settings, opened from a site). Save the site setting first (`PUT /sites/{id}/settings`); the server takes the limit from the saved setting, not from the request.
 
-| Parameter         | In     | Type       | Required | Notes |
-| ----------------- | ------ | ---------- | -------- | ----- |
-| `rxUid`           | path   | string     | yes      | Receiver UID |
-| `Idempotency-Key` | header | uuid       | yes      | One per write; a re-sign after a moved challenge uses a new key |
+| Parameter         | In     | Type       | Required | Notes                                                                                                                   |
+| ----------------- | ------ | ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `rxUid`           | path   | string     | yes      | Receiver UID                                                                                                            |
+| `Idempotency-Key` | header | uuid       | yes      | One per write; a re-sign after a moved challenge uses a new key                                                         |
 | `profile`         | body   | hex string | yes      | The Receiver's profile body: the last 24 bytes of its 26-byte Profile read (characteristic 843c0004), 48 hex characters |
-| `challenge`       | body   | hex string | yes      | The 8 bytes at AQRS [24–31] of the Receiver's status, as 16 hex characters |
+| `challenge`       | body   | hex string | yes      | The 8 bytes at AQRS [24–31] of the Receiver's status, as 16 hex characters                                              |
 
 **200:** `{"frame": "…", "autoStopMin": 45, "generation": 8}`: `frame` is the signed 64-byte AQRP frame (128 hex characters), written unchanged to characteristic 843c0004. `autoStopMin` is the limit the server signed.
 
@@ -492,11 +492,11 @@ The customers API is on the server; the write calls are not yet verified against
 ### `POST /customers/{id}/sites`
 **Use:** Add site (staff and the account holder); "Add tank" on a place adds to that place.
 
-| Parameter  | In   | Type   | Required | Notes                                                                    |
-| ---------- | ---- | ------ | -------- | ------------------------------------------------------------------------ |
-| `id`       | path | string | yes      | Customer id                                                              |
-| `name`     | body | string | yes      | Tank or site name                                                        |
-| `location` | body | string | no       | Place; omitted when empty                                                |
+| Parameter  | In   | Type   | Required | Notes                                                                                                            |
+| ---------- | ---- | ------ | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `id`       | path | string | yes      | Customer id                                                                                                      |
+| `name`     | body | string | yes      | Tank or site name                                                                                                |
+| `location` | body | string | no       | Place; omitted when empty                                                                                        |
 | `tank`     | body | object | no       | `{type, typeName, heightCm, capacityL, sensorCount, material, materialName, shape, widthCm}`; omitted when empty |
 
 `tank.type`: `overhead`, `underground`, `ground`, `other`. For `other`, `typeName` is the user's own words (1–40 characters). `heightCm` 10–3000 (optional), `capacityL` 1–1000000 (required when a tank is given), `sensorCount` 1–4 (required). `material`: `plastic`, `concrete`, `aluminium`, `steel`, `fibreglass`, `brick`, `other` (optional); `materialName` is the user's own words for `other` (required then, 1–40 characters). `shape`: `cylindrical`, `rectangular`, `square`, `other` (optional). `widthCm` 10–3000 (optional; the diameter for a cylindrical tank). A tank edit sends all of them, so a `null` clears a value.
@@ -772,7 +772,7 @@ Tabs: Customers, Alerts, Nearby, Account. The Staff app first checks the Softlan
 | Tab or screen                                  | Calls                                                                                                                           |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | License, before sign-in                        | Softland `ProductAuthentication`, `DeviceRegistration`, `CheckDeviceStatus` [8]; company registration `ProductRegistration` [8] |
-| Sign-in                                        | `apk/login/` [2]. Staff get tokens with no OTP; the app shows the OTP screen only if a staff response asks for one                |
+| Sign-in                                        | `apk/login/` [2]. Staff get tokens with no OTP; the app shows the OTP screen only if a staff response asks for one              |
 | Customers list                                 | `GET /customers` [7]                                                                                                            |
 | Customer page (contact, sites, family)         | `GET /customers/{id}` [7]                                                                                                       |
 | Open live tank; live tank; history             | `GET /sites/{id}/level`, `GET /devices/{uid}`, `GET /devices/{tx}/levels` [4]                                                   |
@@ -791,18 +791,18 @@ Staff do not transfer ownership (`canTransferOwnership` is for the account holde
 
 Tabs: Register, Nearby, Account. The Register tab has Give Life To Device, Reset Device, Replace device and Completed devices.
 
-| Tab or screen                          | Calls                                                                                                   |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| License, sign-in                       | As for the other staff roles [8], [2]                                                                   |
-| Give Life To Device: types             | `GET apk/device-types/` [3]                                                                             |
-| Give Life: check the held device       | `POST apk/device-details/` [3] (route on the server; not yet verified against the app)                                                  |
+| Tab or screen                          | Calls                                                                                                               |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| License, sign-in                       | As for the other staff roles [8], [2]                                                                               |
+| Give Life To Device: types             | `GET apk/device-types/` [3]                                                                                         |
+| Give Life: check the held device       | `POST apk/device-details/` [3] (route on the server; not yet verified against the app)                              |
 | Give Life: new number                  | `POST apk/create-device/` [3]; or `POST apk/recreate-device/` after a change is confirmed [3] (route on the server) |
-| Reset Device                           | `POST apk/device-details/` [3] (route on the server); `POST apk/reset-device/` [3] (route on the server)                        |
-| Replace device                         | `POST apk/device-details/` [3] (route on the server); `POST apk/replace-device/` [3] (route on the server)                      |
-| Give Life: report the result           | `POST apk/device-registration-status/` [3] (route on the server; not yet verified against the app)                 |
-| Completed devices, print label, export | No server call. Stored and printed on the phone                                                         |
-| Nearby                                 | Bluetooth scan only. Production cannot open a Receiver, so no `ble-command`                             |
-| Account: log out                       | `apk/logout/` [2]                                                                                       |
+| Reset Device                           | `POST apk/device-details/` [3] (route on the server); `POST apk/reset-device/` [3] (route on the server)            |
+| Replace device                         | `POST apk/device-details/` [3] (route on the server); `POST apk/replace-device/` [3] (route on the server)          |
+| Give Life: report the result           | `POST apk/device-registration-status/` [3] (route on the server; not yet verified against the app)                  |
+| Completed devices, print label, export | No server call. Stored and printed on the phone                                                                     |
+| Nearby                                 | Bluetooth scan only. Production cannot open a Receiver, so no `ble-command`                                         |
+| Account: log out                       | `apk/logout/` [2]                                                                                                   |
 
 Production has no route to customers, sites, tanks, alerts or pump control.
 

@@ -73,7 +73,7 @@ Screen files are under `lib/features/`. Layouts are drawn in [WIREFRAMES.md](WIR
 | `auth/splash_screen.dart`            | both     | Shown while the stored session is restored                                                | 1, 2      |
 | `auth/login_screen.dart`             | both     | Email and password; flavor-specific text; message if the account belongs to the other app | 1, 2      |
 | `auth/register_screen.dart`          | customer | New parent_user account; also used to name the new owner in a transfer                    | 1         |
-| `auth/otp_screen.dart`               | both     | 4-digit emailed code (customer; staff only if a staff response asks for one)                 | 3         |
+| `auth/otp_screen.dart`               | both     | 4-digit emailed code (customer; staff only if a staff response asks for one)              | 3         |
 | `license/license_screen.dart`        | staff    | Customer ID, and company registration tab; runs before sign-in                            | 2         |
 | `license/license_card.dart`          | staff    | Licence card with "Check license" button; shows the result                                | 2         |
 | `license/license_register_form.dart` | staff    | Registration form with "Register" button                                                  | 2         |
