@@ -19,7 +19,7 @@ What is still open between the app, the firmware and the server, what each side 
 | S-3 | Refuse `share-device` for a Gateway already used by another tank                          | Server and project            | Open. App allows it                                            |
 | A-1 | Re-issue passes the old serial                                                            | App, blocked by S-1           | Open                                                           |
 | A-2 | Settings save sends profile-read values                                                   | App partly, root in F-3       | Warning only                                                   |
-| A-3 | Mismatch text for callers other than Give Life                                            | App                           | Open, can fix now                                              |
+| A-3 | Mismatch text for callers other than Give Life                                            | App                           | Done                                                           |
 | A-4 | Level hidden during any pump run                                                          | App decision, real fix in F-5 | Open                                                           |
 | A-5 | Vector tests for the proofs and checksums                                                 | App, blocked by F-4           | Open                                                           |
 | A-6 | Manual device checks for PRs #84 and #85                                                  | App team                      | Not run                                                        |
