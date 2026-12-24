@@ -339,8 +339,9 @@ final historyProvider = FutureProvider.autoDispose
         points.addAll(await api.levels(k.tx, from, to, k.period.bucket));
         from = to;
       }
-      points.sort((a, b) => a.t.compareTo(b.t));
-      return points;
+      // The split calls share their edge time: keep one point per time.
+      final byTime = {for (final p in points) p.t: p};
+      return byTime.values.toList()..sort((a, b) => a.t.compareTo(b.t));
     });
 
 // ---- Staff: allocated customers -----------------------------------------------

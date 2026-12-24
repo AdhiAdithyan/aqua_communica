@@ -42,6 +42,17 @@ class MappingException implements Exception {
   String toString() => message;
 }
 
+/// The device's copies of its identity differ (firmware, Gateway and repeater).
+/// The reply names no UID or serial, so a clear needs the identity the server
+/// holds for the device; see `clearIdentity`.
+class DeviceMismatch extends MappingException {
+  const DeviceMismatch()
+    : super(
+        'The device holds inconsistent data and cannot be cleared from the app. '
+        'Do not switch it off and on: that does not help. Tell the support team.',
+      );
+}
+
 /// The Bluetooth side of mapping: finds the device near the phone, sends it
 /// its details and returns once the device confirms. Throws
 /// [MappingException] otherwise.

@@ -375,8 +375,10 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         registered.recreateRefusal,
       );
     } on ApiError catch (e) {
-      // Not registered any more: no other device uses the number.
-      if (e.status == 404) return (false, null);
+      // A reset number is not free: it cannot be used again, so the change
+      // stops with the server's message. Any other 404 means not registered:
+      // no other device uses the number.
+      if (e.code != 'device_reset' && e.status == 404) return (false, null);
       rethrow;
     }
   }

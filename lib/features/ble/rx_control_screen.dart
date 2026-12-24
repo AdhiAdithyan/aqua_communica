@@ -162,7 +162,12 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
                         ListTile(
                           title: const Text('Level'),
                           trailing: Text(
-                            st.level == null ? 'No data' : '${st.level} %',
+                            st.pumpRunning || st.pumpStopping
+                                // The relays show the pump pattern then, not the tank.
+                                ? 'Not available while the pump is being switched'
+                                : st.level == null
+                                ? 'No data'
+                                : '${st.level} %',
                             style: TextStyle(
                               color: st.level == null ? Colors.grey : null,
                             ),
@@ -205,12 +210,9 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
                       child: FilledButton.icon(
                         icon: const Icon(Icons.play_arrow),
                         label: const Text('START'),
-                        onPressed:
-                            _busy ||
-                                st == null ||
-                                !st.fresh ||
-                                st.level == 100 ||
-                                st.pumpStopping
+                        // Not disabled for stop hold or a full tank: the
+                        // Receiver's answer is shown instead.
+                        onPressed: _busy || st == null || !st.fresh
                             ? null
                             : () => _pump(RxCmd.pumpStart),
                       ),

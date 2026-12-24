@@ -109,9 +109,9 @@ class _WrongDevice extends DummyActivationLink {
   }
 
   @override
-  Future<void> clearIdentity(NearbyDevice device) {
+  Future<void> clearIdentity(NearbyDevice device, {CreatedDevice? identity}) {
     clears++;
-    return super.clearIdentity(device);
+    return super.clearIdentity(device, identity: identity);
   }
 }
 
@@ -174,11 +174,11 @@ class _StuckDevice extends DummyActivationLink {
   String? stuck;
 
   @override
-  Future<void> clearIdentity(NearbyDevice device) {
+  Future<void> clearIdentity(NearbyDevice device, {CreatedDevice? identity}) {
     if (stuck != null && device.address.endsWith(stuck!)) {
       throw const MappingException('No answer.');
     }
-    return super.clearIdentity(device);
+    return super.clearIdentity(device, identity: identity);
   }
 }
 

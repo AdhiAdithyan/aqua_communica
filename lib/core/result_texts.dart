@@ -5,15 +5,22 @@ const _restartCmd = 0x30;
 /// (spec v1.1 sections 15 and 16.3). One table for every device.
 ///
 /// [cmd] is the command the result answers, when known: code 3 (BUSY) means a
-/// stop hold for a pump start or stop, but a pump run or an update for a
-/// restart.
-String resultText(int code, {int? cmd}) => switch (code) {
+/// stop hold for a pump start or stop, but the pump running or in stop hold for
+/// a restart. [settings] is true for a settings write: code 3 there means the
+/// pump or an update is running, not a stop hold.
+String resultText(
+  int code, {
+  int? cmd,
+  bool settings = false,
+}) => switch (code) {
   0 => 'OK',
   1 => 'No fresh level data',
   2 => 'Tank is full',
   3 =>
     cmd == _restartCmd
-        ? 'The pump is running. Restart when it is idle.'
+        ? 'The Receiver is busy: the pump is running or in stop hold. Restart when it is idle.'
+        : settings
+        ? 'The Receiver is busy (pump or update running). Try again shortly.'
         : 'Pump is in stop hold, try later',
   4 || 5 => 'Security check failed, try again',
   6 => 'Pump is not running',
