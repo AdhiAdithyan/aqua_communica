@@ -126,6 +126,7 @@ All paths are under `/AQUACOMMUNICA/apk`. These calls carry no token unless mark
 ```
 - If the OTP answer names a role the flavor does not allow, the app turns the account away before the OTP screen.
 - **Errors:** `401` wrong email or password; `409` or `code: "session_active"`: the account is signed in on another phone. The app asks before sending `force: true`, which signs the other phone out.
+- **Customers without a password:** the server sends the code only to `parent_user` and `child_user`. Staff or an unknown email without a password get `401`. A customer without a licence gets `403` `Your profile is not active`. More than 30 code checks for one account in 24 hours gets `429`.
 
 ### `POST /AQUACOMMUNICA/apk/login/verify-otp/`
 **Use:** second sign-in step for customers, after the emailed code. No token.

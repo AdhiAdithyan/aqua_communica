@@ -828,12 +828,12 @@ void main() {
         return (201, {'success': true, 'data': device('NEW1')});
       });
       server.on('POST', '$apk/reset-device/', (r) {
-        expect(r.body['device']['sl_no'], 'OLD1');
-        expect(r.body['device']['uid'], '10000001');
+        expect(r.body.containsKey('device'), isFalse);
+        expect(r.body.containsKey('date_time'), isTrue);
         return (200, {'success': true, 'data': null});
       });
       server.on('POST', '$apk/replace-device/', (r) {
-        expect(r.body['device']['sl_no'], 'OLD1');
+        expect(r.body.containsKey('device'), isFalse);
         expect(r.body['bt_address'], 'CC:DD');
         return (200, {'success': true, 'data': null});
       });
