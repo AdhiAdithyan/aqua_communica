@@ -49,7 +49,7 @@ Earlier related PRs: #70 (M-01 run limit 5–60), #74 (write run limit over BLE)
 | APP-1 | Run limit, restart and reconnect not checked on a real Receiver | A-1 and A-2 rest on the firmware 1.2.1 description in the task file only.                          | Hardware test (section 4)              |
 | APP-2 | Gateway clock warning not shown from the gateway list           | The app never calls `tank/<pk>/gateway-command/`. That route returns `warning` and `warning_text`. | Decide whether the app needs this list |
 | APP-3 | Give Life refusal path not tested                               | A-4 refusal (on a site, on a tank) needs a Bluetooth link. Only model tests exist.                 | Hardware test (section 4)              |
-| APP-4 | Documentation cosmetic                                          | `docs/MISMATCH_REPORT.md` header now names `main` at `c7ac29e`.                                    | Done: header now names `35a7eaf`       |
+| APP-4 | Documentation cosmetic                                          | `docs/MISMATCH_REPORT.md` header now names `main` at `c7ac29e`.                                    | Done: header now names `c7ac29e`       |
 
 ### 3.2 Server
 
