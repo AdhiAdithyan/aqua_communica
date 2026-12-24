@@ -48,7 +48,7 @@ flowchart TD
   N[New customer: Create account] --> C[POST apk/create-parent-user/]
   C -- 201, email filled in --> S
   C -- error --> N
-  S[Email + password] --> P[POST apk/login/]
+  S[Email; password for staff only] --> P[POST apk/login/]
   P --> R{Answer}
   R -- 409 / session_active --> Q{Sign out the<br/>other phone?}
   Q -- yes --> P2[POST login/ with force: true] --> R

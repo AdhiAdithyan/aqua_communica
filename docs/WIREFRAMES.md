@@ -38,8 +38,8 @@ Quoted text is what the screen shows. Phone width is about 36 characters here.
 │ (◉)            STEP 1 OF 2 · SIGN IN│
 │                                    │
 │ Sign in to AQUA COMMUNICA          │
-│ Enter your email and password,     │
-│ then verify with a single-use code.│
+│ Enter your email. We will send     │
+│ a single-use code by email.        │
 │ ┌────────────────────────────────┐ │
 │ │ Email address                  │ │
 │ │ ✉ ▭ name@example.com           │ │

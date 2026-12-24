@@ -53,7 +53,9 @@ Future<void> login(
   await t.enterText(find.byKey(const Key('email')), email);
   // Both apps ask for a password.
   if (find.byKey(const Key('password')).evaluate().isNotEmpty) {
-    await t.enterText(find.byKey(const Key('password')), password);
+    if (find.byKey(const Key('password')).evaluate().isNotEmpty) {
+      await t.enterText(find.byKey(const Key('password')), password);
+    }
   }
   await t.tap(find.byKey(const Key('login')));
   await settle(t);
@@ -92,14 +94,13 @@ bool enabled(WidgetTester t, Key k) {
 
 void main() {
   group('Login', () {
-    testWidgets('customer app: email + password, then OTP', (t) async {
+    testWidgets('customer app: email, then OTP (no password field)', (t) async {
       await boot(t);
-      expect(find.byKey(const Key('password')), findsOneWidget);
+      expect(find.byKey(const Key('password')), findsNothing);
       expect(find.text('Continue & send OTP'), findsOneWidget);
       await t.tap(find.byKey(const Key('login')));
       await t.pump();
       expect(find.text('Enter a valid email address.'), findsOneWidget);
-      expect(find.text('Enter your password.'), findsOneWidget);
       await login(t, 'family@x.in');
       expect(find.text('Verify login'), findsOneWidget);
       await otp(t, '1234');

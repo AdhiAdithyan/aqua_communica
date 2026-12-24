@@ -79,7 +79,9 @@ void main() {
     );
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('email')), email);
-    await t.enterText(find.byKey(const Key('password')), 'pw');
+    if (find.byKey(const Key('password')).evaluate().isNotEmpty) {
+      await t.enterText(find.byKey(const Key('password')), 'pw');
+    }
     await t.tap(find.byKey(const Key('login')));
     await settle(t);
   }
