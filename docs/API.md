@@ -401,7 +401,7 @@ Used by the tank screen's Start pump and Stop pump, for staff and customers (`ca
 - `EXPIRED` shows result 11.
 
 ### Result codes
-Shared with the Bluetooth AQRA frame (`lib/core/result_texts.dart`):
+Shared with the Bluetooth AQRA frame (`lib/core/result_texts.dart`). These are Receiver meanings. A Gateway answer (`reply.code`) has its own meanings: code 2 there is a full sender list, not a full tank. Show `reply.text` from the server, or `gatewayResultText(code)` in the app.
 
 | Code | Text                                                                                                                                                                                                                                                                     |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

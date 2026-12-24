@@ -30,3 +30,21 @@ String resultText(int code, {int? cmd, bool settings = false}) =>
       13 => 'The command values are not accepted.',
       _ => 'Unknown result ($code)',
     };
+
+/// What a Gateway's answer means, for a Gateway command (server GATEWAY_TEXTS).
+/// Code 2 is a full sender list here, not a full tank (on a Receiver, 2 is FULL).
+/// [serverText] is the server's `reply.text`; when it is given, it is shown.
+String gatewayResultText(int code, {String? serverText}) {
+  if (serverText != null && serverText.isNotEmpty) return serverText;
+  return switch (code) {
+    0 => 'Done.',
+    2 => "The Gateway's sender list is full.",
+    3 => 'The Gateway is busy: an update is running.',
+    7 => 'The Gateway did not understand the command.',
+    10 => 'The Gateway could not store the change.',
+    11 => 'The command expired, or the Gateway\'s clock is not set.',
+    12 => "This Gateway's firmware does not have this command.",
+    13 => 'The Gateway refused the values of the command.',
+    _ => 'The Gateway refused the command.',
+  };
+}
