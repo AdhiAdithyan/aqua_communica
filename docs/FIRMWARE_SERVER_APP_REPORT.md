@@ -603,7 +603,7 @@ These are in `PENDING_WORK.md` (audit section, 24-12).
 
 **Now.** A child user sees the Home tab only: the app removes the Alerts tab for child users (`lib/features/home/home_shell.dart`, lines 96–98). The ack button in `lib/features/alerts/alerts_screen.dart` (about line 175) has no role check. If a child user reached Alerts (for example through a future link), the server answers 403.
 
-**Blocked by:** decision D-11 (may a family member acknowledge alerts).
+**Done:** D-11 = no. Ack is hidden for `childUser` (`canAck` in `alerts_screen.dart`).
 
 | Option                                                  | Pros                        | Cons                                              |
 | ------------------------------------------------------- | --------------------------- | ------------------------------------------------- |
@@ -681,7 +681,7 @@ These are in `PENDING_WORK.md` (audit section, 24-12).
 | D-8  | Shared Gateway, app note (A-8)                                 | Keep sharing with note / refuse          | Keep with note                                  | Project, app team      |
 | D-9  | Gateway status for the clock warning (F-9)                     | Firmware sends status / test only / drop | Firmware sends status                           | Project, firmware team |
 | D-10 | Run limit range in the spec (PRD-1)                            | 5–60 / raise the Receiver limit          | 5–60; correct the spec                          | Product owner          |
-| D-11 | Family member acknowledges alerts (A-12)                       | Yes / No                                 | No: family views only (child_user rule)         | Project, product owner |
+| D-11 | Family member acknowledges alerts (A-12)                       | No                                       | No: family views only (child_user rule)         | Project, product owner |
 | D-12 | New owner or family member changes the emailed password (A-13) | Change at first sign-in / keep           | Change at first sign-in                         | Project, product owner |
 
 ## 7. Order of work
@@ -693,7 +693,7 @@ These are in `PENDING_WORK.md` (audit section, 24-12).
 5. Product owner: PRD-1 (D-10).
 6. App, once F-3 lands: A-2 (per D-4).
 7. Close APP-2 in the handoff (A-10).
-8. Decide D-11 and D-12; then A-12 and A-13 in the app. Live check of check-device-serial roles (4.8).
+8. D-11 is done (no; A-12 done). Decide D-12, then A-13 in the app. Live check of check-device-serial roles (4.8).
 
 ## 8. Not verified
 

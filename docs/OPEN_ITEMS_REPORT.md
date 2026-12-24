@@ -55,7 +55,7 @@ A detailed report on every open item between the app, the firmware and the serve
 | P-2      | Firmware, app, project | Proof of possession                                                       | Decision                                                                   | Device claim by serial                          | none     |
 | S-6      | Server                 | `check-device-serial` roles for staff                                     | Live check pending                                                         | Staff device assign                             | none     |
 | S-7      | Mail domain owner      | Sign-in codes and passwords not arriving                                  | Open, outside app                                                          | Customer sign-in                                | none     |
-| A-12     | App                    | Child user can reach the Ack button                                       | Open                                                                       | Ack for family members                          | D-11     |
+| A-12     | App                    | Child user can reach the Ack button                                       | Done (D-11 = no; `alerts_screen.dart` canAck)                              | Ack for family members                          | D-11     |
 | A-13     | App                    | Password change at first sign-in                                          | Open                                                                       | First sign-in                                   | D-12     |
 
 ### 1.2 Counts
@@ -482,7 +482,7 @@ Done: "A tank that shares a Gateway gets its readings through the server only, n
 | D-8  | Shared Gateway                           | Keep sharing with note / refuse          | Keep with note                                                 | Project, app team      |
 | D-9  | Gateway status for the clock warning     | Firmware sends status / test only / drop | Firmware sends status (F-9)                                    | Project, firmware team |
 | D-10 | Run limit range in the spec              | 5–60 / raise the Receiver limit          | 5–60 (PRD-1)                                                   | Product owner          |
-| D-11 | Family member acknowledges alerts (A-12) | Yes / No                                 | No: family views only                                          | Project, product owner |
+| D-11 | Family member acknowledges alerts (A-12) | No                                       | No: family views only                                          | Project, product owner |
 | D-12 | Password change at first sign-in (A-13)  | Change / keep emailed password           | Change at first sign-in                                        | Project, product owner |
 
 ## 8. Next steps (order of work)

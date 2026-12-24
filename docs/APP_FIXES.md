@@ -67,11 +67,10 @@ What the app team must fix, what is already done, and what waits for another tea
 - **Now:** the level is hidden during any pump run or stop hold (`rx_control_screen.dart`, about line 167).
 - **Decision:** D-3, keep it hidden (safe), or show it when not stopping.
 
-### A-12. Child user can reach the Ack button
+### A-12. Child user can reach the Ack button (done)
 
 - **Now:** child users see the Home tab only (`lib/features/home/home_shell.dart`, lines 96–98). The Ack button in `lib/features/alerts/alerts_screen.dart` (trailing when `a.active && !a.acked`) has no role check.
-- **Blocked by:** D-11.
-- **Do:** if D-11 is no, hide the button for `childUser`. If yes, show it to child users and check the server 403 path.
+- **Done:** D-11 = no. The Ack button is hidden for `childUser` (`lib/features/alerts/alerts_screen.dart`, `canAck`). Test: `test/alerts_ack_role_test.dart`.
 
 ### A-13. Password change at first sign-in
 
@@ -87,7 +86,7 @@ What the app team must fix, what is already done, and what waits for another tea
 | D-4  | Send dialog enough until F-3                               | A-2     |
 | D-6  | Gateway checksum in app tests                              | A-7     |
 | D-8  | Keep sharing a Gateway, with a note                        | A-8     |
-| D-11 | Family member acknowledges alerts (A-12)                   | A-12    |
+| D-11 | Family member acknowledges alerts (A-12): no               | A-12    |
 | D-12 | Password change at first sign-in (A-13)                    | A-13    |
 
 ## Not app work

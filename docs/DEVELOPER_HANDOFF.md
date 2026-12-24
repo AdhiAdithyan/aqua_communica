@@ -44,14 +44,14 @@ Earlier related PRs: #70 (M-01 run limit 5–60), #74 (write run limit over BLE)
 
 ### 3.1 App
 
-| ID    | Item                                                            | Detail                                                                                             | Action                                 |
-| ----- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| APP-1 | Run limit, restart and reconnect not checked on a real Receiver | A-1 and A-2 rest on the firmware 1.2.1 description in the task file only.                          | Hardware test (section 4)              |
-| APP-2 | Gateway clock warning not shown from the gateway list           | The app never calls `tank/<pk>/gateway-command/`. That route returns `warning` and `warning_text`. | Decide whether the app needs this list |
-| APP-3 | Give Life refusal path not tested                               | A-4 refusal (on a site, on a tank) needs a Bluetooth link. Only model tests exist.                 | Hardware test (section 4)              |
-| APP-4 | Documentation cosmetic                                          | `docs/MISMATCH_REPORT.md` header now names `main` at `c7ac29e`.                                    | Done: header now names `c7ac29e`       |
-| APP-6 | Child user can reach the Ack button (A-12)                      | Child users see Home only, but the Ack button has no role check.                                   | Decide D-11, then gate the button      |
-| APP-7 | Password change at first sign-in not built (A-13)               | A new owner or family member gets an emailed password.                                             | Decide D-12                            |
+| ID    | Item                                                            | Detail                                                                                             | Action                                      |
+| ----- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| APP-1 | Run limit, restart and reconnect not checked on a real Receiver | A-1 and A-2 rest on the firmware 1.2.1 description in the task file only.                          | Hardware test (section 4)                   |
+| APP-2 | Gateway clock warning not shown from the gateway list           | The app never calls `tank/<pk>/gateway-command/`. That route returns `warning` and `warning_text`. | Decide whether the app needs this list      |
+| APP-3 | Give Life refusal path not tested                               | A-4 refusal (on a site, on a tank) needs a Bluetooth link. Only model tests exist.                 | Hardware test (section 4)                   |
+| APP-4 | Documentation cosmetic                                          | `docs/MISMATCH_REPORT.md` header now names `main` at `c7ac29e`.                                    | Done: header now names `c7ac29e`            |
+| APP-6 | Child user can reach the Ack button (A-12)                      | Child users see Home only, but the Ack button has no role check.                                   | Done: D-11 = no; Ack hidden for child users |
+| APP-7 | Password change at first sign-in not built (A-13)               | A new owner or family member gets an emailed password.                                             | Decide D-12                                 |
 
 ### 3.2 Server
 

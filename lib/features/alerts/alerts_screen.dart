@@ -125,6 +125,8 @@ class _AlertTileState extends ConsumerState<_AlertTile> {
     final a = widget.a;
     final site = widget.site;
     final t = Theme.of(context).textTheme;
+    // A family member (child_user) only views alerts: no Ack (D-11).
+    final canAck = ref.watch(currentUserProvider)?.role != UserRole.childUser;
     final tone = !a.active
         ? Tone.success
         : switch (a.severity) {
@@ -163,7 +165,7 @@ class _AlertTileState extends ConsumerState<_AlertTile> {
           ),
         ],
       ),
-      trailing: a.active && !a.acked
+      trailing: a.active && !a.acked && canAck
           ? OutlinedButton(
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(56, 36),
