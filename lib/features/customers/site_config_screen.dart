@@ -621,7 +621,8 @@ class _ShareDialogState extends ConsumerState<_ShareDialog> {
           children: [
             const Text(
               'Tanks can share a Gateway or a repeater. Each tank needs its '
-              'own Transmitter and Receiver.',
+              'own Transmitter and Receiver. A tank that shares a Gateway gets '
+              'its readings through the server only, not through the Gateway.',
             ),
             const SizedBox(height: 8),
             for (final d in widget.devices)

@@ -24,13 +24,13 @@ What the app team must fix, what is already done, and what waits for another tea
 
 ## Open, app can fix without another team
 
-### A-7. Gateway checksum in app tests
+### A-7. Gateway checksum in app tests (done)
 - **Needs:** D-6 (use the Gateway vector in app tests).
 - **Do:** build the 11-field and 12-field Gateway `$1,config` frames from the vector values and assert the CRC32C checksums `03247B67` and `39B1D7C1`. The app's frame builder is `configSetFrame` in `lib/ble/config_frames.dart`; `crcHex` is the CRC32C helper.
 - **Test file:** `test/ble_config_test.dart`.
 - **Note:** the proof is server-computed, so assert it only as a passed-in value.
 
-### A-8. Shared Gateway note
+### A-8. Shared Gateway note (done)
 - **Needs:** D-8 (keep sharing).
 - **Do:** on the site screen where a Gateway is shared (`lib/features/customers/site_config_screen.dart`, the sharing note near line 623), add: a second tank gets its readings through the server only, not the Gateway's local link.
 - **Where the rule lives:** `shareableFor` in `lib/data/customers.dart` (about line 208).
