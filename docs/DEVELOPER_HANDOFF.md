@@ -76,22 +76,22 @@ Earlier related PRs: #70 (M-01 run limit 5–60), #74 (write run limit over BLE)
 
 ### 3.4 Firmware (24-12 audit)
 
-| ID       | Item                                     | Detail                                                                                       | Action                               |
-| -------- | ---------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------ |
-| G-3      | Command cache keeps ids, not answers     | `gw_cmdcache` keeps 32 ids. A repeat is ignored; a lost reply ends as "expired" after 60 s.  | Gateway team keeps the answer per id |
-| G-7      | `ADD_SOURCE` and `REMOVE_SOURCE` answers | Server uses them in place of `SET_SOURCE`. Expected answers 0, 2, 13, 12.                    | Gateway team confirms                |
-| G-8      | `rcv` is `null` in every record          | No level sent to Receivers. Last reading time is arrival time.                               | Gateway team fills `rcv`             |
-| Q-1      | Transmitter session wraps 7 to 0         | Server keys records by (transmitter, session, sequence). A wrap can overwrite a newer level. | Transmitter team answers             |
-| Q-2      | UID in upper case on topics              | Server publishes upper case. A lower-case subscriber would miss commands (not tested).       | Gateway team confirms                |
-| Q-3      | `status` published retained              | A stale status can look current.                                                             | Gateway team does not retain         |
-| Q-4      | `FW_UPDATE` checks                       | Server cannot prove the sender.                                                              | Gateway team and project owner       |
-| Q-5      | Rising counter in Receiver `status`      | Old status can look live after an outage.                                                    | Receiver team                        |
-| Q-6      | Receiver refuses unusable profile bodies | Server rewrites only the run limit.                                                          | Receiver team confirms               |
-| Q-7      | Journal number on a resend               | Needed for tests only.                                                                       | Gateway team confirms                |
-| R-1, R-2 | Receiver commands over the internet      | `PUMP_COMMANDS_ENABLED` off.                                                                 | Receiver and server teams            |
-| R-7      | Restart in the stop hold                 | App shows "busy, try later".                                                                 | Decision                             |
-| P-1      | Records can be forged                    | CRC is not a signature.                                                                      | Project owner and Gateway team       |
-| P-2      | Proof of possession                      | Server trusts the serial number.                                                             | Decision                             |
+| ID       | Item                                               | Detail                                                                                       | Action                               |
+| -------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------ |
+| G-3      | Command cache keeps ids, not answers               | `gw_cmdcache` keeps 32 ids. A repeat is ignored; a lost reply ends as "expired" after 60 s.  | Gateway team keeps the answer per id |
+| G-7      | `ADD_SOURCE` and `REMOVE_SOURCE` answers           | Server uses them in place of `SET_SOURCE`. Expected answers 0, 2, 13, 12.                    | Gateway team confirms                |
+| G-8      | `rcv` is `null` while the Gateway clock is not set | No level sent to Receivers. Last reading time is arrival time.                               | Gateway team fills `rcv`             |
+| Q-1      | Transmitter session wraps 7 to 0                   | Server keys records by (transmitter, session, sequence). A wrap can overwrite a newer level. | Transmitter team answers             |
+| Q-2      | UID in upper case on topics                        | Server publishes upper case. A lower-case subscriber would miss commands (not tested).       | Gateway team confirms                |
+| Q-3      | `status` published retained                        | A stale status can look current.                                                             | Gateway team does not retain         |
+| Q-4      | `FW_UPDATE` checks                                 | Server cannot prove the sender.                                                              | Gateway team and project owner       |
+| Q-5      | Rising counter in Receiver `status`                | Old status can look live after an outage.                                                    | Receiver team                        |
+| Q-6      | Receiver refuses unusable profile bodies           | Server rewrites only the run limit.                                                          | Receiver team confirms               |
+| Q-7      | Journal number on a resend                         | Needed for tests only.                                                                       | Gateway team confirms                |
+| R-1, R-2 | Receiver commands over the internet                | `PUMP_COMMANDS_ENABLED` off.                                                                 | Receiver and server teams            |
+| R-7      | Restart in the stop hold                           | App shows "busy, try later".                                                                 | Decision                             |
+| P-1      | Records can be forged                              | CRC is not a signature.                                                                      | Project owner and Gateway team       |
+| P-2      | Proof of possession                                | Server trusts the serial number.                                                             | Decision                             |
 
 
 ## 4. Hardware checks (not done)

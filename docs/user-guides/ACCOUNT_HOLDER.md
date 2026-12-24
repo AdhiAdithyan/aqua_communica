@@ -44,7 +44,7 @@ If the result does not come in time, check the pump state before pressing again.
 2. Enter a tank or site name (for example "Garden tank") and a place (optional).
 3. Choose the tank type (for **Other**, type what kind of tank it is), enter the capacity in litres and choose the number of sensors (1–4). All three are required. If you know it, also enter the height (cm). Then tap **Add**.
 
-For another tank at the same place, tap **Add tank** next to the place name. Each tank needs its own Transmitter and Receiver. Tanks can share a Gateway or repeater: open the second tank and tap **Use another tank's device**. A tank that shares a Gateway gets its readings through the server only, not through the Gateway.
+For another tank at the same place, tap **Add tank** next to the place name. Each tank needs its own Transmitter and Receiver. Tanks can share a Gateway or repeater: open the second tank and tap **Use another tank's device**. A tank that shares a Gateway does not get its readings yet: its Receiver cannot reach the server (F-10).
 
 ### Rename a site or change tank details
 Open the site → **Edit** in Site details → change the name, place or tank details → **Save**.
