@@ -12,13 +12,13 @@ This document says what is done, what is still open, and what must be checked on
 
 ## 1. Summary
 
-| Area                           | Status                                             |
-| ------------------------------ | -------------------------------------------------- |
-| Task file A-1 to A-7           | Done in the app, merged to `main`                  |
-| Server mismatches M-01 to M-06 | Closed                                             |
-| Server mismatch M-07           | Open: server change written, not deployed          |
-| Hardware checks                | Not done (see section 4)                           |
-| Product decision F-SITE-5      | Open: spec says 5–120 min, server and app use 5–60 |
+| Area                           | Status                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------- |
+| Task file A-1 to A-7           | Done in the app, merged to `main`                                                           |
+| Server mismatches M-01 to M-06 | Closed                                                                                      |
+| Server mismatch M-07           | Closed: `apk/create-child-user/` removed from the server source (`Backend.zip`, 24-12-2026) |
+| Hardware checks                | Not done (see section 4)                                                                    |
+| Product decision F-SITE-5      | Open: spec says 5–120 min, server and app use 5–60                                          |
 
 Test status on `main`: `flutter analyze` clean, `flutter test` passes (439 tests, 8 skipped). Server tests were not run (the server venv does not run in the review sandbox).
 
@@ -55,16 +55,16 @@ Earlier related PRs: #70 (M-01 run limit 5–60), #74 (write run limit over BLE)
 
 | ID    | Item                                                      | Detail                                                                                                                                                                    | Action                           |
 | ----- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| SRV-1 | M-07: `apk/create-child-user/` still in the server source | Route, view, serializer and service exist in `Backend.zip`. The data API `add_family_member` already enforces the slot count. App does not call the route.                | Remove the route and deploy      |
+| SRV-1 | M-07: `apk/create-child-user/` still in the server source | Removed from the server source (no references in `Backend.zip`). The data API `add_family_member` enforces the slot count. App does not call the route.                   | None: done on the server side    |
 | SRV-2 | Task file A-5 is wrong about the site `devices` list      | Task file says the site level `devices` list carries `warning` and `warningText`. `site_json` uses `_device_json`, which has neither. Only `GET /devices/<uid>` has them. | Fix the task file or the server  |
 | SRV-3 | Gateway command list key style                            | `tank/<pk>/gateway-command/` uses `warning` and `warning_text` (snake_case). `GET /devices/<uid>` uses `warningText` (camelCase).                                         | Align key style, or document it  |
 | SRV-4 | `WAIT_FRESH` not emitted                                  | The app treats `WAIT_FRESH` as a no-data state. The server checks it in `alerts.py` but `level_json` never sends it. Harmless.                                            | Remove the dead check or emit it |
 
 ### 3.3 Product
 
-| ID    | Item                          | Detail                                                                            | Action                          |
-| ----- | ----------------------------- | --------------------------------------------------------------------------------- | ------------------------------- |
-| PRD-1 | F-SITE-5 pump run limit range | `docs/SRS.md` F-SITE-5: 5–120 min. Server and Receiver stop at 60. App uses 5–60. | Product owner corrects the spec |
+| ID    | Item                          | Detail                                                                          | Action                          |
+| ----- | ----------------------------- | ------------------------------------------------------------------------------- | ------------------------------- |
+| PRD-1 | F-SITE-5 pump run limit range | `docs/SRS.md` F-SITE-5 still says 5–120 min. Server, Receiver and app use 5–60. | Product owner corrects the spec |
 
 ---
 
