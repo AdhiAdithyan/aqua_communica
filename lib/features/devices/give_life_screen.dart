@@ -84,6 +84,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   void initState() {
     super.initState();
     _loadTypes();
+    _resendPending();
   }
 
   Future<void> _loadTypes() async {
@@ -307,6 +308,48 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
     }
   }
 
+  /// Keeps an unsent report on this phone; it is sent the next time this
+  /// screen opens. A storage failure changes nothing on screen.
+  Future<void> _keepPending(String serial, String deviceType) async {
+    try {
+      await ref
+          .read(pendingReportStoreProvider)
+          .add(PendingReport(serial, deviceType, DateTime.now()));
+    } catch (_) {}
+  }
+
+  Future<void> _forgetPending(String serial) async {
+    try {
+      await ref.read(pendingReportStoreProvider).remove(serial);
+    } catch (_) {}
+  }
+
+  /// Sends the reports kept on this phone. One that still fails stays.
+  Future<void> _resendPending() async {
+    final email = ref.read(currentUserProvider)?.email;
+    if (email == null) return;
+    final List<PendingReport> list;
+    try {
+      list = await ref.read(pendingReportStoreProvider).all();
+    } catch (_) {
+      return;
+    }
+    for (final p in list) {
+      if (!mounted) return;
+      try {
+        await ref
+            .read(authRepositoryProvider)
+            .reportRegistration(
+              serialNumber: p.serial,
+              deviceType: p.deviceType,
+              success: true,
+              email: email,
+            );
+        await _forgetPending(p.serial);
+      } catch (_) {}
+    }
+  }
+
   /// Sends the success report for the device on the screen. A lost answer
   /// leaves it pending: the button sends it again.
   Future<void> _sendReport() async {
@@ -315,7 +358,8 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
     if (given == null || type == null) return;
     if (email == null) {
       // No signed-in email: the report cannot be sent now, so it stays pending
-      // and the button offers it again.
+      // on this phone and the button offers it again.
+      _keepPending(given.identity.serialNumber, type.deviceType);
       if (mounted) {
         setState(() {
           _reportPending = true;
@@ -335,6 +379,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
             success: true,
             email: email,
           );
+      _forgetPending(given.identity.serialNumber);
       // A repeat: the first answer moved owner and tanks but was lost, and the
       // server does not repeat `replaces`. The number is then in [_created].
       final old = reply.replaces ?? (reply.repeat ? _created?.replaces : null);
@@ -349,6 +394,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         });
       }
     } catch (_) {
+      _keepPending(given.identity.serialNumber, type.deviceType);
       if (mounted) {
         setState(() {
           _reportPending = true;
@@ -441,8 +487,9 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         title: const Text('Leave without sending?'),
         content: Text(
           _reportPending
-              ? 'The device is ready, but its success report is not sent. If you '
-                    'leave, the server does not move the customer and tanks to this device.'
+              ? 'The device is ready, but its success report is not sent. It is kept on '
+                    'this phone and sent the next time you open Give Life. Until then the '
+                    'server does not move the customer and tanks to this device.'
               : 'Serial number ${_created!.serialNumber} is created, but the '
                     'device has not confirmed it. If you leave, this app cannot send it any more.',
         ),
