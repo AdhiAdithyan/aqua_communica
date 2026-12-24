@@ -21,7 +21,7 @@ Every app call in `API.md` was matched to a server URL pattern and HTTP method. 
 | S-5 | Run limit range: server 1–60, docs say 5–60           | Web, app, spec   | No change needed (server reply)                   | Decision needed                  |
 | A-1 | Customer login sends no password                      | App              | High                                              | Done in app; waits for S-3       |
 | A-2 | Registration notice says "Sign in with your email"    | App              | Fixed in app (PR #117)                            | Open, waits for S-1              |
-| A-3 | `device` key sent on reset and replace                | App              | Fixed in app (this branch)                        | Open, cleanup                    |
+| A-3 | `device` key sent on reset and replace                | App              | Fixed in app (PR #118)                        | Open, cleanup                    |
 | F-1 | Gateway `status` off (F-9)                            | Firmware         | Medium                                            | Open, not re-checked             |
 | F-2 | Receiver has no server CA, cannot connect (F-10)      | Firmware, IT     | High                                              | Open                             |
 | F-3 | `rcv` null while the Gateway clock is unset (G-8)     | Firmware         | Medium                                            | Open, not re-checked on a device |
