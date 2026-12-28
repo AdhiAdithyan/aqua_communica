@@ -225,6 +225,8 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
       _notice = null;
     });
     try {
+      // A device holding a reset number is cleared, then gets a new number (A-14).
+      var resetHeld = false;
       if (_created == null) {
         final held = await _readOrMismatch(link, device);
         if (!mounted) return;
@@ -234,7 +236,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         // the details read before it, so the server still deletes that number.
         setState(() => _previous = held ?? seen);
         if (held != null) {
-          final (replaced, refusal) = await _heldState(held, device);
+          final (replaced, refusal, reset) = await _heldState(held, device);
           if (!mounted) return;
           setState(() => _replaced = replaced);
           if (!replaced && refusal != null) {
@@ -242,7 +244,15 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
             setState(() => _error = refusal);
             return;
           }
-          if (replaced || seen == null || !held.matches(seen)) {
+          resetHeld = reset;
+          if (reset) {
+            setState(
+              () => _notice =
+                  'This number was reset. Give the device a new number with '
+                  'Give Life.',
+            );
+          }
+          if (!reset && (replaced || seen == null || !held.matches(seen))) {
             if (!replaced && seen != null && mounted) {
               setState(
                 () => _notice =
@@ -259,7 +269,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
       // Change details: a device that holds details refuses a new set, so it
       // is cleared first; only then is the new number asked from the server.
       var cleared = false;
-      if (_created == null && _previous != null) {
+      if (_created == null && (_previous != null || resetHeld)) {
         await link.clearIdentity(device);
         if (!mounted) return;
         cleared = true;
@@ -283,7 +293,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
             // Never send this create again from this screen: a second call
             // would make a second number.
             if (mounted) setState(() => _createUncertain = true);
-          } else if (cleared && mounted) {
+          } else if (cleared && _previous != null && mounted) {
             // Refused: no number was made, but the device is already blank
             // while the server still lists its old serial. Try again is safe.
             setState(
@@ -505,7 +515,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   /// Asks the server about the number [held] by [device]: whether another
   /// device took it over, and whether the server allows a new number for it.
   /// Fails when the server cannot say: then nothing is changed.
-  Future<(bool replaced, String? refusal)> _heldState(
+  Future<(bool replaced, String? refusal, bool reset)> _heldState(
     CreatedDevice held,
     NearbyDevice device,
   ) async {
@@ -516,12 +526,13 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
       return (
         registered.isReplaced(device.address),
         registered.recreateRefusal,
+        false,
       );
     } on ApiError catch (e) {
-      // A reset number is not free: it cannot be used again, so the change
-      // stops with the server's message. Any other 404 means not registered:
-      // no other device uses the number.
-      if (e.code != 'device_reset' && e.status == 404) return (false, null);
+      // A reset number is dead: the device is cleared and gets a new number.
+      if (e.code == 'device_reset') return (false, null, true);
+      // Any other 404 means not registered: no other device uses the number.
+      if (e.status == 404) return (false, null, false);
       rethrow;
     }
   }
