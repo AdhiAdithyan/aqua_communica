@@ -207,6 +207,9 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       });
     });
     if (mounted && _details != null) await _scan();
+    if (mounted && !_reset && _details != null) {
+      await _restoreReplacement(_details!.serialNumber);
+    }
   }
 
   Future<void> _scan() => _step(_Busy.scan, () async {
@@ -520,11 +523,51 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
         _givenAt = at.address;
       });
     }
+    await _keepReplacement(details.serialNumber, at.address, given);
+  }
+
+  /// The write landed: keep it on this phone until the server knows (A-11).
+  Future<void> _keepReplacement(
+    String oldSerial,
+    String address,
+    GivenDevice given,
+  ) async {
+    try {
+      await ref
+          .read(pendingReplaceStoreProvider)
+          .put(oldSerial, PendingReplace(address, given));
+    } catch (_) {}
+  }
+
+  /// A replacement from an earlier visit: the same new device is used, and
+  /// only the server is told (A-11). The device is checked before any send.
+  Future<void> _restoreReplacement(String oldSerial) async {
+    final PendingReplace? p;
+    try {
+      p = await ref.read(pendingReplaceStoreProvider).get(oldSerial);
+    } catch (_) {
+      return;
+    }
+    if (p == null || !mounted || _given != null) return;
+    final device = NearbyDevice(address: p.address, name: _name, rssi: 0);
+    setState(() {
+      _given = p!.given;
+      _givenAt = p.address;
+      _device = device;
+      _sent = true;
+      _sentTo = device;
+      _error =
+          'The new device was given the number on an earlier visit. Tell the '
+          'server again.';
+    });
   }
 
   /// Saves the replacement on this phone once the server knows it, so a
   /// failed report never leaves the phone saying the old device was replaced.
   Future<String?> _saveReplacement(GivenDevice given, String serial) async {
+    try {
+      await ref.read(pendingReplaceStoreProvider).remove(serial);
+    } catch (_) {}
     try {
       final store = ref.read(givenDeviceStoreProvider);
       await store.markEnded(serial, GivenEnd.replaced);

@@ -290,6 +290,9 @@ Future<_Printer> _open(
         givenDeviceStoreProvider.overrideWithValue(
           store ?? MemoryGivenDeviceStore(),
         ),
+        pendingReplaceStoreProvider.overrideWithValue(
+          MemoryPendingReplaceStore(),
+        ),
         currentUserProvider.overrideWith(
           (ref) => signedIn ? (user ?? _signedInUser) : null,
         ),
@@ -947,6 +950,43 @@ void main() {
       await _tap(t, find.byKey(const Key('confirm')));
       expect(repo.reset, [serial]);
       expect(find.textContaining('old device is cleared too'), findsNothing);
+    });
+
+    testWidgets('A-11: a replace left before the server knows is run again', (
+      t,
+    ) async {
+      final repo = _Repo()..replaceError = ApiError('No connection.');
+      final link = DummyActivationLink();
+      final store = MemoryGivenDeviceStore();
+      final (serial, _) = await start(
+        t,
+        repo,
+        link,
+        'replaceDevice',
+        store: store,
+      );
+      await _tap(t, find.textContaining('Medium signal'));
+      await _tap(t, run);
+      expect(find.text('No connection.'), findsOneWidget);
+      // Leaving is warned about; the technician leaves anyway.
+      await _tap(t, find.byType(BackButton));
+      await _tap(t, find.text('Leave'));
+      // Later: replace again with the same old serial and the same new device.
+      repo.replaceError = null;
+      await _tap(t, find.byKey(const Key('replaceDevice')));
+      await t.enterText(
+        find.byKey(const Key('serialNumber')),
+        serial.toLowerCase(),
+      );
+      await _tap(t, find.byKey(const Key('findDevice')));
+      // The new device already holds the number: only the server is told.
+      expect(find.text('Tell the server again'), findsOneWidget);
+      await _tap(t, run);
+      expect(find.text('No connection.'), findsNothing);
+      expect(repo.replacedAt.single, endsWith(':02'));
+      expect(repo.asked, hasLength(1)); // no new number was used up
+      final all = await store.all();
+      expect(all.where((d) => d.end == GivenEnd.replaced), hasLength(1));
     });
 
     testWidgets('a replaced device cannot get its details changed', (t) async {

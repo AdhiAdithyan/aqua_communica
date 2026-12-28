@@ -185,6 +185,70 @@ class PendingReportStore {
   }
 }
 
+/// A replacement written to the new device but not yet told to the server
+/// (A-11). One entry per old serial number, so Replace can finish it later.
+class PendingReplace {
+  const PendingReplace(this.address, this.given);
+
+  /// Bluetooth address of the new device that holds the identity.
+  final String address;
+  final GivenDevice given;
+}
+
+abstract class PendingReplaceStore {
+  Future<void> put(String oldSerial, PendingReplace p);
+  Future<PendingReplace?> get(String oldSerial);
+  Future<void> remove(String oldSerial);
+}
+
+/// In secure storage, because the records hold secret codes.
+class SecurePendingReplaceStore implements PendingReplaceStore {
+  SecurePendingReplaceStore({bool demo = false})
+    : _prefix = demo ? 'aqua.demoPendingReplace.' : 'aqua.pendingReplace.';
+
+  static const _s = FlutterSecureStorage();
+  final String _prefix;
+
+  @override
+  Future<void> put(String oldSerial, PendingReplace p) => _s.write(
+    key: '$_prefix$oldSerial',
+    value: jsonEncode({'address': p.address, 'given': p.given.toJson()}),
+  );
+
+  @override
+  Future<PendingReplace?> get(String oldSerial) async {
+    final raw = await _s.read(key: '$_prefix$oldSerial');
+    if (raw == null) return null;
+    final j = jsonDecode(raw) as Map;
+    return PendingReplace(
+      j['address'] as String,
+      GivenDevice.fromJson(j['given'] as Map),
+    );
+  }
+
+  @override
+  Future<void> remove(String oldSerial) =>
+      _s.delete(key: '$_prefix$oldSerial');
+}
+
+class MemoryPendingReplaceStore implements PendingReplaceStore {
+  final _all = <String, PendingReplace>{};
+
+  @override
+  Future<void> put(String oldSerial, PendingReplace p) async =>
+      _all[oldSerial] = p;
+
+  @override
+  Future<PendingReplace?> get(String oldSerial) async => _all[oldSerial];
+
+  @override
+  Future<void> remove(String oldSerial) async => _all.remove(oldSerial);
+}
+
+final pendingReplaceStoreProvider = Provider<PendingReplaceStore>(
+  (ref) => SecurePendingReplaceStore(demo: AppConfig.useFakeAuth),
+);
+
 final pendingReportStoreProvider = Provider<PendingReportStore>(
   (ref) => PendingReportStore(demo: AppConfig.useFakeAuth),
 );
