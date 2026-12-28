@@ -190,6 +190,45 @@ class _StuckDevice extends DummyActivationLink {
   }
 }
 
+/// A Gateway whose FR still holds another number after the first clear (A-6).
+class _SplitUnit extends DummyActivationLink {
+  CreatedDevice? copy;
+
+  @override
+  Future<CreatedDevice?> readIdentity(NearbyDevice device) async =>
+      await super.readIdentity(device) ?? copy;
+
+  @override
+  Future<void> clearIdentity(
+    NearbyDevice device, {
+    CreatedDevice? identity,
+  }) async {
+    if (copy != null) {
+      // The second clear: the FR copy goes, when it is the one asked for.
+      if (identity?.serialNumber == copy!.serialNumber) copy = null;
+      return;
+    }
+    // The own copy goes; the FR copy stays.
+    final held = await super.readIdentity(device);
+    await super.clearIdentity(device, identity: identity);
+    if (held != null) copy = _frCopy;
+  }
+}
+
+final _frCopy = CreatedDevice(
+  id: 2,
+  deviceType: 'gateway',
+  serialNumber: '202611GW00000099',
+  uid: '40000099',
+  secretCode:
+      '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',
+  bluetoothName: 'SILGW0099',
+  validFrom: '2026-11-12',
+  validTo: '2031-11-12',
+  encUid: '1B9E97AF',
+  proof: '0123456789ABCDEF01234567',
+);
+
 /// A signed-in user: a finished device's report goes to this email.
 final _signedInUser = AppUser(
   id: 1,
@@ -680,6 +719,40 @@ void main() {
       expect(find.text('$serial is cleared and unregistered.'), findsOneWidget);
     });
 
+    testWidgets('A-6: a Gateway with a second number gets a second Reset', (
+      t,
+    ) async {
+      final repo = _Repo();
+      final link = _SplitUnit();
+      final (serial, _) = await start(t, repo, link, 'resetDevice');
+      await _tap(t, run);
+      await _tap(t, find.byKey(const Key('confirm')));
+      for (var i = 0; i < 4; i++) {
+        await t.pump(const Duration(seconds: 1));
+      }
+      // The own copy is cleared; the FR still holds the other number.
+      expect(repo.reset, [serial]);
+      expect(
+        find.textContaining('still holds serial number ${_frCopy.serialNumber}'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('is cleared and unregistered'), findsNothing);
+
+      await _tap(t, run);
+      await _tap(t, find.byKey(const Key('confirm')));
+      for (var i = 0; i < 4; i++) {
+        await t.pump(const Duration(seconds: 1));
+      }
+      expect(repo.reset, [serial, _frCopy.serialNumber]);
+      expect(
+        find.textContaining('${_frCopy.serialNumber} is cleared and unregistered'),
+        findsOneWidget,
+      );
+      // Nothing is held any more: the unit is blank under every name.
+      expect(link.copy, isNull);
+      expect(await t.runAsync(() => link.scan('SILGW0001')), isEmpty);
+    });
+
     testWidgets('reset: a device with another serial is not cleared', (
       t,
     ) async {
@@ -892,6 +965,10 @@ void main() {
       await _tap(t, find.textContaining('· In use'));
       await _tap(t, run);
       await _tap(t, find.byKey(const Key('confirm')));
+      // The reset checks the unit again after the server has answered.
+      for (var i = 0; i < 3; i++) {
+        await t.pump(const Duration(seconds: 1));
+      }
       await _tap(t, find.byType(BackButton));
       await _tap(t, find.byKey(const Key('completedDevices')));
       expect(find.text('Replaced'), findsOneWidget);
@@ -921,6 +998,10 @@ void main() {
       link.stuck = null;
       await _tap(t, run);
       await _tap(t, find.byKey(const Key('confirm')));
+      // The reset checks the unit again after the server has answered.
+      for (var i = 0; i < 4; i++) {
+        await t.pump(const Duration(seconds: 1));
+      }
       expect(find.textContaining('old device is cleared too'), findsOneWidget);
       expect(await t.runAsync(() => link.scan('SILGW0001')), isEmpty);
       expect(repo.reset, [serial]);

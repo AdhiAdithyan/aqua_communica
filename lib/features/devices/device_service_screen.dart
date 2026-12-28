@@ -57,6 +57,13 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   /// Reset: set once the device is cleared. From then on only telling the
   /// server is tried again.
   CreatedDevice? _cleared;
+
+  /// Reset: a Gateway still holds another number after the first reset (its
+  /// own copy was cleared, the FR copy was not; A-6). Reset clears this one next.
+  CreatedDevice? _leftover;
+
+  /// The serial number of the last device the server was told to reset.
+  String? _doneSerial;
   bool _resetDone = false;
 
   /// Reset: a replaced device was cleared along with the chosen one.
@@ -133,6 +140,8 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     _serial.clear();
     _registered = null;
     _cleared = null;
+    _leftover = null;
+    _doneSerial = null;
     _found = null;
     _device = null;
     _given = null;
@@ -268,7 +277,16 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   Future<void> _clear(NearbyDevice device, {CreatedDevice? identity}) async {
     final link = ref.read(activationLinkProvider);
     await link.clearIdentity(device, identity: identity);
-    if (await link.readIdentity(device) != null) {
+    // A Gateway keeps its other number after its own copy is cleared (A-6):
+    // that is not the number just cleared, so it does not fail the clear.
+    CreatedDevice? left;
+    try {
+      left = await link.readIdentity(device);
+    } on DeviceMismatch {
+      return;
+    }
+    if (left != null &&
+        (identity == null || left.serialNumber == identity.serialNumber)) {
       throw const MappingException(
         'The device still holds its data. Try again.',
       );
@@ -296,7 +314,8 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   }
 
   Future<void> _runReset() async {
-    final details = _details!, device = _device;
+    final details = _leftover ?? _details!, device = _device;
+    final leftRound = _leftover != null;
     if (_cleared == null) {
       if (device == null) return;
       final serial = details.serialNumber;
@@ -341,7 +360,8 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
             !_clearOnly &&
             _blankName.isNotEmpty &&
             device!.name == _blankName;
-        if (device!.name != _name && !mismatch && !blank) {
+        // A leftover round has no name to match: the serial check below does it.
+        if (!leftRound && device!.name != _name && !mismatch && !blank) {
           throw MappingException(
             'This device has no number. Pick the device that holds serial number '
             '${details.serialNumber}.',
@@ -355,7 +375,9 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
           );
         }
         if (!_clearOnly) await _clearOldDevices(details.serialNumber);
-        if (mismatch || held != null) await _clear(device, identity: details);
+        if (mismatch || held != null) {
+          await _clear(device!, identity: details);
+        }
         if (_clearOnly) {
           if (mounted) setState(() => _resetDone = true);
           return;
@@ -374,7 +396,56 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
             'The device is reset, but it could not be marked in Completed '
             'devices on this phone.';
       }
-      if (mounted) setState(() => _resetDone = true);
+      // A-6: a Gateway may still hold its other number. Read the unit again:
+      // a left number is offered for a second Reset; a mismatch cannot name it.
+      final link = ref.read(activationLinkProvider);
+      CreatedDevice? left;
+      var leftMismatch = false;
+      String? checkProblem;
+      try {
+        left = await link.readIdentity(device!);
+      } on DeviceMismatch {
+        leftMismatch = true;
+      } catch (_) {
+        // The server has already reset it: a failed check must not undo that.
+        checkProblem =
+            'The device is reset, but it could not be checked again. Check it '
+            'before giving it away.';
+      }
+      if (!mounted) return;
+      if (checkProblem != null) {
+        setState(() {
+          _leftover = null;
+          _doneSerial = details.serialNumber;
+          _resetDone = true;
+          _saveProblem = checkProblem;
+        });
+        return;
+      }
+      if (left != null && left.serialNumber != details.serialNumber) {
+        setState(() {
+          _leftover = left;
+          _cleared = null;
+          _error =
+              'The device still holds serial number ${left!.serialNumber}. '
+              'Reset again to clear it.';
+        });
+        return;
+      }
+      if (leftMismatch) {
+        setState(() {
+          _cleared = null;
+          _error =
+              'The device still holds a number after the reset. Reset again, or '
+              'tell the support team if that does not help.';
+        });
+        return;
+      }
+      setState(() {
+        _leftover = null;
+        _doneSerial = details.serialNumber;
+        _resetDone = true;
+      });
     });
   }
 
@@ -596,7 +667,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
                         ? 'The old device is cleared. ${details!.serialNumber} '
                               'stays registered for the device that replaced '
                               'it.'
-                        : '${details!.serialNumber} is cleared and '
+                        : '${_doneSerial ?? details!.serialNumber} is cleared and '
                               'unregistered.'
                               '${_oldCleared ? ' The old device is cleared '
                                         'too.' : ''}',
