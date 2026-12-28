@@ -91,9 +91,10 @@ void main() {
         await boot(t, AppFlavor.customer);
         await login(t, 'family@x.in');
         await otp(t);
-        expect(find.text('My tanks'), findsOneWidget);
-        await tapText(t, 'Account');
-        expect(find.text('Customer (family member)'), findsOneWidget);
+        // A family member sees the Home tab only: no Tanks, no Account tab.
+        expect(find.text('My home'), findsOneWidget);
+        expect(find.text('Tanks'), findsNothing);
+        expect(find.text('Account'), findsNothing);
       },
     );
 
