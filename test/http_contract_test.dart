@@ -824,7 +824,8 @@ void main() {
       });
       server.on('POST', '$apk/recreate-device/', (r) {
         expect(r.body['device_type'], 'transmitter');
-        expect(r.body['previous']['sl_no'], 'OLD1');
+        // A-16: the old identity's secret, uid and proof never leave the phone.
+        expect(r.body['previous'], {'sl_no': 'OLD1'});
         return (201, {'success': true, 'data': device('NEW1')});
       });
       server.on('POST', '$apk/reset-device/', (r) {
