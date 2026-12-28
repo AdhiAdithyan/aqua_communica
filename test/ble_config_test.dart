@@ -506,6 +506,19 @@ void main() {
       expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
       expect(port.sent.length, 1);
     });
+    test('A-23: after a set with no answer, the next try reads the unit first', () async {
+      // The first set gets no answer (both sends); then the unit holds it.
+      final port = FakePort((f, n) => n <= 2 ? const [] : [configuredTx]);
+      final link = linkWith(port);
+      await expectLater(
+        link.writeIdentity(tx, txIdentity()),
+        throwsA(isA<MappingException>()),
+      );
+      await link.writeIdentity(tx, txIdentity());
+      // Two set frames, then a check; no set is sent again.
+      expect(port.sent.length, 3);
+      expect(port.sent.last, configCheckFrame);
+    });
     test('A-4: an end before the start is refused, nothing sent', () async {
       final port = FakePort((f, n) => [r'$1,saved,10000002,202611TX00000002#']);
       final bad = txIdentity(licStart: 2000000000, licEnd: 1000000000);
