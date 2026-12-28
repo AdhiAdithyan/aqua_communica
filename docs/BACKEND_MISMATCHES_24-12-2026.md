@@ -12,20 +12,20 @@ Every app call in `API.md` was matched to a server URL pattern and HTTP method. 
 
 ## 2. Summary
 
-| No  | Item                                                  | Owner            | Severity | Status                                            |
-| --- | ----------------------------------------------------- | ---------------- | -------- | ------------------------------------------------- |
-| S-1 | Self-registered customers cannot sign in              | Web (server)     | High     | Fixed on server (zip 17:36); licence still needed |
-| S-2 | Sign-in codes do not reach Gmail                      | Web (server), IT | High     | Open, with IT                                     |
-| S-3 | Customer login needs a password on the server         | Web (server)     | High     | Fixed on server (zip 17:36)                       |
-| S-4 | `warning_text` and `warningText` spellings            | Web (server)     | Low      | Fixed on server (zip 17:36)                       |
+| No  | Item                                                                                  | Owner            | Severity | Status                                               |
+| --- | ------------------------------------------------------------------------------------- | ---------------- | -------- | ---------------------------------------------------- |
+| S-1 | Self-registered customers cannot sign in                                              | Web (server)     | High     | Fixed on server (zip 17:36); licence still needed    |
+| S-2 | Sign-in codes do not reach Gmail                                                      | Web (server), IT | High     | Open, with IT                                        |
+| S-3 | Customer login needs a password on the server                                         | Web (server)     | High     | Fixed on server (zip 17:36)                          |
+| S-4 | `warning_text` and `warningText` spellings                                            | Web (server)     | Low      | Fixed on server (zip 17:36)                          |
 | S-5 | Run limit range: site 5–60 on server and app; 1–60 is only the Receiver profile check | Web, app, spec   | Medium   | Not a mismatch for the site range (checked; see S-5) |
-| A-1 | Customer login sends no password                      | App              | High     | Done in app; S-3 fixed on server                  |
-| A-2 | Registration notice says "Sign in with your email"    | App              | Medium   | Fixed in app (PR #117)                            |
-| A-3 | `device` key missing on reset and replace (server requires it) | App     | High     | Fix in PR #121 (open): sends `device.sl_no`        |
-| F-1 | Gateway `status` off (F-9)                            | Firmware         | Medium   | Open, not re-checked                              |
-| F-2 | Receiver has no server CA, cannot connect (F-10)      | Firmware, IT     | High     | Open                                              |
-| F-3 | `rcv` null while the Gateway clock is unset (G-8)     | Firmware         | Medium   | Open, not re-checked on a device                  |
-| F-4 | Profile read shows stored, not active, settings (F-3) | Firmware         | Medium   | Open                                              |
+| A-1 | Customer login sends no password                                                      | App              | High     | Done in app; S-3 fixed on server                     |
+| A-2 | Registration notice says "Sign in with your email"                                    | App              | Medium   | Fixed in app (PR #117)                               |
+| A-3 | `device` key missing on reset and replace (server requires it)                        | App              | High     | Fix in PR #121 (open): sends `device.sl_no`          |
+| F-1 | Gateway `status` off (F-9)                                                            | Firmware         | Medium   | Open, not re-checked                                 |
+| F-2 | Receiver has no server CA, cannot connect (F-10)                                      | Firmware, IT     | High     | Open                                                 |
+| F-3 | `rcv` null while the Gateway clock is unset (G-8)                                     | Firmware         | Medium   | Open, not re-checked on a device                     |
+| F-4 | Profile read shows stored, not active, settings (F-3)                                 | Firmware         | Medium   | Open                                                 |
 
 ## 3. Web (server) developer
 

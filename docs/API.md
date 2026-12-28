@@ -241,9 +241,9 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 ### `POST /AQUACOMMUNICA/apk/reset-device/` *(route on the server; not yet verified against the app)*
 **Use:** Reset Device, after the device is cleared over Bluetooth. The server removes it from its mapping and marks the number unregistered (dead). Bearer token, production only.
 
-| Parameter   | Type   | Required | Notes                                    |
-| ----------- | ------ | -------- | ---------------------------------------- |
-| `date_time` | string | yes      |                                          |
+| Parameter   | Type   | Required | Notes                                                                                            |
+| ----------- | ------ | -------- | ------------------------------------------------------------------------------------------------ |
+| `date_time` | string | yes      |                                                                                                  |
 | `device`    | object | yes      | `{"sl_no": "<serial>"}`: the device as read before it was cleared. The server reads only `sl_no` |
 
 **200.** Safe to repeat: the app calls it again when the answer was lost.
@@ -261,11 +261,11 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 ### `POST /AQUACOMMUNICA/apk/replace-device/` *(route on the server; not yet verified against the app)*
 **Use:** Replace device, after the new blank device received the old identity over Bluetooth. Stores the new device's Bluetooth address for this serial number; the mapping stays. Bearer token, production only.
 
-| Parameter    | Type   | Required | Notes                                                        |
-| ------------ | ------ | -------- | ------------------------------------------------------------ |
-| `date_time`  | string | yes      |                                                              |
+| Parameter    | Type   | Required | Notes                                                                                          |
+| ------------ | ------ | -------- | ---------------------------------------------------------------------------------------------- |
+| `date_time`  | string | yes      |                                                                                                |
 | `device`     | object | yes      | `{"sl_no": "<serial>"}`: the identity written to the new device. The server reads only `sl_no` |
-| `bt_address` | string | yes      | Bluetooth address of the device that now holds these details |
+| `bt_address` | string | yes      | Bluetooth address of the device that now holds these details                                   |
 
 **200.** Safe to repeat.
 
