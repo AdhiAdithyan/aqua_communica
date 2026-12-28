@@ -567,6 +567,40 @@ void main() {
     expect(find.text('Not registered.'), findsNothing);
   });
 
+  testWidgets('A-28: the demo refuses a reset number and repeats a report', (t) async {
+    final repo = FakeAuthRepository();
+    final gw = (await t.runAsync(() => repo.createDevice('gateway')))!;
+    await t.runAsync(() => repo.resetDevice(gw));
+    final err = await t.runAsync(
+      () => repo.deviceDetails(gw.serialNumber).then<Object?>((_) => null, onError: (Object e) => e),
+    );
+    expect(err, isA<ApiError>());
+    expect((err as ApiError).code, 'device_reset');
+
+    final made = (await t.runAsync(() => repo.createDevice('gateway')))!;
+    final first = (await t.runAsync(() => repo.reportRegistration(
+          serialNumber: made.serialNumber,
+          deviceType: 'gateway',
+          success: true,
+          email: 'a@b.c',
+        )))!;
+    final second = (await t.runAsync(() => repo.reportRegistration(
+          serialNumber: made.serialNumber,
+          deviceType: 'gateway',
+          success: true,
+          email: 'a@b.c',
+        )))!;
+    expect(first.repeat, isFalse);
+    expect(second.repeat, isTrue);
+    final reset = (await t.runAsync(() => repo.reportRegistration(
+          serialNumber: gw.serialNumber,
+          deviceType: 'gateway',
+          success: true,
+          email: 'a@b.c',
+        )))!;
+    expect(reset.reset, isTrue);
+  });
+
   testWidgets('A-27: demo UIDs start with the type digit, 8 digits', (t) async {
     final repo = FakeAuthRepository();
     final gw = (await t.runAsync(() => repo.createDevice('gateway')))!;
@@ -956,7 +990,8 @@ void main() {
       await _tap(t, find.text('Next device'));
       await t.enterText(find.byKey(const Key('serialNumber')), serial);
       await _tap(t, find.byKey(const Key('findDevice')));
-      expect(find.textContaining('No device is registered'), findsOneWidget);
+      // A reset number answers device_reset, not "not registered" (A-28).
+      expect(find.textContaining('This number was reset'), findsOneWidget);
     });
 
     testWidgets('A-2: a blank unit is reset with the server, not cleared', (
