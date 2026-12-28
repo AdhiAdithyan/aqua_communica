@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:aqua_communica/ble/device_activation.dart';
-import 'package:aqua_communica/ble/device_mapping.dart' show MappingException;
+import 'package:aqua_communica/ble/device_mapping.dart'
+    show DeviceMismatch, MappingException;
 import 'package:aqua_communica/core/api_error.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
 import 'package:aqua_communica/data/given_devices.dart';
@@ -60,6 +61,14 @@ class _Repo extends FakeAuthRepository {
     if (resetError != null) throw resetError!;
     reset.add(identity.serialNumber);
     return super.resetDevice(identity);
+  }
+}
+
+/// A unit whose two copies differ (A-7): the check names no number.
+class _TwoNumbers extends DummyActivationLink {
+  @override
+  Future<CreatedDevice?> readIdentity(NearbyDevice device) async {
+    throw const DeviceMismatch();
   }
 }
 
@@ -348,6 +357,20 @@ void main() {
     expect(enabled(t), isTrue);
     await _tap(t, create);
     expect(repo.previousSerials, ['OLD1', null]);
+  });
+
+  testWidgets('A-7: two numbers on one unit: the text says what Reset does', (
+    t,
+  ) async {
+    await _open(t, _Repo(), _TwoNumbers(), user: _signedInUser);
+    await _tap(t, find.byKey(const Key('type-gateway')));
+    await _tap(t, find.textContaining('Strong signal'));
+    await _tap(t, create);
+    expect(
+      find.textContaining('Reset clears one of them. If the second remains'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Tell the support team'), findsOneWidget);
   });
 
   testWidgets('an older scan of the same type does not overwrite a newer one', (

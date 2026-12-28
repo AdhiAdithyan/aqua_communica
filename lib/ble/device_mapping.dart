@@ -48,8 +48,9 @@ class MappingException implements Exception {
 class DeviceMismatch extends MappingException {
   const DeviceMismatch()
     : super(
-        'The device holds inconsistent data. Do not switch it off and on: that '
-        'does not help. Tell the support team.',
+        'The device holds two different numbers. Reset clears one of them. If '
+        'the second remains, Reset again. Tell the support team if that does '
+        'not help.',
       );
 }
 

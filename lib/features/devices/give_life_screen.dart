@@ -116,9 +116,11 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
     try {
       return await link.readIdentity(device);
     } on DeviceMismatch {
+      // A-7: a Gateway can hold two numbers; Reset clears one of them.
       throw const MappingException(
-        'The device holds inconsistent data here. Use Reset Device with the '
-        'serial number on the label.',
+        'The device holds two different numbers. Reset clears one of them. If '
+        'the second remains, Reset again. Tell the support team if that does '
+        'not help.',
       );
     }
   }
