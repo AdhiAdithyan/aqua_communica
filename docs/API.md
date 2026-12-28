@@ -242,7 +242,7 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 | Parameter   | Type   | Required | Notes                                    |
 | ----------- | ------ | -------- | ---------------------------------------- |
 | `date_time` | string | yes      |                                          |
-| `device`    | object | yes      | The device as read before it was cleared |
+| `device`    | object | yes      | `{"sl_no": "<serial>"}`: the device as read before it was cleared. The server reads only `sl_no` |
 
 **200.** Safe to repeat: the app calls it again when the answer was lost.
 
@@ -262,7 +262,7 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 | Parameter    | Type   | Required | Notes                                                        |
 | ------------ | ------ | -------- | ------------------------------------------------------------ |
 | `date_time`  | string | yes      |                                                              |
-| `device`     | object | yes      | The identity written to the new device                       |
+| `device`     | object | yes      | `{"sl_no": "<serial>"}`: the identity written to the new device. The server reads only `sl_no` |
 | `bt_address` | string | yes      | Bluetooth address of the device that now holds these details |
 
 **200.** Safe to repeat.

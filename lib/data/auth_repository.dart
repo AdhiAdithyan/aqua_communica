@@ -457,14 +457,21 @@ class HttpAuthRepository implements AuthRepository {
   @override
   Future<void> deviceReplaced(CreatedDevice identity, String address) => _post(
     '${AppConfig.apkPrefix}/replace-device/',
-    {'date_time': _now(), 'bt_address': address},
+    {
+      'date_time': _now(),
+      'device': {'sl_no': identity.serialNumber},
+      'bt_address': address,
+    },
     noReply: true,
   );
 
   @override
   Future<void> resetDevice(CreatedDevice identity) => _post(
     '${AppConfig.apkPrefix}/reset-device/',
-    {'date_time': _now()},
+    {
+      'date_time': _now(),
+      'device': {'sl_no': identity.serialNumber},
+    },
     noReply: true,
   );
 
