@@ -267,10 +267,10 @@ void main() {
       await tap(t, find.text('Garden sump'));
       await tap(t, find.byKey(const Key('shareDevice')));
       // Only the Gateway is offered, not the first tank's TX or RX.
-      expect(find.byKey(const Key('share-30000001')), findsOneWidget);
+      expect(find.byKey(const Key('share-40000001')), findsOneWidget);
       expect(find.byKey(const Key('share-10000001')), findsNothing);
       expect(find.byKey(const Key('share-50000001')), findsNothing);
-      await tap(t, find.byKey(const Key('share-30000001')));
+      await tap(t, find.byKey(const Key('share-40000001')));
       expect(
         find.text('Gateway · Shared with Home – overhead tank'),
         findsOneWidget,
@@ -278,7 +278,7 @@ void main() {
       expect(find.byKey(const Key('shareDevice')), findsNothing);
 
       // Replacing it changes both tanks, once the new one is available.
-      await tap(t, find.byTooltip('Replace GW-30000001'));
+      await tap(t, find.byTooltip('Replace GW-40000001'));
       expect(
         find.textContaining('It also changes on Home – overhead tank.'),
         findsOneWidget,
@@ -290,7 +290,7 @@ void main() {
         find.text('This device is already assigned to another site.'),
         findsOneWidget,
       );
-      expect(staff.demoAccountSites.last.devices.single.uid, '30000001');
+      expect(staff.demoAccountSites.last.devices.single.uid, '40000001');
       await t.enterText(find.byKey(const Key('assignSerial')), 'SN-GW-9');
       await tap(t, find.byKey(const Key('dialogSave')));
       final gw = staff.demoAccountSites.last.devices.single;

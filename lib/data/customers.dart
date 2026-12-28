@@ -554,7 +554,7 @@ class FakeStaffApi implements StaffApi {
             location: 'Thrissur',
             devices: [
               SiteDevice(uid: '10000001', cls: 'TX'),
-              SiteDevice(uid: '30000001', cls: 'GW'),
+              SiteDevice(uid: '40000001', cls: 'GW'),
               SiteDevice(uid: '50000001', cls: 'RX'),
             ],
             tank: const TankInfo(
@@ -593,8 +593,8 @@ class FakeStaffApi implements StaffApi {
             location: 'Palakkad',
             devices: [
               SiteDevice(uid: '10000002', cls: 'TX'),
-              SiteDevice(uid: '30000002', cls: 'FR'),
-              SiteDevice(uid: '20000002', cls: 'GW'),
+              SiteDevice(uid: '20000002', cls: 'FR'),
+              SiteDevice(uid: '40000002', cls: 'GW'),
               SiteDevice(uid: '50000002', cls: 'RX'),
             ],
             tank: const TankInfo(
@@ -628,7 +628,7 @@ class FakeStaffApi implements StaffApi {
             location: 'Kochi',
             devices: [
               SiteDevice(uid: '10000003', cls: 'TX'),
-              SiteDevice(uid: '20000003', cls: 'GW'),
+              SiteDevice(uid: '40000003', cls: 'GW'),
               SiteDevice(uid: '50000003', cls: 'RX'),
             ],
           ),

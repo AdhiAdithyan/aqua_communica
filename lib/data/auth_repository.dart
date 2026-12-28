@@ -798,7 +798,8 @@ class FakeAuthRepository implements AuthRepository {
       deviceType: deviceType,
       serialNumber:
           '${DateFormat('yyyyMM').format(now)}$code${n.padLeft(8, '0')}',
-      uid: '1000$n',
+      // The UID starts with the type's digit (A-27): TX 1, RP 2, GW 4, RX 5.
+      uid: '${const {'TX': '1', 'RP': '2', 'GW': '4', 'RX': '5'}[code] ?? '5'}000$n',
       secretCode:
           '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',
       // Both repeater types share one name: SIL, type, 4 digits.

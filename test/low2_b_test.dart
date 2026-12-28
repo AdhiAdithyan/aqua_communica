@@ -67,7 +67,7 @@ void main() {
 
   test('a Transmitter or Gateway uid cannot take pump commands', () async {
     final api = CountingApi();
-    for (final uid in ['10000001', '30000001']) {
+    for (final uid in ['10000001', '40000001']) {
       await expectLater(
         api.sendCommand(uid, 'PUMP_START', idempotencyKey: 'k-$uid'),
         throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)),
