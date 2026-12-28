@@ -739,10 +739,24 @@ class FakeAuthRepository implements AuthRepository {
   /// Bluetooth addresses of replacements, by serial number.
   final _addresses = <String, String>{};
 
+  /// Numbers the server marks reset: never valid again (A-28).
+  final _resetSerials = <String>{};
+
+  /// Numbers whose success report was accepted (A-28).
+  final _reported = <String>{};
+
   @override
   Future<RegisteredDevice> deviceDetails(String serialNumber) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    final d = _devices[serialNumber.toUpperCase()];
+    final key = serialNumber.toUpperCase();
+    if (_resetSerials.contains(key)) {
+      throw ApiError(
+        'This number was reset. Give the device a new number with Give Life.',
+        status: 404,
+        code: 'device_reset',
+      );
+    }
+    final d = _devices[key];
     if (d == null) {
       throw ApiError(
         'No device is registered with this serial number.',
@@ -762,6 +776,7 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> resetDevice(CreatedDevice identity) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     _devices.remove(identity.serialNumber);
+    _resetSerials.add(identity.serialNumber.toUpperCase());
   }
 
   @override
@@ -772,7 +787,15 @@ class FakeAuthRepository implements AuthRepository {
     required String email,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    if (!success) _devices.remove(serialNumber);
+    final key = serialNumber.toUpperCase();
+    if (!success) {
+      _devices.remove(serialNumber);
+      return const RegistrationReply();
+    }
+    // A reset number cannot be reported (404 device_reset); a second accepted
+    // report is a repeat (409 already_registered) (A-28, A-10).
+    if (_resetSerials.contains(key)) return const RegistrationReply(reset: true);
+    if (!_reported.add(key)) return const RegistrationReply(repeat: true);
     return const RegistrationReply();
   }
 
