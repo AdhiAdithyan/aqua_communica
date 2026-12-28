@@ -469,7 +469,9 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
           title: const Text('Reset the current details?'),
           content: Text(
             'Serial number ${_previous!.serialNumber} is deleted from the '
-            'server and the device gets a new one. This cannot be undone.',
+            'server and the device gets a new one. This cannot be undone. '
+            'If the device still has an old factory record, it refuses the new '
+            'number, and the old serial is lost. Check the device first.',
           ),
           actions: [
             TextButton(

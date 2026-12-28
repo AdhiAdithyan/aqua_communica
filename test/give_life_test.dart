@@ -621,6 +621,8 @@ void main() {
     await _tap(t, find.text('Keep'));
     expect(repo.asked, hasLength(1));
     await _tap(t, find.text('Change details'));
+    // A-9: the warning comes before the old number is deleted.
+    expect(find.textContaining('old factory record'), findsOneWidget);
     await _tap(t, find.byKey(const Key('confirmChange')));
     expect(repo.replaced.first, isNull);
     expect(repo.replaced.last, endsWith('0001'));
