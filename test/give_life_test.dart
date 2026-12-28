@@ -11,6 +11,7 @@ import 'package:aqua_communica/data/given_devices.dart';
 import 'package:aqua_communica/data/models.dart';
 import 'package:aqua_communica/data/label_printer.dart';
 import 'package:aqua_communica/data/providers.dart';
+import 'package:aqua_communica/features/devices/device_service_screen.dart';
 import 'package:aqua_communica/features/devices/give_life_screen.dart';
 import 'package:aqua_communica/features/devices/register_device_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -521,6 +522,36 @@ void main() {
     expect(repo.asked, hasLength(2));
     expect(find.textContaining('did not'), findsNothing);
     expect(await store.all(), hasLength(2));
+  });
+
+  testWidgets('A-15: a reset on a device with an owner says what to do', (t) async {
+    final repo = _Repo()
+      ..details = const RegisteredDevice(null, assigned: true, canReset: false);
+    t.view.physicalSize = const Size(1080, 6000);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(repo),
+          activationLinkProvider.overrideWithValue(DummyActivationLink()),
+          labelPrinterProvider.overrideWithValue(_Printer()),
+          givenDeviceStoreProvider.overrideWithValue(MemoryGivenDeviceStore()),
+          currentUserProvider.overrideWith((ref) => _signedInUser),
+        ],
+        child: const MaterialApp(
+          home: DeviceServiceScreen(DeviceAction.reset),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.byKey(const Key('serialNumber')),
+      '202612GW00000009',
+    );
+    await _tap(t, find.byKey(const Key('findDevice')));
+    expect(find.textContaining('Ask the server admin'), findsOneWidget);
+    expect(repo.reset, isEmpty);
   });
 
   testWidgets('A-1: Next device does not send the old serial again', (t) async {
