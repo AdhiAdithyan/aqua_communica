@@ -200,7 +200,16 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       _found = null;
       _device = null;
     });
-    final all = await ref.read(activationLinkProvider).scan(_name);
+    final link = ref.read(activationLinkProvider);
+    final all = [...await link.scan(_name)];
+    // A blank unit advertises only the type's name (SILRX, SILGW, ...), which
+    // a scan for the numbered name never matches: scan for it too (A-2).
+    if (_reset && _blankName.isNotEmpty) {
+      final seen = {for (final d in all) d.address};
+      for (final d in await link.scan(_blankName)) {
+        if (seen.add(d.address)) all.add(d);
+      }
+    }
     if (!mounted) return;
     setState(() {
       _found = [
@@ -239,7 +248,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   /// Replaced devices nearby that may still hold the same details.
   List<NearbyDevice> get _oldDevices => [
     for (final d in _found ?? const <NearbyDevice>[])
-      if (_registered!.isReplaced(d.address)) d,
+      if (d.name == _name && _registered!.isReplaced(d.address)) d,
   ];
 
   String _oldDeviceNote() => _registered!.currentAddress == null
@@ -318,9 +327,16 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
         } on DeviceMismatch {
           mismatch = true;
         }
-        // A unit with the blank name holds no number of its own: it is cleared
-        // only when it reports the mismatch, never when it is blank.
-        if (device!.name != _name && !mismatch) {
+        // A blank unit (the type's name, no number of its own) has nothing to
+        // clear, and the server still lists the serial: only the server is told
+        // (A-2). Any other unit with the wrong name is refused.
+        final blank =
+            !mismatch &&
+            held == null &&
+            !_clearOnly &&
+            _blankName.isNotEmpty &&
+            device!.name == _blankName;
+        if (device!.name != _name && !mismatch && !blank) {
           throw MappingException(
             'This device has no number. Pick the device that holds serial number '
             '${details.serialNumber}.',
@@ -459,11 +475,13 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   }
 
   /// After a replacement both devices show the same name.
-  String _role(NearbyDevice d) => !_reset || _registered?.currentAddress == null
-      ? ''
-      : _registered!.isReplaced(d.address)
-      ? ' · Old device'
-      : ' · In use';
+  String _role(NearbyDevice d) {
+    // A blank unit has no number, so it is neither the old nor the new device (A-2).
+    if (!_reset || _registered?.currentAddress == null || d.name != _name) {
+      return '';
+    }
+    return _registered!.isReplaced(d.address) ? ' · Old device' : ' · In use';
+  }
 
   List<Widget> _nearby() {
     final found = _found;
