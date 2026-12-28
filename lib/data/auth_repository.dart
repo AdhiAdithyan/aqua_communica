@@ -400,7 +400,8 @@ class HttpAuthRepository implements AuthRepository {
       {
         'device_type': serverDeviceType(deviceType),
         'date_time': _now(),
-        if (previous != null) 'previous': previous.toJson(),
+        // Only the serial number: the server reads nothing else (A-16).
+        if (previous != null) 'previous': {'sl_no': previous.serialNumber},
         if (previous == null && previousSerial != null)
           'previous': {'sl_no': previousSerial},
       },
