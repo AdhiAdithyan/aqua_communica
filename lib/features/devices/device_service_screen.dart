@@ -71,6 +71,10 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   NearbyDevice? _sentTo;
   GivenDevice? _given;
 
+  /// Replace: the Bluetooth address of the unit that confirmed the new details
+  /// (it may differ from the one written to, after a restart; A-5).
+  String? _givenAt;
+
   /// Replace: the server knows which device took over.
   bool _replaceDone = false;
 
@@ -132,6 +136,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     _found = null;
     _device = null;
     _given = null;
+    _givenAt = null;
     _saveProblem = null;
     _resetDone = _oldCleared = _replaceDone = false;
     _error = null;
@@ -380,7 +385,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     setState(() => _busy = _Busy.server);
     await ref
         .read(authRepositoryProvider)
-        .deviceReplaced(_given!.identity, device.address);
+        .deviceReplaced(_given!.identity, _givenAt ?? device.address);
     final problem = await _saveReplacement(_given!, _details!.serialNumber);
     if (mounted) {
       setState(() {
@@ -436,11 +441,14 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       _sent = true;
       _sentTo = device;
     }
-    final given = GivenDevice(
-      await writeAndReadBack(link, device, details),
-      DateTime.now(),
-    );
-    if (mounted) setState(() => _given = given);
+    final (confirmed, at) = await writeAndConfirm(link, device, details);
+    final given = GivenDevice(confirmed, DateTime.now());
+    if (mounted) {
+      setState(() {
+        _given = given;
+        _givenAt = at.address;
+      });
+    }
   }
 
   /// Saves the replacement on this phone once the server knows it, so a
