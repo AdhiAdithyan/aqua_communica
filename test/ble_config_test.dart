@@ -171,7 +171,9 @@ void main() {
       expect(frame.length, 180);
       expect(frame, endsWith('1794458765,568CAFD07809C956123029A0,39B1D7C1#'));
     });
-    test('Gateway vector: 11-field frame checksum', () {
+    // The frame builder still encodes a frame without proof (a bench vector);
+    // the firmware refuses it, and ConfigLink never sends one (A-26).
+    test('Gateway vector: 11-field frame checksum (bench encoding only)', () {
       final frame = configSetFrame(gwSet);
       expect(frame.length, 155);
       expect(frame, endsWith('1794458765,03247B67#'));
@@ -472,6 +474,14 @@ void main() {
         }
       },
     );
+    test('A-26: a set without proof is never sent', () async {
+      final port = FakePort((f, n) => [r'$1,saved,10000002,202611TX00000002#']);
+      await expectLater(
+        linkWith(port).writeIdentity(tx, txIdentity(proof: null)),
+        throwsA(isA<MappingException>()),
+      );
+      expect(port.sent, isEmpty);
+    });
     test('busy twice: the user is asked to wait and try again', () async {
       final port = FakePort((f, n) => [r'$1,busy#']);
       await expectLater(

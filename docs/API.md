@@ -212,6 +212,8 @@ Production uses these in the Register tab. The Bluetooth steps of these flows ar
 **201:** `{"data": {"id", "device_type", "sl_no", "uid", "secret_code", "bt_name", "validity_from", "validity_to", "licence_check_enable", "uuid"}}`. `uuid` is optional and shown when the server sends it.
 **400:** field errors in `data`. **403:** not production. **409:** no UID left, or a number clash.
 
+**Proof is required on the Bluetooth set (A-26).** The `proof` field of this answer must be sent to the device as the 12th field of the `$1,config` set. Firmware of 28-12-2026 refuses an 11-field set (no proof) with `$1,format_error#`, and the app refuses to send one. Tests and bench tools must send the proof too.
+
 Every success uses up a number. The app never repeats this call by itself; a retry after a lost answer would make a second device. After a create with no clear answer (no connection, timeout, 5xx, 408, 429 or an unreadable reply) the Give Life screen does not send it again; only a 4xx refusal allows another try. The server has no `Idempotency-Key` for this call.
 
 ### `POST /AQUACOMMUNICA/apk/recreate-device/` *(route on the server; not yet verified against the app)*
