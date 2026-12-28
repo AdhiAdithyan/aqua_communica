@@ -249,6 +249,31 @@ final pendingReplaceStoreProvider = Provider<PendingReplaceStore>(
   (ref) => SecurePendingReplaceStore(demo: AppConfig.useFakeAuth),
 );
 
+/// The number the server made but no device has confirmed yet (A-13). One
+/// entry: a second create waits until this one is written or removed.
+class PendingCreateStore {
+  PendingCreateStore({bool demo = false})
+    : _key = demo ? 'aqua.demoPendingCreate' : 'aqua.pendingCreate';
+
+  static const _s = FlutterSecureStorage();
+  final String _key;
+
+  Future<void> put(CreatedDevice c) =>
+      _s.write(key: _key, value: jsonEncode(c.toJson()));
+
+  Future<CreatedDevice?> get() async {
+    final raw = await _s.read(key: _key);
+    if (raw == null) return null;
+    return CreatedDevice.fromJson(jsonDecode(raw) as Map);
+  }
+
+  Future<void> remove() => _s.delete(key: _key);
+}
+
+final pendingCreateStoreProvider = Provider<PendingCreateStore>(
+  (ref) => PendingCreateStore(demo: AppConfig.useFakeAuth),
+);
+
 final pendingReportStoreProvider = Provider<PendingReportStore>(
   (ref) => PendingReportStore(demo: AppConfig.useFakeAuth),
 );
