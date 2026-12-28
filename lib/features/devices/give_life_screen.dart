@@ -45,6 +45,10 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   /// tried again, never creating.
   CreatedDevice? _created;
 
+  /// The serial of the old device this screen re-issues (from Device Service).
+  /// Sent only until a device is given: "Next device" starts from nothing (A-1).
+  String? _oldSerial;
+
   /// A create got no clear answer (no connection, timeout, server fault or an
   /// unreadable reply): the server may already have used up a number. The
   /// create is not sent again on this screen; only a definite refusal (4xx)
@@ -83,6 +87,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   @override
   void initState() {
     super.initState();
+    _oldSerial = widget.previousSerial;
     _loadTypes();
     _resendPending();
   }
@@ -215,9 +220,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
               .createDevice(
                 type.deviceType,
                 previous: _previous,
-                previousSerial: _previous == null
-                    ? widget.previousSerial
-                    : null,
+                previousSerial: _previous == null ? _oldSerial : null,
               );
         } catch (e) {
           if (_outcomeUnknown(e)) {
@@ -289,6 +292,8 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         setState(() {
           _given = given;
           _error = problem;
+          // The old device is re-issued: its serial is not sent again (A-1).
+          _oldSerial = null;
         });
       }
       // The move notice waits for the report: the server moves owner and tanks
