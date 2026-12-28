@@ -21,7 +21,7 @@ Every app call in `API.md` was matched to a server URL pattern and HTTP method. 
 | S-5 | Run limit range: site 5–60 on server and app; 1–60 is only the Receiver profile check | Web, app, spec   | Medium   | Not a mismatch for the site range (checked; see S-5) |
 | A-1 | Customer login sends no password                      | App              | High     | Done in app; S-3 fixed on server                  |
 | A-2 | Registration notice says "Sign in with your email"    | App              | Medium   | Fixed in app (PR #117)                            |
-| A-3 | `device` key sent on reset and replace                | App              | Low      | Fixed in app (PR #118)                            |
+| A-3 | `device` key missing on reset and replace (server requires it) | App     | High     | Fix in PR #121 (open): sends `device.sl_no`        |
 | F-1 | Gateway `status` off (F-9)                            | Firmware         | Medium   | Open, not re-checked                              |
 | F-2 | Receiver has no server CA, cannot connect (F-10)      | Firmware, IT     | High     | Open                                              |
 | F-3 | `rcv` null while the Gateway clock is unset (G-8)     | Firmware         | Medium   | Open, not re-checked on a device                  |
@@ -100,9 +100,9 @@ Every app call in `API.md` was matched to a server URL pattern and HTTP method. 
 
 ### A-3. `device` key sent on reset and replace
 
-- **Evidence:** `reset-device/` and `replace-device/` take `date_time` (and `bt_address` for replace). The app also sends `device`. The server ignores it.
-- **Effect:** none today.
-- **Fix:** remove the key, or keep it for the record. Pros of removing: smaller, clearer payload. Cons: a change to the Bluetooth replace path, which needs a device test.
+- **Evidence:** `ResetDeviceSerializer` and `ReplaceDeviceSerializer` (`apps/apk/views/apk/production/device.py`) require `device` with `sl_no`. The app sent only `date_time` (and `bt_address` for replace), so every reset and replace returned 400.
+- **Effect:** reset and replace failed; the new Bluetooth address was not stored.
+- **Fix:** send `device: {"sl_no": <serial>}` (`lib/data/auth_repository.dart`). Done in PR #121, open. Contract test and `docs/API.md` updated in the same PR.
 
 ### A-4. Run limit range in the app
 
