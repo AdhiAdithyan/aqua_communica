@@ -173,7 +173,8 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       if (_reset && !registered.canReset) {
         throw ApiError(
           registered.assigned
-              ? 'This device belongs to a customer or dealer and cannot be reset from the app.'
+              ? 'This device belongs to a customer or dealer. Ask the server admin '
+                    'to remove it from that account, then reset it.'
               : 'This device is linked to a tank. Remove it from the tank first.',
         );
       }
