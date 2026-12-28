@@ -493,6 +493,19 @@ void main() {
       );
       expect(port.sent, isEmpty);
     });
+    test('A-22: a blank check does not wait for a restart', () async {
+      final port = FakePort((f, n) => [r'$0,not_configured#']);
+      // The real settle (2 s) is kept here: the test measures it.
+      final link = ConfigLink(
+        newPort: () => port,
+        replyTimeout: const Duration(milliseconds: 200),
+      );
+      final sw = Stopwatch()..start();
+      await link.clearIdentity(tx);
+      sw.stop();
+      expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
+      expect(port.sent.length, 1);
+    });
     test('A-4: an end before the start is refused, nothing sent', () async {
       final port = FakePort((f, n) => [r'$1,saved,10000002,202611TX00000002#']);
       final bad = txIdentity(licStart: 2000000000, licEnd: 1000000000);
