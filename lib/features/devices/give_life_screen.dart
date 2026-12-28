@@ -393,7 +393,12 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
       if (mounted) {
         setState(() {
           _reportPending = false;
-          if (old != null) {
+          if (reply.reset) {
+            // A-10: the report is dropped, not kept for another try.
+            _notice =
+                'Serial ${given.identity.serialNumber} was reset on the server, '
+                'so the report is not needed. It is dropped from this phone.';
+          } else if (old != null) {
             _notice =
                 'Serial $old was replaced by ${given.identity.serialNumber}. '
                 'Owner and tanks moved to the new device.';

@@ -18,12 +18,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Repo extends FakeAuthRepository {
+  /// When set, the success report answers as for a reset number (A-10).
+  bool resetOnReport = false;
+  int reports = 0;
   final asked = <String>[], reset = <String>[];
   final previousSerials = <String?>[];
   final replaced = <String?>[];
   final replacedAt = <String>[];
   ApiError? error, resetError, replaceError, detailsError;
   RegisteredDevice? details;
+
+  @override
+  Future<RegistrationReply> reportRegistration({
+    required String serialNumber,
+    required String deviceType,
+    required bool success,
+    required String email,
+  }) async {
+    reports++;
+    if (resetOnReport && success) {
+      return const RegistrationReply(reset: true);
+    }
+    return super.reportRegistration(
+      serialNumber: serialNumber,
+      deviceType: deviceType,
+      success: success,
+      email: email,
+    );
+  }
 
   @override
   Future<CreatedDevice> createDevice(
@@ -324,6 +346,35 @@ void main() {
     // The finished device no longer shows as blank.
     await _tap(t, find.text('Next device'));
     expect(find.textContaining('SILGW ·'), findsNWidgets(2));
+  });
+
+  testWidgets('A-10: a report for a reset number is dropped, not kept', (
+    t,
+  ) async {
+    final repo = _Repo()..resetOnReport = true;
+    t.view.physicalSize = const Size(1080, 6000);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final store = MemoryGivenDeviceStore();
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(repo),
+          activationLinkProvider.overrideWithValue(DummyActivationLink()),
+          labelPrinterProvider.overrideWithValue(_Printer()),
+          givenDeviceStoreProvider.overrideWithValue(store),
+          currentUserProvider.overrideWith((ref) => _signedInUser),
+        ],
+        child: const MaterialApp(home: GiveLifeScreen()),
+      ),
+    );
+    await t.pumpAndSettle();
+    await _tap(t, find.byKey(const Key('type-gateway')));
+    await _tap(t, find.textContaining('Strong signal').first);
+    await _tap(t, create);
+    expect(repo.reports, 1);
+    expect(find.textContaining('was reset on the server'), findsOneWidget);
+    expect(find.textContaining('did not get the report'), findsNothing);
   });
 
   testWidgets('A-1: Next device does not send the old serial again', (t) async {
