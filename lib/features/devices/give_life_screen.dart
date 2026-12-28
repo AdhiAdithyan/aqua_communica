@@ -377,6 +377,9 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
       }
       return;
     }
+    // Kept on the phone before the send: a closed app or a lost answer leaves
+    // the report for the next visit (A-12).
+    await _keepPending(given.identity.serialNumber, type.deviceType);
     try {
       final reply = await ref
           .read(authRepositoryProvider)
@@ -386,7 +389,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
             success: true,
             email: email,
           );
-      _forgetPending(given.identity.serialNumber);
+      await _forgetPending(given.identity.serialNumber);
       // A repeat: the first answer moved owner and tanks but was lost, and the
       // server does not repeat `replaces`. The number is then in [_created].
       final old = reply.replaces ?? (reply.repeat ? _created?.replaces : null);

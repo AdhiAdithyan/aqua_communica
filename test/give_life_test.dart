@@ -17,6 +17,44 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// In-memory unsent reports (A-12). The real store uses secure storage.
+class _PendingStore extends PendingReportStore {
+  final list = <PendingReport>[];
+
+  @override
+  Future<void> add(PendingReport p) async => list.add(p);
+
+  @override
+  Future<void> remove(String serial) async =>
+      list.removeWhere((p) => p.serial == serial);
+
+  @override
+  Future<List<PendingReport>> all() async => [...list];
+}
+
+/// Records how many unsent reports were on the phone when the report was sent.
+class _SeenAtSend extends _Repo {
+  _SeenAtSend(this.pending);
+  final _PendingStore pending;
+  int? seenAtSend;
+
+  @override
+  Future<RegistrationReply> reportRegistration({
+    required String serialNumber,
+    required String deviceType,
+    required bool success,
+    required String email,
+  }) {
+    seenAtSend = pending.list.length;
+    return super.reportRegistration(
+      serialNumber: serialNumber,
+      deviceType: deviceType,
+      success: success,
+      email: email,
+    );
+  }
+}
+
 class _Repo extends FakeAuthRepository {
   /// When set, the success report answers as for a reset number (A-10).
   bool resetOnReport = false;
@@ -293,6 +331,7 @@ Future<_Printer> _open(
         pendingReplaceStoreProvider.overrideWithValue(
           MemoryPendingReplaceStore(),
         ),
+        pendingReportStoreProvider.overrideWithValue(_PendingStore()),
         currentUserProvider.overrideWith(
           (ref) => signedIn ? (user ?? _signedInUser) : null,
         ),
@@ -366,6 +405,7 @@ void main() {
           activationLinkProvider.overrideWithValue(DummyActivationLink()),
           labelPrinterProvider.overrideWithValue(_Printer()),
           givenDeviceStoreProvider.overrideWithValue(store),
+          pendingReportStoreProvider.overrideWithValue(_PendingStore()),
           currentUserProvider.overrideWith((ref) => _signedInUser),
         ],
         child: const MaterialApp(home: GiveLifeScreen()),
@@ -380,6 +420,36 @@ void main() {
     expect(find.textContaining('did not get the report'), findsNothing);
   });
 
+  testWidgets('A-12: the success report is kept on the phone before it is sent', (
+    t,
+  ) async {
+    final pending = _PendingStore();
+    final repo = _SeenAtSend(pending);
+    t.view.physicalSize = const Size(1080, 6000);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(repo),
+          activationLinkProvider.overrideWithValue(DummyActivationLink()),
+          labelPrinterProvider.overrideWithValue(_Printer()),
+          givenDeviceStoreProvider.overrideWithValue(MemoryGivenDeviceStore()),
+          pendingReportStoreProvider.overrideWithValue(pending),
+          currentUserProvider.overrideWith((ref) => _signedInUser),
+        ],
+        child: const MaterialApp(home: GiveLifeScreen()),
+      ),
+    );
+    await t.pumpAndSettle();
+    await _tap(t, find.byKey(const Key('type-gateway')));
+    await _tap(t, find.textContaining('Strong signal').first);
+    await _tap(t, create);
+    expect(repo.seenAtSend, 1);
+    // The server accepted it, so the phone no longer keeps it.
+    expect(pending.list, isEmpty);
+  });
+
   testWidgets('A-1: Next device does not send the old serial again', (t) async {
     final repo = _Repo();
     t.view.physicalSize = const Size(1080, 6000);
@@ -392,6 +462,7 @@ void main() {
           activationLinkProvider.overrideWithValue(DummyActivationLink()),
           labelPrinterProvider.overrideWithValue(_Printer()),
           givenDeviceStoreProvider.overrideWithValue(MemoryGivenDeviceStore()),
+          pendingReportStoreProvider.overrideWithValue(_PendingStore()),
           currentUserProvider.overrideWith((ref) => _signedInUser),
         ],
         child: const MaterialApp(
