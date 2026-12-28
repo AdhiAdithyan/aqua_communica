@@ -790,15 +790,14 @@ class FakeAuthRepository implements AuthRepository {
       'transmitter' => 'TX',
       'gateway' => 'GW',
       'receiver' => 'RX',
-      'repeater' || 'repeater_l1' => 'R1',
-      _ => 'R2',
+      _ => 'RP',
     };
     _devices.remove(previous?.serialNumber);
     final device = CreatedDevice(
       id: _created,
       deviceType: deviceType,
       serialNumber:
-          '$code${DateFormat('MMMddyyyy').format(now).toUpperCase()}$n',
+          '${DateFormat('yyyyMM').format(now)}$code${n.padLeft(8, '0')}',
       uid: '1000$n',
       secretCode:
           '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',

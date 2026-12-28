@@ -554,6 +554,19 @@ void main() {
     expect(repo.reset, isEmpty);
   });
 
+  testWidgets('A-17: a malformed serial is refused before the server is asked', (
+    t,
+  ) async {
+    final repo = _Repo()..detailsError = ApiError('Not registered.', status: 404);
+    await _open(t, repo, DummyActivationLink(), signedIn: true);
+    await _tap(t, find.byType(BackButton));
+    await _tap(t, find.byKey(const Key('resetDevice')));
+    await t.enterText(find.byKey(const Key('serialNumber')), 'GW123');
+    await _tap(t, find.byKey(const Key('findDevice')));
+    expect(find.textContaining('16 characters'), findsOneWidget);
+    expect(find.text('Not registered.'), findsNothing);
+  });
+
   testWidgets('A-1: Next device does not send the old serial again', (t) async {
     final repo = _Repo();
     t.view.physicalSize = const Size(1080, 6000);
@@ -1204,7 +1217,10 @@ void main() {
       await _open(t, repo, DummyActivationLink());
       await _tap(t, find.byType(BackButton));
       await _tap(t, find.byKey(const Key('resetDevice')));
-      await t.enterText(find.byKey(const Key('serialNumber')), 'SILGW0001');
+      await t.enterText(
+        find.byKey(const Key('serialNumber')),
+        '202612GW00000009',
+      );
       await _tap(t, find.byKey(const Key('findDevice')));
       expect(find.textContaining('must be re-issued'), findsOneWidget);
 

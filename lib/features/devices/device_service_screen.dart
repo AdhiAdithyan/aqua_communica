@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ble/config_link.dart';
 import '../../ble/device_activation.dart';
 import '../../core/api_error.dart';
 import '../../ble/device_mapping.dart' show DeviceMismatch, MappingException;
@@ -155,6 +156,16 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     final serial = _serial.text.trim().toUpperCase();
     if (serial.isEmpty) {
       setState(() => _error = 'Enter the serial number.');
+      return;
+    }
+    // Checked before the server is asked, so a typo does not wait for a 404 (A-17).
+    if (!ConfigLink.isSerialNumber(serial)) {
+      setState(
+        () => _error =
+            'A serial number has 16 characters: the year and month (YYYYMM), '
+            'the type (TX, RP, GW or RX), then 8 digits. Example: '
+            '202612GW00000009.',
+      );
       return;
     }
     FocusScope.of(context).unfocus();
