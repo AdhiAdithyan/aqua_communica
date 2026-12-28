@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -106,7 +107,31 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
 
   /// Reset: the chosen device was replaced, so it is only cleared.
   bool get _clearOnly =>
-      _device != null && (_registered?.isReplaced(_device!.address) ?? false);
+      _device != null &&
+      _registered != null &&
+      replacedHere(
+        _registered!,
+        _device!.address,
+        localNewAddress: _localNewAddress,
+      );
+
+  /// Whether a replacement is known: the server's record, or on iPhone this
+  /// phone's own record (A-25).
+  bool get _hasReplacement => defaultTargetPlatform == TargetPlatform.iOS
+      ? _localNewAddress != null
+      : _registered?.currentAddress != null;
+
+  /// The address this phone recorded for the new unit (iPhone only, A-25).
+  String? _localNewAddress;
+
+  Future<String?> _localAddressOf(String serial) async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return null;
+    try {
+      return await ref.read(replacedHereStoreProvider).get(serial);
+    } catch (_) {
+      return null;
+    }
+  }
   bool get _working => _busy == _Busy.device || _busy == _Busy.server;
 
   @override
@@ -218,7 +243,10 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
         _blankName = blank;
       });
     });
-    if (mounted && _details != null) await _scan();
+    if (mounted && _details != null) {
+      _localNewAddress = await _localAddressOf(_details!.serialNumber);
+      if (mounted) await _scan();
+    }
     if (mounted && !_reset && _details != null) {
       await _restoreReplacement(_details!.serialNumber);
     }
@@ -277,10 +305,16 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   /// Replaced devices nearby that may still hold the same details.
   List<NearbyDevice> get _oldDevices => [
     for (final d in _found ?? const <NearbyDevice>[])
-      if (d.name == _name && _registered!.isReplaced(d.address)) d,
+      if (d.name == _name &&
+          replacedHere(
+            _registered!,
+            d.address,
+            localNewAddress: _localNewAddress,
+          ))
+        d,
   ];
 
-  String _oldDeviceNote() => _registered!.currentAddress == null
+  String _oldDeviceNote() => !_hasReplacement
       ? ''
       : _oldDevices.isNotEmpty
       ? ' The old device it replaced is cleared too.'
@@ -472,7 +506,11 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     await ref
         .read(authRepositoryProvider)
         .deviceReplaced(_given!.identity, _givenAt ?? device.address);
-    final problem = await _saveReplacement(_given!, _details!.serialNumber);
+    final problem = await _saveReplacement(
+      _given!,
+      _details!.serialNumber,
+      _givenAt ?? device.address,
+    );
     if (mounted) {
       setState(() {
         _replaceDone = true;
@@ -576,7 +614,17 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
 
   /// Saves the replacement on this phone once the server knows it, so a
   /// failed report never leaves the phone saying the old device was replaced.
-  Future<String?> _saveReplacement(GivenDevice given, String serial) async {
+  Future<String?> _saveReplacement(
+    GivenDevice given,
+    String serial,
+    String newAddress,
+  ) async {
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      try {
+        await ref.read(replacedHereStoreProvider).put(serial, newAddress);
+        if (mounted) setState(() => _localNewAddress = newAddress);
+      } catch (_) {}
+    }
     try {
       await ref.read(pendingReplaceStoreProvider).remove(serial);
     } catch (_) {}
@@ -611,10 +659,16 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   /// After a replacement both devices show the same name.
   String _role(NearbyDevice d) {
     // A blank unit has no number, so it is neither the old nor the new device (A-2).
-    if (!_reset || _registered?.currentAddress == null || d.name != _name) {
+    if (!_reset || !_hasReplacement || d.name != _name) {
       return '';
     }
-    return _registered!.isReplaced(d.address) ? ' · Old device' : ' · In use';
+    return replacedHere(
+          _registered!,
+          d.address,
+          localNewAddress: _localNewAddress,
+        )
+        ? ' · Old device'
+        : ' · In use';
   }
 
   List<Widget> _nearby() {

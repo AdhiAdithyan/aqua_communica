@@ -274,6 +274,26 @@ final pendingCreateStoreProvider = Provider<PendingCreateStore>(
   (ref) => PendingCreateStore(demo: AppConfig.useFakeAuth),
 );
 
+/// The Bluetooth address of the unit that took over a serial number, as this
+/// phone saw it when it replaced the device (A-25). Used on iPhone, where the
+/// server's address (from another phone) cannot be compared with this one.
+class ReplacedHereStore {
+  ReplacedHereStore({bool demo = false})
+    : _prefix = demo ? 'aqua.demoReplacedAt.' : 'aqua.replacedAt.';
+
+  static const _s = FlutterSecureStorage();
+  final String _prefix;
+
+  Future<void> put(String serial, String address) =>
+      _s.write(key: '$_prefix$serial', value: address);
+
+  Future<String?> get(String serial) => _s.read(key: '$_prefix$serial');
+}
+
+final replacedHereStoreProvider = Provider<ReplacedHereStore>(
+  (ref) => ReplacedHereStore(demo: AppConfig.useFakeAuth),
+);
+
 final pendingReportStoreProvider = Provider<PendingReportStore>(
   (ref) => PendingReportStore(demo: AppConfig.useFakeAuth),
 );

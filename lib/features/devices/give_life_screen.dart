@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -524,7 +525,11 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
           .read(authRepositoryProvider)
           .deviceDetails(held.serialNumber);
       return (
-        registered.isReplaced(device.address),
+        replacedHere(
+          registered,
+          device.address,
+          localNewAddress: await _localAddressOf(held.serialNumber),
+        ),
         registered.recreateRefusal,
         false,
       );
@@ -534,6 +539,16 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
       // Any other 404 means not registered: no other device uses the number.
       if (e.status == 404) return (false, null, false);
       rethrow;
+    }
+  }
+
+  /// The address this phone recorded for the new unit (iPhone only, A-25).
+  Future<String?> _localAddressOf(String serial) async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return null;
+    try {
+      return await ref.read(replacedHereStoreProvider).get(serial);
+    } catch (_) {
+      return null;
     }
   }
 

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+
 import '../core/api_error.dart';
 import '../data/auth_repository.dart' show deviceTypes;
 import 'device_mapping.dart' show MappingException;
@@ -427,4 +429,18 @@ int _licenceFlag(Object? v) {
   if (v is bool) return v ? 1 : 0;
   if (v is num && (v == 0 || v == 1)) return v.toInt();
   return -1;
+}
+
+/// Whether the unit at [address] is the old one of a replacement (A-25).
+/// Elsewhere the server's address is compared, as before. On iPhone the
+/// address this phone recorded for the new unit ([localNewAddress]) is used:
+/// the server's address came from another phone and cannot match it.
+bool replacedHere(
+  RegisteredDevice r,
+  String address, {
+  required String? localNewAddress,
+}) {
+  if (defaultTargetPlatform != TargetPlatform.iOS) return r.isReplaced(address);
+  return localNewAddress != null &&
+      localNewAddress.toUpperCase() != address.toUpperCase();
 }
