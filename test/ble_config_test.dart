@@ -82,8 +82,8 @@ CreatedDevice txIdentity({
   validFrom: validFrom,
   validTo: validTo,
   // The server always sends the seconds and the flag with a proof (A-19).
-  licStart: licStart ?? indiaDateToUtcSeconds(validFrom),
-  licEnd: licEnd ?? indiaDateToUtcSeconds(validTo, endOfDay: true),
+  licStart: licStart ?? 1794458730,
+  licEnd: licEnd ?? 1889202599,
   licenceCheck: licenceCheck ?? -1,
   encUid: encUid,
   proof: proof,
@@ -586,6 +586,39 @@ void main() {
         licenceCheck: 1,
       );
       expect(sent.matches(flagged), isFalse);
+    });
+
+    test('A-20: the read-back compares seconds: same date, other seconds does not match', () {
+      final sent = txIdentity();
+      final sameDate = CreatedDevice(
+        id: 5,
+        deviceType: 'transmitter',
+        serialNumber: '202611TX00000002',
+        uid: '10000002',
+        secretCode: secret,
+        bluetoothName: 'SILTX0002',
+        validFrom: '2026-11-12',
+        validTo: '2029-11-12',
+        licStart: sent.licStart! + 1,
+        licEnd: sent.licEnd,
+        licenceCheck: 0,
+      );
+      expect(sent.matches(sameDate), isFalse);
+    });
+    test('A-20: the seconds are enough: no date text needed to match', () {
+      final sent = txIdentity();
+      final noDates = CreatedDevice(
+        id: 5,
+        deviceType: 'transmitter',
+        serialNumber: '202611TX00000002',
+        uid: '10000002',
+        secretCode: secret,
+        bluetoothName: 'SILTX0002',
+        licStart: sent.licStart,
+        licEnd: sent.licEnd,
+        licenceCheck: 0,
+      );
+      expect(sent.matches(noDates), isTrue);
     });
 
     test('writeIdentity: no answer twice fails with send again', () async {
