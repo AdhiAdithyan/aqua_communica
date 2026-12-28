@@ -242,6 +242,12 @@ Future<void> _tap(WidgetTester t, Finder f) async {
   await t.pumpAndSettle();
 }
 
+Future<void> _pickNumbered(WidgetTester t) async {
+  // Blank units of the type are listed too: the numbered one is the target.
+  final numbered = find.textContaining('SILGW0001 ·');
+  if (numbered.evaluate().isNotEmpty) await _tap(t, numbered.first);
+}
+
 void main() {
   final create = find.byKey(const Key('createDevice'));
   bool enabled(WidgetTester t) =>
@@ -607,6 +613,7 @@ void main() {
         serial.toLowerCase(),
       );
       await _tap(t, find.byKey(const Key('findDevice')));
+      if (button == 'resetDevice') await _pickNumbered(t);
       return (serial, printer);
     }
 
@@ -635,6 +642,42 @@ void main() {
       await t.enterText(find.byKey(const Key('serialNumber')), serial);
       await _tap(t, find.byKey(const Key('findDevice')));
       expect(find.textContaining('No device is registered'), findsOneWidget);
+    });
+
+    testWidgets('A-2: a blank unit is reset with the server, not cleared', (
+      t,
+    ) async {
+      final repo = _Repo();
+      final link = DummyActivationLink();
+      final printer = await _open(t, repo, link, signedIn: true);
+      printer._chosen = const PrinterDevice('00:11', 'Printer A');
+      await _tap(t, find.byKey(const Key('type-gateway')));
+      await _tap(t, find.textContaining('Strong signal'));
+      await _tap(t, create);
+      final serial = t
+          .widgetList<SelectableText>(find.byType(SelectableText))
+          .first
+          .data!;
+      // The unit is blank now (cleared outside the screen); the server still
+      // lists its serial number.
+      final address = await t.runAsync(() async {
+        final d = (await link.scan('SILGW0001')).single;
+        await link.clearIdentity(d);
+        return d.address;
+      });
+      expect(await t.runAsync(() => link.scan('SILGW0001')), isEmpty);
+      await _tap(t, find.byType(BackButton));
+      await _tap(t, find.byKey(const Key('resetDevice')));
+      await t.enterText(
+        find.byKey(const Key('serialNumber')),
+        serial.toLowerCase(),
+      );
+      await _tap(t, find.byKey(const Key('findDevice')));
+      await _tap(t, find.byKey(Key('device-$address')));
+      await _tap(t, find.byKey(const Key('runAction')));
+      await _tap(t, find.byKey(const Key('confirm')));
+      expect(repo.reset, [serial]);
+      expect(find.text('$serial is cleared and unregistered.'), findsOneWidget);
     });
 
     testWidgets('reset: a device with another serial is not cleared', (
@@ -748,6 +791,8 @@ void main() {
       // The number is still registered, and its device can be reset.
       await _tap(t, find.text('Next device'));
       await look();
+      // The blank old unit is listed too: the number's device is picked.
+      await _tap(t, find.textContaining('· In use'));
       await _tap(t, find.text('Reset device'));
       expect(find.textContaining('is not nearby'), findsOneWidget);
       await _tap(t, find.byKey(const Key('confirm')));
