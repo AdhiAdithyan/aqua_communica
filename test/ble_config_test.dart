@@ -69,6 +69,9 @@ CreatedDevice txIdentity({
   String? proof = '0123456789ABCDEF01234567',
   String validFrom = '2026-11-12',
   String validTo = '2029-11-12',
+  int? licStart,
+  int? licEnd,
+  int? licenceCheck = 0,
 }) => CreatedDevice(
   id: 5,
   deviceType: 'transmitter',
@@ -78,6 +81,10 @@ CreatedDevice txIdentity({
   bluetoothName: 'SILTX0002',
   validFrom: validFrom,
   validTo: validTo,
+  // The server always sends the seconds and the flag with a proof (A-19).
+  licStart: licStart ?? indiaDateToUtcSeconds(validFrom),
+  licEnd: licEnd ?? indiaDateToUtcSeconds(validTo, endOfDay: true),
+  licenceCheck: licenceCheck ?? -1,
   encUid: encUid,
   proof: proof,
 );
@@ -438,18 +445,57 @@ void main() {
       expect(() => checkReplyMtu(162), returnsNormally);
       expect(() => checkReplyMtu(247), returnsNormally);
     });
-    test('A-4: a date that is not a date is refused, nothing sent', () async {
+    test('A-19: a set without licence start is refused, nothing sent', () async {
       final port = FakePort((f, n) => [r'$1,saved,10000002,202611TX00000002#']);
-      final bad = txIdentity(validFrom: '2026-13-40');
+      final bad = CreatedDevice(
+        id: 5,
+        deviceType: 'transmitter',
+        serialNumber: '202611TX00000002',
+        uid: '10000002',
+        secretCode: secret,
+        bluetoothName: 'SILTX0002',
+        validFrom: '2026-11-12',
+        validTo: '2029-11-12',
+        licenceCheck: 0,
+        encUid: '48D41E8F',
+        proof: '0123456789ABCDEF01234567',
+      );
       await expectLater(
         linkWith(port).writeIdentity(tx, bad),
         throwsA(isA<MappingException>()),
       );
       expect(port.sent, isEmpty);
     });
+    test('A-21: the flag as a JSON boolean is read; a missing flag is refused', () async {
+      Map<String, Object?> json(Object? flag) => {
+        'id': 5,
+        'device_type': 'transmitter',
+        'sl_no': '202611TX00000002',
+        'uid': '10000002',
+        'secret_code': secret,
+        'bt_name': 'SILTX0002',
+        'validity_from': '2026-11-12',
+        'validity_to': '2029-11-12',
+        'lic_start': 1794458730,
+        'lic_end': 1889202599,
+        'licence_check_enable': flag,
+        'enc_uid': '48D41E8F',
+        'proof': '0123456789ABCDEF01234567',
+      };
+      expect(CreatedDevice.fromJson(json(true)).licenceCheck, 1);
+      expect(CreatedDevice.fromJson(json(false)).licenceCheck, 0);
+      expect(CreatedDevice.fromJson(json(1)).licenceCheck, 1);
+      final missing = CreatedDevice.fromJson(json(null));
+      final port = FakePort((f, n) => [r'$1,saved,10000002,202611TX00000002#']);
+      await expectLater(
+        linkWith(port).writeIdentity(tx, missing),
+        throwsA(isA<MappingException>()),
+      );
+      expect(port.sent, isEmpty);
+    });
     test('A-4: an end before the start is refused, nothing sent', () async {
       final port = FakePort((f, n) => [r'$1,saved,10000002,202611TX00000002#']);
-      final bad = txIdentity(validFrom: '2029-11-12', validTo: '2026-11-12');
+      final bad = txIdentity(licStart: 2000000000, licEnd: 1000000000);
       await expectLater(
         linkWith(port).writeIdentity(tx, bad),
         throwsA(isA<MappingException>()),

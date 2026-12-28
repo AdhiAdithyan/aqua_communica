@@ -107,7 +107,7 @@ class CreatedDevice {
       bluetoothName: text('bt_name'),
       validFrom: j['validity_from'] as String?,
       validTo: j['validity_to'] as String?,
-      licenceCheck: (j['licence_check_enable'] as num?)?.toInt() ?? 0,
+      licenceCheck: _licenceFlag(j['licence_check_enable']),
       uuid: j['uuid'] as String?,
       encUid: (j['enc_uid'] as String?)?.trim().nullIfEmpty,
       proof: (j['proof'] as String?)?.trim().nullIfEmpty,
@@ -416,4 +416,12 @@ class UnavailableActivationLink implements ActivationLink {
   @override
   Future<void> clearIdentity(NearbyDevice device, {CreatedDevice? identity}) =>
       throw _error;
+}
+
+/// The licence flag as 0 or 1. The server may send a number or a JSON boolean
+/// (A-21). Anything else, or nothing, is -1: writing the device refuses it.
+int _licenceFlag(Object? v) {
+  if (v is bool) return v ? 1 : 0;
+  if (v is num && (v == 0 || v == 1)) return v.toInt();
+  return -1;
 }

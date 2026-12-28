@@ -430,7 +430,6 @@ class ConfigLink implements ActivationLink {
   String _setFrame(CreatedDevice identity) {
     final code = _typeCode[identity.deviceType];
     final encUid = identity.encUid;
-    final from = identity.validFrom, to = identity.validTo;
     final proof = identity.proof;
     final problem = switch (true) {
       _ when code == null => 'The device type is not one the device accepts.',
@@ -454,8 +453,10 @@ class ConfigLink implements ActivationLink {
       _ when !_hex64.hasMatch(identity.secretCode) =>
         'The secret is not 64 hex digits.',
       _ when !_hex8.hasMatch(encUid) => 'The enc_uid is not 8 hex digits.',
-      _ when identity.licStart == null && (from == null || to == null) =>
-        'The server sent no validity dates for this device.',
+      // The proof is made from the seconds: no date is worked out instead (A-19).
+      _ when identity.licStart == null || identity.licEnd == null =>
+        'The server sent no licence start or end for this device. Tell the '
+            'server team before trying again.',
       _ when identity.licenceCheck != 0 && identity.licenceCheck != 1 =>
         'The licence flag must be 0 or 1.',
       _ when proof == null || !_hex24.hasMatch(proof) =>
@@ -480,24 +481,12 @@ class ConfigLink implements ActivationLink {
     );
   }
 
-  /// The licence start and end in UTC seconds. The server's seconds are the
-  /// ones its proof was made from; the app's own conversion is the fallback.
-  /// A date that is not a date, an end before the start, or a value outside
-  /// the device's 32-bit range is refused before anything is sent (A-4).
+  /// The licence start and end in UTC seconds, exactly as the server sent
+  /// them: the proof is made from those seconds (A-19). A value outside the
+  /// device's 32-bit range, or an end before the start, is refused before
+  /// anything is sent (A-4).
   static (int, int) _licenceSeconds(CreatedDevice identity) {
-    final needsDates = identity.licStart == null || identity.licEnd == null;
-    if (needsDates &&
-        !(_isIndiaDate(identity.validFrom) && _isIndiaDate(identity.validTo))) {
-      throw const MappingException(
-        'The server sent a validity date that is not a date. Tell the server '
-        'team before trying again.',
-      );
-    }
-    final start =
-        identity.licStart ?? indiaDateToUtcSeconds(identity.validFrom!);
-    final end =
-        identity.licEnd ??
-        indiaDateToUtcSeconds(identity.validTo!, endOfDay: true);
+    final start = identity.licStart!, end = identity.licEnd!;
     if (end < start) {
       throw const MappingException(
         'The validity end is before its start. Tell the server team before '
@@ -515,16 +504,6 @@ class ConfigLink implements ActivationLink {
     return (start, end);
   }
 
-  /// `yyyy-MM-dd` that exists (DateTime.parse accepts 2026-13-40 and rolls it).
-  static bool _isIndiaDate(String? text) {
-    if (text == null || !_date.hasMatch(text)) return false;
-    final d = DateTime.tryParse(text);
-    return d != null &&
-        d.month == int.parse(text.substring(5, 7)) &&
-        d.day == int.parse(text.substring(8, 10));
-  }
-
-  static final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
   /// The identity of a `configured` reply: uid, serial, name, secret, licence
   /// start and end, flag, set time.
