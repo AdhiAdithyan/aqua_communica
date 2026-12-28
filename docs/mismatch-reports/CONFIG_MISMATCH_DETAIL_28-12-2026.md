@@ -13,39 +13,39 @@ Status key: **OPEN** = not fixed. **DONE** = fixed in code. **PARTLY** = some of
 
 ## Summary
 
-| ID | Pri | Status | One-line finding |
-|---|---|---|---|
-| A-1 | MUST | OPEN | "Next device" after a re-issue sends the old serial again; two units can get the same identity. |
-| A-2 | MUST | OPEN | Reset refuses a unit that shows only the blank name, though the scan lists it. |
-| A-3 | MUST | BOARD | Wait after save or clear is a guess (2 s); firmware restart not measured. |
-| A-4 | MUST | PARTLY | Resent identical set now works; the mismatch wording differs from the fix text. |
-| A-5 | MUST | OPEN | Replace reads back by name only; with two units of one name it can confirm the wrong one. |
-| A-6 | MUST | OPEN | Gateway with a second number: no second Reset offered. |
-| A-7 | MUST | OPEN | Two-number text only says "support team". |
-| A-8 | MUST | BLOCKED | Factory-block unit: number is made, set fails, number is burned. |
-| A-9 | MUST | OPEN | Change details on a factory-block unit clears first, with no warning. |
-| A-10 | SHOULD | OPEN | A success report answered 404 is resent on every open. |
-| A-11 | SHOULD | OPEN | Interrupted Reset is lost when the screen closes. |
-| A-12 | SHOULD | OPEN | Success report is saved on the phone only after it fails. |
-| A-13 | SHOULD | OPEN | A created number is held only in screen memory; it is stranded if the screen closes. |
-| A-14 | SHOULD | PARTLY | Reset number refused; message is not the wanted text; the flow stops with no next step. |
-| A-15 | SHOULD | OPEN | Reset on a site or dealer device: no next step given. |
-| A-16 | MUST | **DONE** (PR #126) | Re-issue sent the full old identity, including the secret. Now only `sl_no`. |
-| A-17 | SHOULD | OPEN | Serial format not checked before lookup. |
-| A-18 | LATER | OPEN | Read-back drops the server's id, uuid and enc_uid. |
-| A-19 | SHOULD | OPEN | Missing licence fields are filled in by the app. |
-| A-20 | SHOULD | OPEN | Read-back compares dates, not seconds. |
-| A-21 | SHOULD | OPEN | Licence flag cast as number; a JSON boolean throws. Latent: backend sends int. |
-| A-22 | LATER | DONE in code | Blank check no longer waits; verify on board. |
-| A-23 | LATER | PARTLY | Retry reads first; a restart race is not handled. |
-| A-24 | LATER | OPEN | Messages do not list possible causes. |
-| A-25 | LATER | OPEN (iOS) | Addresses differ per phone on iOS; replace detection breaks. |
-| A-26 | MUST | OPEN | Test still asserts an 11-field set works; API doc has no proof rule. |
-| A-27 | LATER | OPEN | Demo serials and UIDs do not match the real formats. |
-| A-28 | LATER | OPEN | Demo reset frees the number; no refusal modelled. |
-| A-29 | LATER | Pending | Factory-record wording; after the board test. |
-| A-30 | MUST | BOARD | Same as A-3. |
-| A-31 | MUST | Follows A-6 | Same as A-6. |
+| ID   | Pri    | Status             | One-line finding                                                                                |
+| ---- | ------ | ------------------ | ----------------------------------------------------------------------------------------------- |
+| A-1  | MUST   | OPEN               | "Next device" after a re-issue sends the old serial again; two units can get the same identity. |
+| A-2  | MUST   | OPEN               | Reset refuses a unit that shows only the blank name, though the scan lists it.                  |
+| A-3  | MUST   | BOARD              | Wait after save or clear is a guess (2 s); firmware restart not measured.                       |
+| A-4  | MUST   | PARTLY             | Resent identical set now works; the mismatch wording differs from the fix text.                 |
+| A-5  | MUST   | OPEN               | Replace reads back by name only; with two units of one name it can confirm the wrong one.       |
+| A-6  | MUST   | OPEN               | Gateway with a second number: no second Reset offered.                                          |
+| A-7  | MUST   | OPEN               | Two-number text only says "support team".                                                       |
+| A-8  | MUST   | BLOCKED            | Factory-block unit: number is made, set fails, number is burned.                                |
+| A-9  | MUST   | OPEN               | Change details on a factory-block unit clears first, with no warning.                           |
+| A-10 | SHOULD | OPEN               | A success report answered 404 is resent on every open.                                          |
+| A-11 | SHOULD | OPEN               | Interrupted Reset is lost when the screen closes.                                               |
+| A-12 | SHOULD | OPEN               | Success report is saved on the phone only after it fails.                                       |
+| A-13 | SHOULD | OPEN               | A created number is held only in screen memory; it is stranded if the screen closes.            |
+| A-14 | SHOULD | PARTLY             | Reset number refused; message is not the wanted text; the flow stops with no next step.         |
+| A-15 | SHOULD | OPEN               | Reset on a site or dealer device: no next step given.                                           |
+| A-16 | MUST   | **DONE** (PR #126) | Re-issue sent the full old identity, including the secret. Now only `sl_no`.                    |
+| A-17 | SHOULD | OPEN               | Serial format not checked before lookup.                                                        |
+| A-18 | LATER  | OPEN               | Read-back drops the server's id, uuid and enc_uid.                                              |
+| A-19 | SHOULD | OPEN               | Missing licence fields are filled in by the app.                                                |
+| A-20 | SHOULD | OPEN               | Read-back compares dates, not seconds.                                                          |
+| A-21 | SHOULD | OPEN               | Licence flag cast as number; a JSON boolean throws. Latent: backend sends int.                  |
+| A-22 | LATER  | DONE in code       | Blank check no longer waits; verify on board.                                                   |
+| A-23 | LATER  | PARTLY             | Retry reads first; a restart race is not handled.                                               |
+| A-24 | LATER  | OPEN               | Messages do not list possible causes.                                                           |
+| A-25 | LATER  | OPEN (iOS)         | Addresses differ per phone on iOS; replace detection breaks.                                    |
+| A-26 | MUST   | OPEN               | Test still asserts an 11-field set works; API doc has no proof rule.                            |
+| A-27 | LATER  | OPEN               | Demo serials and UIDs do not match the real formats.                                            |
+| A-28 | LATER  | OPEN               | Demo reset frees the number; no refusal modelled.                                               |
+| A-29 | LATER  | Pending            | Factory-record wording; after the board test.                                                   |
+| A-30 | MUST   | BOARD              | Same as A-3.                                                                                    |
+| A-31 | MUST   | Follows A-6        | Same as A-6.                                                                                    |
 
 ---
 
@@ -53,14 +53,14 @@ Status key: **OPEN** = not fixed. **DONE** = fixed in code. **PARTLY** = some of
 
 The app handles all six reply changes in the source list.
 
-| Situation | Firmware reply | App handling | Where |
-|---|---|---|---|
-| Check with extra fields | `$0,format_error#` | Handled | `config_link.dart:132-135` |
-| Set with 2 to 11 fields, no proof | `$1,format_error#` | Handled | `config_link.dart:179-183`; proof is required before sending, `:458-460` |
-| Same identity sent again | `$1,saved#` | Handled | `config_link.dart:151-159` |
-| Clear fails | `$2,store_failed#` | Handled | `config_link.dart:255-258` |
-| Check while FR silent | `$0,busy#` | Handled (wait, one retry) | `config_link.dart:375-384` |
-| Restart after save or clear | About 1 s | Settle wait of 2 s | `config_link.dart:50`, `:193`, `:267` |
+| Situation                         | Firmware reply     | App handling              | Where                                                                    |
+| --------------------------------- | ------------------ | ------------------------- | ------------------------------------------------------------------------ |
+| Check with extra fields           | `$0,format_error#` | Handled                   | `config_link.dart:132-135`                                               |
+| Set with 2 to 11 fields, no proof | `$1,format_error#` | Handled                   | `config_link.dart:179-183`; proof is required before sending, `:458-460` |
+| Same identity sent again          | `$1,saved#`        | Handled                   | `config_link.dart:151-159`                                               |
+| Clear fails                       | `$2,store_failed#` | Handled                   | `config_link.dart:255-258`                                               |
+| Check while FR silent             | `$0,busy#`         | Handled (wait, one retry) | `config_link.dart:375-384`                                               |
+| Restart after save or clear       | About 1 s          | Settle wait of 2 s        | `config_link.dart:50`, `:193`, `:267`                                    |
 
 **Pros of the current handling:** every reply the firmware now sends has a branch; no reply falls through silently.
 **Cons:** the 2 s wait is a guess (see A-3).
@@ -86,11 +86,11 @@ The app handles all six reply changes in the source list.
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
-| A. App: stop using `widget.previousSerial` after the first create (clear it in `_scan` or use a local copy only for the first create) | Small change. Fixes the example directly. | Does not stop another screen or phone sending the same old serial. |
-| B. App: also block a re-issue for a serial already re-issued in this session | Covers repeat taps. | Needs state kept across screens. |
-| C. Backend: refuse a re-issue of an old serial from a different production user or a different Bluetooth unit | Protects all clients. | Server change; must still allow the legitimate repeat after a lost answer. |
+| Option                                                                                                                                | Pros                                      | Cons                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------- |
+| A. App: stop using `widget.previousSerial` after the first create (clear it in `_scan` or use a local copy only for the first create) | Small change. Fixes the example directly. | Does not stop another screen or phone sending the same old serial.         |
+| B. App: also block a re-issue for a serial already re-issued in this session                                                          | Covers repeat taps.                       | Needs state kept across screens.                                           |
+| C. Backend: refuse a re-issue of an old serial from a different production user or a different Bluetooth unit                         | Protects all clients.                     | Server change; must still allow the legitimate repeat after a lost answer. |
 
 **Recommendation:** A now, plus C later. A is safe on its own because the screen is the only place that sends the old serial.
 
@@ -111,10 +111,10 @@ The app handles all six reply changes in the source list.
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                                                              | Pros                                     | Cons                                                                                     |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------- |
 | A. If the unit is blank and the server still lists the serial, call `reset-device` without clearing | Matches the backend; no BLE step needed. | The app cannot check the unit is the right one, so it relies on the technician's choice. |
-| B. Keep the refusal, show a clear instruction | No risk of resetting the wrong unit. | Technician is stuck; the source list's example stays a dead end. |
+| B. Keep the refusal, show a clear instruction                                                       | No risk of resetting the wrong unit.     | Technician is stuck; the source list's example stays a dead end.                         |
 
 **Recommendation:** A, but only when the blank unit's address matches a unit the technician chose, and the screen shows the serial being reset.
 
@@ -130,11 +130,11 @@ The app handles all six reply changes in the source list.
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
-| A. Measure on a board, set settle to measured time plus margin | Based on facts. | Needs hardware. |
-| B. Raise to 5 s now | Quick, safer than 2 s. | Slower for every device; still a guess. |
-| C. Poll for the device after the restart instead of a fixed wait | Adapts to any restart time. | More BLE scans; more code. |
+| Option                                                           | Pros                        | Cons                                    |
+| ---------------------------------------------------------------- | --------------------------- | --------------------------------------- |
+| A. Measure on a board, set settle to measured time plus margin   | Based on facts.             | Needs hardware.                         |
+| B. Raise to 5 s now                                              | Quick, safer than 2 s.      | Slower for every device; still a guess. |
+| C. Poll for the device after the restart instead of a fixed wait | Adapts to any restart time. | More BLE scans; more code.              |
 
 **Recommendation:** A. Interim: B.
 
@@ -151,10 +151,10 @@ The app handles all six reply changes in the source list.
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                                                                               | Pros             | Cons                                        |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------- |
 | A. Use the source list's text: "The device holds a different number. Use Reset Device, then give it the new number." | Clear next step. | Changes wording the team may have reviewed. |
-| B. Keep current text | No change. | Minor: does not name the other number. |
+| B. Keep current text                                                                                                 | No change.       | Minor: does not name the other number.      |
 
 **Recommendation:** A. Small wording change, one line.
 
@@ -172,11 +172,11 @@ The app handles all six reply changes in the source list.
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
-| A. Read back at the address the write went to first; fall back to name scan only if that address is gone | Confirms the unit actually written. | If the unit changes address after restart (common), the first read fails and falls back. |
-| B. Ask the technician to switch the old unit off before read-back | Removes ambiguity. | Relies on the technician; extra step. |
-| C. Only accept a match whose address is not the replaced device's stored address | Prevents the old unit from being confirmed. | Needs the old address, which the app has from `currentAddress`. |
+| Option                                                                                                   | Pros                                        | Cons                                                                                     |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| A. Read back at the address the write went to first; fall back to name scan only if that address is gone | Confirms the unit actually written.         | If the unit changes address after restart (common), the first read fails and falls back. |
+| B. Ask the technician to switch the old unit off before read-back                                        | Removes ambiguity.                          | Relies on the technician; extra step.                                                    |
+| C. Only accept a match whose address is not the replaced device's stored address                         | Prevents the old unit from being confirmed. | Needs the old address, which the app has from `currentAddress`.                          |
 
 **Recommendation:** A combined with C. Both are small changes in `_afterRestart`.
 
@@ -192,10 +192,10 @@ The app handles all six reply changes in the source list.
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                                       | Pros                            | Cons                                             |
+| ---------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------ |
 | A. After clear, read the unit again; if a number remains, offer Reset for it | Matches the firmware behaviour. | Needs the BLE link again; a second Reset dialog. |
-| B. Always tell the technician to Reset twice | No code. | Easy to miss; the second Reset is not guided. |
+| B. Always tell the technician to Reset twice                                 | No code.                        | Easy to miss; the second Reset is not guided.    |
 
 **Recommendation:** A.
 
@@ -231,11 +231,11 @@ The app handles all six reply changes in the source list.
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
-| A. Firmware fix F-1: the check reports the factory block | App can stop before the create. Real fix. | Firmware work; decision pending. |
+| Option                                                                                                                                 | Pros                                         | Cons                                                              |
+| -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------- |
+| A. Firmware fix F-1: the check reports the factory block                                                                               | App can stop before the create. Real fix.    | Firmware work; decision pending.                                  |
 | B. App: after a failed set with `already_configured` and blank read-back, stop and tell the team, and do not send `fail` automatically | Stops the loop, keeps the number for review. | The number stays registered with no device. Needs server cleanup. |
-| C. App: keep current behaviour | No change. | Numbers keep getting burned. |
+| C. App: keep current behaviour                                                                                                         | No change.                                   | Numbers keep getting burned.                                      |
 
 **Recommendation:** A (decision needed). Interim: B, which needs a decision on who cleans up stranded numbers.
 
@@ -251,9 +251,9 @@ The app handles all six reply changes in the source list.
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
-| A. Warn before the clear when the unit reports a factory block (needs A-8's detection) | Prevents loss. | Needs F-1 to detect. |
+| Option                                                                                                | Pros                    | Cons                        |
+| ----------------------------------------------------------------------------------------------------- | ----------------------- | --------------------------- |
+| A. Warn before the clear when the unit reports a factory block (needs A-8's detection)                | Prevents loss.          | Needs F-1 to detect.        |
 | B. Warn before every Change details: "If this unit has a factory record, the old number will be lost" | No firmware dependency. | Scares users unnecessarily. |
 
 **Recommendation:** B now; A after F-1.
@@ -272,10 +272,10 @@ The app handles all six reply changes in the source list.
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                                        | Pros            | Cons                                                                                                        |
+| ----------------------------------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------- |
 | A. On 404 with code `device_reset`, drop the pending report and tell the user | Stops the loop. | The user loses the report; the device is not registered on the server, which is the server's answer anyway. |
-| B. Keep resending | Nothing lost. | Never succeeds; the message repeats forever. |
+| B. Keep resending                                                             | Nothing lost.   | Never succeeds; the message repeats forever.                                                                |
 
 **Recommendation:** A. Show the user the serial and that the server reset it.
 
@@ -291,10 +291,10 @@ The app handles all six reply changes in the source list.
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
-| A. Store the pending reset on the phone (like `pendingReportStore`) and resume it when the screen opens | Works after a closed app. | Storage code; must handle the case where the unit is cleared by someone else. |
-| B. Ask the technician to re-scan; if the unit is blank and the server lists the serial, call reset (ties to A-2) | No storage. | Relies on the technician. |
+| Option                                                                                                           | Pros                      | Cons                                                                          |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------- |
+| A. Store the pending reset on the phone (like `pendingReportStore`) and resume it when the screen opens          | Works after a closed app. | Storage code; must handle the case where the unit is cleared by someone else. |
+| B. Ask the technician to re-scan; if the unit is blank and the server lists the serial, call reset (ties to A-2) | No storage.               | Relies on the technician.                                                     |
 
 **Recommendation:** B first (it depends on A-2), then A if needed.
 
@@ -313,10 +313,10 @@ The app handles all six reply changes in the source list.
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
-| A. Save the pending report before sending; remove it on success | Survives a closed app. | Storage write before every report. |
-| B. Keep current | No change. | Number stays unregistered until the technician notices. |
+| Option                                                          | Pros                   | Cons                                                    |
+| --------------------------------------------------------------- | ---------------------- | ------------------------------------------------------- |
+| A. Save the pending report before sending; remove it on success | Survives a closed app. | Storage write before every report.                      |
+| B. Keep current                                                 | No change.             | Number stays unregistered until the technician notices. |
 
 **Recommendation:** A. Small change.
 
@@ -332,10 +332,10 @@ The app handles all six reply changes in the source list.
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
-| A. Store the created number on the phone until it is written or reported `fail` | Recoverable. | Same storage work as A-12. |
-| B. Server: expire unregistered STOCK devices after N hours | Cleans up everything. | Server policy decision; risk of expiring a number still in use. |
+| Option                                                                          | Pros                  | Cons                                                            |
+| ------------------------------------------------------------------------------- | --------------------- | --------------------------------------------------------------- |
+| A. Store the created number on the phone until it is written or reported `fail` | Recoverable.          | Same storage work as A-12.                                      |
+| B. Server: expire unregistered STOCK devices after N hours                      | Cleans up everything. | Server policy decision; risk of expiring a number still in use. |
 
 **Recommendation:** A now; B needs a decision.
 
@@ -353,10 +353,10 @@ The app handles all six reply changes in the source list.
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                                                | Pros            | Cons                                                                                        |
+| ------------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------- |
 | A. Use the source list text, and let Give Life clear the unit and create a new number | Real next step. | Creates a number for a unit the server says is reset; must check the unit is cleared first. |
-| B. Text only | Small. | Still a dead end. |
+| B. Text only                                                                          | Small.          | Still a dead end.                                                                           |
 
 **Recommendation:** A, with the clear done only after the technician confirms.
 
@@ -376,10 +376,10 @@ So for tank-linked devices the step exists on the server. For assigned devices n
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
-| A. Tank-linked: say "Remove it from the tank first." Assigned: say "Ask the server admin to unassign it." | Clear, matches server. | Assigned step is outside the app. |
-| B. Add an app action to unassign | Self-service. | New server endpoint; permission rule to define. |
+| Option                                                                                                    | Pros                   | Cons                                            |
+| --------------------------------------------------------------------------------------------------------- | ---------------------- | ----------------------------------------------- |
+| A. Tank-linked: say "Remove it from the tank first." Assigned: say "Ask the server admin to unassign it." | Clear, matches server. | Assigned step is outside the app.               |
+| B. Add an app action to unassign                                                                          | Self-service.          | New server endpoint; permission rule to define. |
 
 **Recommendation:** A.
 
@@ -411,8 +411,8 @@ So for tank-linked devices the step exists on the server. For assigned devices n
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                                           | Pros                              | Cons                                                       |
+| -------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------- |
 | A. Check format before the lookup, using the same rule as `config_link.dart:409` | Instant feedback; no wasted call. | Must keep the regex in sync with the server's serial rule. |
 
 **Recommendation:** A.
@@ -431,10 +431,10 @@ So for tank-linked devices the step exists on the server. For assigned devices n
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                                                     | Pros                       | Cons                           |
+| ------------------------------------------------------------------------------------------ | -------------------------- | ------------------------------ |
 | A. Keep the server's `id`, `uuid`, `enc_uid`; replace only the fields the device confirmed | Label and export complete. | Two sources of truth to merge. |
-| B. Server adds `uuid` to `device_data` | Single source. | Server change. |
+| B. Server adds `uuid` to `device_data`                                                     | Single source.             | Server change.                 |
 
 **Recommendation:** A now. B when the server team wants a UUID on the label.
 
@@ -452,10 +452,10 @@ So for tank-linked devices the step exists on the server. For assigned devices n
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                                    | Pros                                         | Cons                                                                  |
+| ------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------- |
 | A. When a proof is present, require flag, start and end; refuse otherwise | Never sets a value the proof does not cover. | Refuses a device the server could have configured with its own dates. |
-| B. Keep the fallback | Works with dates only. | Can produce a set the proof rejects. |
+| B. Keep the fallback                                                      | Works with dates only.                       | Can produce a set the proof rejects.                                  |
 
 **Recommendation:** A.
 
@@ -471,8 +471,8 @@ So for tank-linked devices the step exists on the server. For assigned devices n
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                            | Pros                         | Cons                                        |
+| ----------------------------------------------------------------- | ---------------------------- | ------------------------------------------- |
 | A. Compare `licStart` and `licEnd` in seconds when both are known | Matches what the proof uses. | Read-back must keep the seconds (see A-18). |
 
 **Recommendation:** A, together with A-18.
@@ -489,8 +489,8 @@ So for tank-linked devices the step exists on the server. For assigned devices n
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                    | Pros                   | Cons                |
+| --------------------------------------------------------- | ---------------------- | ------------------- |
 | A. Accept `0`, `1`, `true`, `false`; refuse anything else | Robust to either form. | Slightly more code. |
 
 **Recommendation:** A. Small change.
@@ -515,8 +515,8 @@ So for tank-linked devices the step exists on the server. For assigned devices n
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                                                                   | Pros              | Cons                           |
+| -------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------ |
 | A. On a read failure right after a write, wait and read again once, then tell the user to check the unit | Handles the race. | Longer waits on real failures. |
 
 **Recommendation:** A, using the A-3 measurement.
@@ -546,10 +546,10 @@ So for tank-linked devices the step exists on the server. For assigned devices n
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                     | Pros            | Cons                                                                   |
+| ------------------------------------------ | --------------- | ---------------------------------------------------------------------- |
 | A. On iOS, match by serial, not by address | Correct on iOS. | Serial may be shown only after a read; needs a connect for each check. |
-| B. Store the address per phone | Simple. | Wrong on a second phone. |
+| B. Store the address per phone             | Simple.         | Wrong on a second phone.                                               |
 
 **Recommendation:** A, only if iOS is a supported platform for this flow. The `ios/` folder exists, so treat it as supported.
 
@@ -565,10 +565,10 @@ So for tank-linked devices the step exists on the server. For assigned devices n
 
 **Options:**
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                                                                                                                                  | Pros                   | Cons                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------- |
 | A. Rename the test to say "frame without proof is refused by firmware"; assert the app builder requires proof (already done in `_setFrame`, `config_link.dart:458-460`) | Test matches the rule. | Need to keep the frame builder for the other test. |
-| B. Document the proof rule in `docs/API.md` | Team knows the rule. | Doc only. |
+| B. Document the proof rule in `docs/API.md`                                                                                                                             | Team knows the rule.   | Doc only.                                          |
 
 **Recommendation:** A and B.
 
@@ -630,16 +630,16 @@ Same as A-3 (board timing) and A-6 (second Reset). See those sections.
 
 Read from the six 28-12-2026 packages inside `Firmware codes.zip` (README: source only, not built, not flashed). The `ARCHIVE 22-12-2026` folder was not used. Scope: the configuration path only. Gateway and repeater reply codes were not all traced; see "not checked" below.
 
-| Item | Firmware evidence (28-12-2026) | Effect on status |
-|---|---|---|
-| Part 1 replies, Receiver | `aqua_config.c:318-327` (check and set with extra or too few fields → `format_error`); `:331-336` (11 fields → `format_error`, proof required); `:407-418` (`$2,wrong_device`, `$2,format_error`); `cfg_prod.c:89-91` (`store_failed`) | Matches the app's handling. |
-| A-3 restart timing | Receiver `app_main.c:998-999`, `RESTART_DELAY_MS` 1000 (`:124`); Repeater FR1 `fr1_target_runtime.c:214` 1 s; Repeater FR2 `fr2_config.h:54` 1 s; Gateway ESP32 `gw_prodcfg.c:18` 1 s after the reply; Gateway FR `fr1_application.c:857-859` 1 s after the reply has left the UART | Firmware restarts about 1 s after the reply. The app's 2 s settle covers this if the reply leaves promptly. Still **BOARD**: measure the gap between reply and restart on hardware. |
-| A-2 blank name | Receiver `aqua_ble.c:513` advertises `SILRX` before setup (`aqua_config.h:15`); Gateway `gw_ble.c:218` `SILGW` before setup | Confirmed. Still **OPEN** in the app (`device_service_screen.dart:323-328`). |
-| A-4 resent identical set | Receiver `aqua_config.c:338`: a set on a configured unit returns `already_configured`, not `saved`. The app's `already_configured` branch reads back and accepts a match (`config_link.dart:160-173`) | Receiver handled correctly. Wording (A-4) unchanged. Repeater FR2 `saved` behaviour not traced. |
-| A-8 / A-9 factory block | Receiver refuses a set on a factory record with `already_configured` (`aqua_config.c:338`; flag set at boot from `app_main.c:90`). The check reply `$0,not_configured#` (`aqua_config.c:300`) does **not** report the factory record | The number is still made and then burned. The app cannot see the factory block before creating a number. **BLOCKED** on F-1, which must add a factory signal to the check reply. |
-| A-19 / A-21 licence fields | Receiver requires field 8 flag to be `0` or `1` (`aqua_config.c:360-361`), proof 24 hex (`:362-381`), start not after end (`:358`) | The app should require these from the server, as the doc says. Still **OPEN**. |
-| A-26 11-field sets | Receiver refuses them (`aqua_config.c:335-336`) | App test `test/ble_config_test.dart:174-177` still asserts an 11-field frame. Still **OPEN**. |
-| A-29 factory wording | Gateway ESP32 has no factory-record code (`gw_prodcfg.c` has none) | Decide after the board test. |
+| Item                       | Firmware evidence (28-12-2026)                                                                                                                                                                                                                                                      | Effect on status                                                                                                                                                                    |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Part 1 replies, Receiver   | `aqua_config.c:318-327` (check and set with extra or too few fields → `format_error`); `:331-336` (11 fields → `format_error`, proof required); `:407-418` (`$2,wrong_device`, `$2,format_error`); `cfg_prod.c:89-91` (`store_failed`)                                              | Matches the app's handling.                                                                                                                                                         |
+| A-3 restart timing         | Receiver `app_main.c:998-999`, `RESTART_DELAY_MS` 1000 (`:124`); Repeater FR1 `fr1_target_runtime.c:214` 1 s; Repeater FR2 `fr2_config.h:54` 1 s; Gateway ESP32 `gw_prodcfg.c:18` 1 s after the reply; Gateway FR `fr1_application.c:857-859` 1 s after the reply has left the UART | Firmware restarts about 1 s after the reply. The app's 2 s settle covers this if the reply leaves promptly. Still **BOARD**: measure the gap between reply and restart on hardware. |
+| A-2 blank name             | Receiver `aqua_ble.c:513` advertises `SILRX` before setup (`aqua_config.h:15`); Gateway `gw_ble.c:218` `SILGW` before setup                                                                                                                                                         | Confirmed. Still **OPEN** in the app (`device_service_screen.dart:323-328`).                                                                                                        |
+| A-4 resent identical set   | Receiver `aqua_config.c:338`: a set on a configured unit returns `already_configured`, not `saved`. The app's `already_configured` branch reads back and accepts a match (`config_link.dart:160-173`)                                                                               | Receiver handled correctly. Wording (A-4) unchanged. Repeater FR2 `saved` behaviour not traced.                                                                                     |
+| A-8 / A-9 factory block    | Receiver refuses a set on a factory record with `already_configured` (`aqua_config.c:338`; flag set at boot from `app_main.c:90`). The check reply `$0,not_configured#` (`aqua_config.c:300`) does **not** report the factory record                                                | The number is still made and then burned. The app cannot see the factory block before creating a number. **BLOCKED** on F-1, which must add a factory signal to the check reply.    |
+| A-19 / A-21 licence fields | Receiver requires field 8 flag to be `0` or `1` (`aqua_config.c:360-361`), proof 24 hex (`:362-381`), start not after end (`:358`)                                                                                                                                                  | The app should require these from the server, as the doc says. Still **OPEN**.                                                                                                      |
+| A-26 11-field sets         | Receiver refuses them (`aqua_config.c:335-336`)                                                                                                                                                                                                                                     | App test `test/ble_config_test.dart:174-177` still asserts an 11-field frame. Still **OPEN**.                                                                                       |
+| A-29 factory wording       | Gateway ESP32 has no factory-record code (`gw_prodcfg.c` has none)                                                                                                                                                                                                                  | Decide after the board test.                                                                                                                                                        |
 
 **Not checked in this pass:** Repeater FR1 and FR2 and Gateway FR reply codes (`store_failed`, `busy`, `wrong_device`, `saved` on resend), the Gateway's two-number clear (A-6 and A-7), and the Gateway's proof handling. Firmware test files under `test/host` are a good place to check these next.
 
