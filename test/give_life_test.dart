@@ -10,6 +10,7 @@ import 'package:aqua_communica/data/given_devices.dart';
 import 'package:aqua_communica/data/models.dart';
 import 'package:aqua_communica/data/label_printer.dart';
 import 'package:aqua_communica/data/providers.dart';
+import 'package:aqua_communica/features/devices/give_life_screen.dart';
 import 'package:aqua_communica/features/devices/register_device_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 
 class _Repo extends FakeAuthRepository {
   final asked = <String>[], reset = <String>[];
+  final previousSerials = <String?>[];
   final replaced = <String?>[];
   final replacedAt = <String>[];
   ApiError? error, resetError, replaceError, detailsError;
@@ -29,6 +31,7 @@ class _Repo extends FakeAuthRepository {
     String? previousSerial,
   }) {
     asked.add(deviceType);
+    previousSerials.add(previousSerial);
     replaced.add(previous?.serialNumber);
     if (error != null) throw error!;
     return super.createDevice(
@@ -267,6 +270,39 @@ void main() {
     // The finished device no longer shows as blank.
     await _tap(t, find.text('Next device'));
     expect(find.textContaining('SILGW ·'), findsNWidgets(2));
+  });
+
+  testWidgets('A-1: Next device does not send the old serial again', (t) async {
+    final repo = _Repo();
+    t.view.physicalSize = const Size(1080, 6000);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(repo),
+          activationLinkProvider.overrideWithValue(DummyActivationLink()),
+          labelPrinterProvider.overrideWithValue(_Printer()),
+          givenDeviceStoreProvider.overrideWithValue(MemoryGivenDeviceStore()),
+          currentUserProvider.overrideWith((ref) => _signedInUser),
+        ],
+        child: const MaterialApp(
+          home: GiveLifeScreen(previousSerial: 'OLD1'),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await _tap(t, find.byKey(const Key('type-gateway')));
+    await _tap(t, find.textContaining('Strong signal').first);
+    await _tap(t, create);
+    expect(repo.previousSerials, ['OLD1']);
+    // The next device is a new one: the old serial is not sent again.
+    await _tap(t, find.text('Next device'));
+    // A blank device of the type (the given one now shows its own name).
+    await _tap(t, find.textContaining('SILGW ·').first);
+    expect(enabled(t), isTrue);
+    await _tap(t, create);
+    expect(repo.previousSerials, ['OLD1', null]);
   });
 
   testWidgets('an older scan of the same type does not overwrite a newer one', (
