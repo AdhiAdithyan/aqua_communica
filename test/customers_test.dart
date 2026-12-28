@@ -305,7 +305,7 @@ void main() {
       await expectLater(swap('SN-1', 'transmitter', '10000002'), status(404));
       final d = await swap('SN-1', 'transmitter');
       final site = (await api.myAccount()).sites.single;
-      expect(site.devices.map((x) => x.uid), [d.uid, '30000001', '50000001']);
+      expect(site.devices.map((x) => x.uid), [d.uid, '40000001', '50000001']);
       // Now in use, so it cannot take another device's place.
       await expectLater(swap('SN-1', 'transmitter', d.uid), status(409));
     });

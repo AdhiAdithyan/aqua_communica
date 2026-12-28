@@ -567,6 +567,14 @@ void main() {
     expect(find.text('Not registered.'), findsNothing);
   });
 
+  testWidgets('A-27: demo UIDs start with the type digit, 8 digits', (t) async {
+    final repo = FakeAuthRepository();
+    final gw = (await t.runAsync(() => repo.createDevice('gateway')))!;
+    final rx = (await t.runAsync(() => repo.createDevice('receiver')))!;
+    expect(gw.uid, matches(RegExp(r'^4\d{7}$')));
+    expect(rx.uid, matches(RegExp(r'^5\d{7}$')));
+  });
+
   testWidgets('A-1: Next device does not send the old serial again', (t) async {
     final repo = _Repo();
     t.view.physicalSize = const Size(1080, 6000);
@@ -857,7 +865,7 @@ void main() {
     await _tap(t, find.textContaining('SILGW0001 ·'));
     await _tap(t, create);
     expect(find.text('3. Details on the device'), findsOneWidget);
-    expect(find.text('10000001'), findsOneWidget);
+    expect(find.text('40000001'), findsOneWidget);
     expect(repo.asked, hasLength(1)); // no number used up yet
 
     await _tap(t, find.text('Change details'));
@@ -870,18 +878,18 @@ void main() {
     expect(repo.replaced.first, isNull);
     expect(repo.replaced.last, endsWith('0001'));
     expect(find.text('Current details'), findsOneWidget);
-    expect(find.text('10000002'), findsOneWidget);
+    expect(find.text('40000002'), findsOneWidget);
     expect(find.text('Previous details'), findsOneWidget);
-    expect(find.text('10000001'), findsOneWidget);
+    expect(find.text('40000001'), findsOneWidget);
 
     await _tap(t, find.byKey(const Key('printLabel')));
     final paper = printer.sent.single.$2;
     expect(
-      paper.indexOf('10000002'),
+      paper.indexOf('40000002'),
       lessThan(paper.indexOf('PREVIOUS DETAILS')),
     );
     expect(
-      paper.indexOf('10000001'),
+      paper.indexOf('40000001'),
       greaterThan(paper.indexOf('PREVIOUS DETAILS')),
     );
     // Only the old serial number is marked.
@@ -890,7 +898,7 @@ void main() {
     expect(find.text('Reset'), findsOneWidget);
     await _tap(t, find.text('Reset'));
     expect(find.textContaining('not valid any more'), findsOneWidget);
-    expect(find.text('10000001'), findsOneWidget);
+    expect(find.text('40000001'), findsOneWidget);
   });
 
   group('reset and replace', () {
