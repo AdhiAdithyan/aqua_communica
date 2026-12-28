@@ -263,19 +263,28 @@ Future<CreatedDevice> writeAndReadBack(
   ActivationLink link,
   NearbyDevice device,
   CreatedDevice identity,
+) async => (await writeAndConfirm(link, device, identity)).$1;
+
+/// As [writeAndReadBack], and also returns the Bluetooth address of the unit
+/// that confirmed: a unit can restart at a new address, and the server must
+/// get that one.
+Future<(CreatedDevice, NearbyDevice)> writeAndConfirm(
+  ActivationLink link,
+  NearbyDevice device,
+  CreatedDevice identity,
 ) async {
   await link.writeIdentity(device, identity);
   try {
     // The device restarts and shows its new name, maybe at a new address:
-    // find it again by that name before the read-back.
-    final again = await _afterRestart(link, identity.bluetoothName);
+    // find it again before the read-back.
+    final again = await _afterRestart(link, device, identity.bluetoothName);
     final now = await link.readIdentity(again);
     if (now == null || !now.matches(identity)) {
       throw const MappingException(
         'The device does not show the details that were sent. Send again.',
       );
     }
-    return now;
+    return (now, again);
   } on MappingException catch (e) {
     throw WrittenNotVerified(e.message);
   } catch (e) {
@@ -286,15 +295,35 @@ Future<CreatedDevice> writeAndReadBack(
   }
 }
 
-/// The device under its new exact name, found by a new scan.
-Future<NearbyDevice> _afterRestart(ActivationLink link, String name) async {
-  final found = await link.scan(name);
-  for (final d in found) {
-    if (d.name == name) return d;
+/// The unit that was written, after its restart. A blank unit of a type shares
+/// its name with every other blank unit of that type, and a replaced device
+/// still holds the same name and details. So a name alone can confirm the
+/// wrong unit (A-5): the unit at the written address is taken when it is
+/// there, and otherwise only a single device with the name is accepted.
+Future<NearbyDevice> _afterRestart(
+  ActivationLink link,
+  NearbyDevice written,
+  String name,
+) async {
+  final found = [
+    for (final d in await link.scan(name))
+      if (d.name == name) d,
+  ];
+  if (found.isEmpty) {
+    throw MappingException(
+      'The device did not show its new name $name. Stand close to it, switch '
+      'it off and on, and try again.',
+    );
   }
+  final sameAddress = [
+    for (final d in found)
+      if (d.address.toUpperCase() == written.address.toUpperCase()) d,
+  ];
+  if (sameAddress.length == 1) return sameAddress.single;
+  if (found.length == 1) return found.single;
   throw MappingException(
-    'The device did not show its new name $name. Stand close to it, switch '
-    'it off and on, and try again.',
+    '${found.length} devices named $name are nearby, and the unit that was '
+    'written cannot be told apart. Switch the other ones off, then try again.',
   );
 }
 
