@@ -519,6 +519,19 @@ void main() {
       expect(port.sent.length, 3);
       expect(port.sent.last, configCheckFrame);
     });
+    test('A-24: the details refusal names its possible causes', () async {
+      final port = FakePort((f, n) => [r'$1,format_error#']);
+      await expectLater(
+        linkWith(port).writeIdentity(tx, txIdentity()),
+        throwsA(
+          isA<MappingException>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('licence range is reversed'), contains('proof is wrong')),
+          ),
+        ),
+      );
+    });
     test('A-4: an end before the start is refused, nothing sent', () async {
       final port = FakePort((f, n) => [r'$1,saved,10000002,202611TX00000002#']);
       final bad = txIdentity(licStart: 2000000000, licEnd: 1000000000);

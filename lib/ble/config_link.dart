@@ -133,8 +133,8 @@ class ConfigLink implements ActivationLink {
           'configured' => _identityOf(r),
           'mismatch' => throw const DeviceMismatch(),
           'format_error' => throw const MappingException(
-            'The device rejected the check: the format does not match. Tell '
-            'the server team.',
+            'The device did not understand the check. Likely cause: its '
+            'firmware does not match this app. Tell the support team.',
           ),
           _ => throw _unexpected(r),
         };
@@ -202,8 +202,10 @@ class ConfigLink implements ActivationLink {
             );
           case 'format_error':
             throw const MappingException(
-              'The device rejected the details: the format does not match. '
-              'Check the server details; do not send them unchanged.',
+              'The device rejected the details. Possible causes: the serial or '
+              'Bluetooth name does not belong to the type, the licence range is '
+              'reversed, or the proof is wrong. Check the server details; do not '
+              'send them unchanged.',
             );
           case 'store_failed':
             throw const MappingException(
@@ -275,8 +277,8 @@ class ConfigLink implements ActivationLink {
         case 'format_error':
           // Sending the same frame again gives the same answer: no retry.
           throw const MappingException(
-            'The device rejected the clear: the format does not match. '
-            'Check the UID and serial.',
+            'The device rejected the clear. Possible cause: the UID or serial '
+            'does not match what the device holds. Check the UID and serial.',
           );
         case 'store_failed':
           throw const MappingException(
