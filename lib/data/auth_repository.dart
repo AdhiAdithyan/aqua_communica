@@ -93,9 +93,16 @@ abstract class AuthRepository {
 /// [repeat] is set when an earlier report was already accepted, so the server
 /// does not repeat [replaces]: the move happened then.
 class RegistrationReply {
-  const RegistrationReply({this.replaces, this.repeat = false});
+  const RegistrationReply({
+    this.replaces,
+    this.repeat = false,
+    this.reset = false,
+  });
   final String? replaces;
   final bool repeat;
+
+  /// The number was reset on the server: the report can never be accepted (A-10).
+  final bool reset;
 }
 
 /// A new customer's details. Only the GST number may be empty: not every
@@ -509,6 +516,10 @@ class HttpAuthRepository implements AuthRepository {
       }
       if (!success && e.status == 404) {
         return const RegistrationReply(repeat: true);
+      }
+      // A success report for a reset number: stop, do not keep it (A-10).
+      if (success && e.status == 404 && e.code == 'device_reset') {
+        return const RegistrationReply(reset: true);
       }
       rethrow;
     }

@@ -731,6 +731,29 @@ void main() {
         throwsA(isA<ApiError>()),
       );
     });
+    test('A-10: success report for a reset number: 404 device_reset is a reply, not an error', () async {
+      await tokens.save(access: 'A1', refresh: 'R1');
+      server.on(
+        'POST',
+        '$apk/device-registration-status/',
+        (_) => (
+          404,
+          {
+            'success': false,
+            'message': 'Device not found.',
+            'code': 'device_reset',
+            'data': null,
+          },
+        ),
+      );
+      final reply = await auth.reportRegistration(
+        serialNumber: 'TX1',
+        deviceType: 'transmitter',
+        success: true,
+        email: 'prod@example.com',
+      );
+      expect(reply.reset, isTrue);
+    });
     test(
       'device-details of a reset number: 404 device_reset gets its own message',
       () async {
