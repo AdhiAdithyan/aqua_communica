@@ -17,6 +17,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// In-memory number waiting for a device (A-13).
+class _PendingCreate extends PendingCreateStore {
+  CreatedDevice? value;
+
+  @override
+  Future<void> put(CreatedDevice c) async => value = c;
+
+  @override
+  Future<CreatedDevice?> get() async => value;
+
+  @override
+  Future<void> remove() async => value = null;
+}
+
 /// In-memory unsent reports (A-12). The real store uses secure storage.
 class _PendingStore extends PendingReportStore {
   final list = <PendingReport>[];
@@ -314,6 +328,7 @@ Future<_Printer> _open(
   GivenDeviceStore? store,
   AppUser? user,
   bool signedIn = true,
+  _PendingCreate? pendingCreate,
 }) async {
   final printer = _Printer();
   t.view.physicalSize = const Size(1080, 6000);
@@ -332,6 +347,9 @@ Future<_Printer> _open(
           MemoryPendingReplaceStore(),
         ),
         pendingReportStoreProvider.overrideWithValue(_PendingStore()),
+        pendingCreateStoreProvider.overrideWithValue(
+          pendingCreate ?? _PendingCreate(),
+        ),
         currentUserProvider.overrideWith(
           (ref) => signedIn ? (user ?? _signedInUser) : null,
         ),
@@ -406,6 +424,7 @@ void main() {
           labelPrinterProvider.overrideWithValue(_Printer()),
           givenDeviceStoreProvider.overrideWithValue(store),
           pendingReportStoreProvider.overrideWithValue(_PendingStore()),
+          pendingCreateStoreProvider.overrideWithValue(_PendingCreate()),
           currentUserProvider.overrideWith((ref) => _signedInUser),
         ],
         child: const MaterialApp(home: GiveLifeScreen()),
@@ -436,6 +455,7 @@ void main() {
           labelPrinterProvider.overrideWithValue(_Printer()),
           givenDeviceStoreProvider.overrideWithValue(MemoryGivenDeviceStore()),
           pendingReportStoreProvider.overrideWithValue(pending),
+          pendingCreateStoreProvider.overrideWithValue(_PendingCreate()),
           currentUserProvider.overrideWith((ref) => _signedInUser),
         ],
         child: const MaterialApp(home: GiveLifeScreen()),
@@ -448,6 +468,32 @@ void main() {
     expect(repo.seenAtSend, 1);
     // The server accepted it, so the phone no longer keeps it.
     expect(pending.list, isEmpty);
+  });
+
+  testWidgets('A-13: a number made on an earlier visit is written, not replaced', (
+    t,
+  ) async {
+    final repo = _Repo();
+    final link = DummyActivationLink();
+    final store = MemoryGivenDeviceStore();
+    final pendingCreate = _PendingCreate();
+    final made = (await t.runAsync(() => repo.createDevice('gateway')))!;
+    pendingCreate.value = made;
+    await _open(
+      t,
+      repo,
+      link,
+      store: store,
+      pendingCreate: pendingCreate,
+    );
+    expect(find.textContaining('was made on an earlier visit'), findsOneWidget);
+    await _tap(t, find.text('Scan again'));
+    await _tap(t, find.textContaining('Strong signal'));
+    await _tap(t, create);
+    // Only the create made above: the number on the phone is written.
+    expect(repo.asked, ['gateway']);
+    expect(pendingCreate.value, isNull);
+    expect((await store.all()).single.identity.serialNumber, made.serialNumber);
   });
 
   testWidgets('A-1: Next device does not send the old serial again', (t) async {
@@ -463,6 +509,7 @@ void main() {
           labelPrinterProvider.overrideWithValue(_Printer()),
           givenDeviceStoreProvider.overrideWithValue(MemoryGivenDeviceStore()),
           pendingReportStoreProvider.overrideWithValue(_PendingStore()),
+          pendingCreateStoreProvider.overrideWithValue(_PendingCreate()),
           currentUserProvider.overrideWith((ref) => _signedInUser),
         ],
         child: const MaterialApp(

@@ -28,6 +28,9 @@ enum _Busy { types, scan, read, create, write }
 
 class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   List<ActivationType> _types = const [];
+
+  /// A number made on an earlier visit and not yet written (A-13).
+  CreatedDevice? _pendingCreate;
   ActivationType? _type;
 
   /// Null until a scan has finished.
@@ -88,8 +91,42 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
   void initState() {
     super.initState();
     _oldSerial = widget.previousSerial;
-    _loadTypes();
+    _loadTypes().then((_) => _restoreCreate());
     _resendPending();
+  }
+
+  /// Loads the number kept on this phone, so the next write uses it (A-13).
+  Future<void> _restoreCreate() async {
+    final CreatedDevice? loaded;
+    try {
+      loaded = await ref.read(pendingCreateStoreProvider).get();
+    } catch (_) {
+      return;
+    }
+    if (loaded == null || !mounted || _created != null) return;
+    final c = loaded;
+    final type = _types.where((t) => t.deviceType == c.deviceType).firstOrNull;
+    if (type == null) return;
+    setState(() {
+      _pendingCreate = c;
+      _type = type;
+      _notice =
+          'Serial number ${c.serialNumber} was made on an earlier visit and is '
+          'not on a device yet. Scan again, pick the device and tap Give life: '
+          'the number is written, not replaced.';
+    });
+  }
+
+  Future<void> _keepCreate(CreatedDevice c) async {
+    try {
+      await ref.read(pendingCreateStoreProvider).put(c);
+    } catch (_) {}
+  }
+
+  Future<void> _forgetCreate() async {
+    try {
+      await ref.read(pendingCreateStoreProvider).remove();
+    } catch (_) {}
   }
 
   Future<void> _loadTypes() async {
@@ -162,6 +199,21 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
     final type = _type, device = _device;
     if (_busy != null || type == null || device == null) return;
     if (_createUncertain) return;
+    final pending = _pendingCreate;
+    if (_created == null && pending != null) {
+      if (pending.deviceType != type.deviceType) {
+        setState(
+          () => _error =
+              'Serial number ${pending.serialNumber} from an earlier visit is '
+              'not on a device yet. Give it life first, with its own type.',
+        );
+        return;
+      }
+      setState(() {
+        _created = pending;
+        _pendingCreate = null;
+      });
+    }
     final link = ref.read(activationLinkProvider);
     if (_previous != null && _created == null && !await _confirmChange()) {
       return;
@@ -224,6 +276,8 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
                 previous: _previous,
                 previousSerial: _previous == null ? _oldSerial : null,
               );
+          // Kept before the write: a closed app leaves the number for next time.
+          await _keepCreate(created);
         } catch (e) {
           if (_outcomeUnknown(e)) {
             // Never send this create again from this screen: a second call
@@ -259,6 +313,7 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         final removed =
             e is! WrittenNotVerified &&
             await _removeUnusedNumber(link, device, created);
+        if (removed) await _forgetCreate();
         if (removed && mounted) {
           // A re-issue (replaces set) keeps the old device: the server has not
           // moved its owner and tanks yet, so the next try must hand over again.
@@ -276,8 +331,9 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
         }
         rethrow;
       }
-      // The device has its number now: a failed save must not offer to send
-      // it again.
+      // The device has its number now: nothing is left to write (A-13).
+      await _forgetCreate();
+      // A failed save must not offer to send it again.
       String? problem;
       try {
         final store = ref.read(givenDeviceStoreProvider);
