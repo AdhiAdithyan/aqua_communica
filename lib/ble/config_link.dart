@@ -536,6 +536,9 @@ class ConfigLink implements ActivationLink {
       bluetoothName: f[2],
       validFrom: utcSecondsToIndiaDate(start!),
       validTo: utcSecondsToIndiaDate(end!),
+      // The seconds are what the device holds and what the proof covers (A-20).
+      licStart: start,
+      licEnd: end,
       licenceCheck: flag,
     );
   }
