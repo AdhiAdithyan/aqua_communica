@@ -407,6 +407,9 @@ class ConfigLink implements ActivationLink {
   // ---- frames and identities ----------------------------------------------
 
   static final _serial = RegExp(r'^\d{4}(0[1-9]|1[0-2])(TX|RP|GW|RX)\d{8}$');
+
+  /// The serial number format: YYYYMM, the type code, 8 digits (A-17).
+  static bool isSerialNumber(String s) => _serial.hasMatch(s);
   static final _name = RegExp(r'^SIL(TX|RP|GW|RX)\d{4}$');
   static final _hex8 = RegExp(r'^[0-9A-F]{8}$');
   static final _hex64 = RegExp(r'^[0-9A-F]{64}$');
