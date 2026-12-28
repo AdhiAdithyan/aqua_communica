@@ -68,7 +68,55 @@ final _identity = CreatedDevice(
   proof: '0123456789ABCDEF01234567',
 );
 
+/// A unit reads back without the server's id and uuid, as a real unit does.
+class _Stripped extends _Air {
+  _Stripped(super.nearby);
+
+  @override
+  Future<CreatedDevice?> readIdentity(NearbyDevice device) async {
+    final h = await super.readIdentity(device);
+    if (h == null) return null;
+    return CreatedDevice(
+      id: 0,
+      deviceType: h.deviceType,
+      serialNumber: h.serialNumber,
+      uid: h.uid,
+      secretCode: h.secretCode,
+      bluetoothName: h.bluetoothName,
+      validFrom: h.validFrom,
+      validTo: h.validTo,
+      licStart: h.licStart,
+      licEnd: h.licEnd,
+      licenceCheck: h.licenceCheck,
+    );
+  }
+}
+
 void main() {
+  test('A-18: the confirmed result keeps the server id, uuid and enc_uid', () async {
+    final sent = CreatedDevice(
+      id: 1,
+      deviceType: 'receiver',
+      serialNumber: '202611RX00000001',
+      uid: '50000001',
+      secretCode:
+          '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',
+      bluetoothName: 'SILRX0001',
+      validFrom: '2026-11-12',
+      validTo: '2031-11-12',
+      uuid: 'uuid-1',
+      encUid: '1B9E97AF',
+      proof: '0123456789ABCDEF01234567',
+    );
+    const blank = NearbyDevice(address: 'BB:01', name: 'SILRX', rssi: -50);
+    final link = _Stripped([blank]);
+    final (got, _) = await writeAndConfirm(link, blank, sent);
+    expect(got.id, 1);
+    expect(got.uuid, 'uuid-1');
+    expect(got.encUid, '1B9E97AF');
+  });
+
+
   const blank = NearbyDevice(address: 'BB:01', name: 'SILRX', rssi: -50);
   // The replaced unit: same name, still holds the details.
   const old = NearbyDevice(address: 'AA:01', name: 'SILRX0001', rssi: -60);
