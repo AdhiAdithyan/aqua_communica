@@ -61,6 +61,9 @@ class ConfigLink implements ActivationLink {
   /// new name, or its cleared state.
   final Duration settle;
 
+  /// Bluetooth addresses whose last set got no clear answer (A-23).
+  final _maybeSaved = <String>{};
+
   /// Wait before the one more try after a `busy` reply.
   static const busyWait = Duration(seconds: 1);
 
@@ -145,50 +148,73 @@ class ConfigLink implements ActivationLink {
     CreatedDevice identity,
   ) async {
     final frame = _setFrame(identity);
-    await _with(device, (p) async {
-      final r = await _exchange(p, device, frame, 1);
-      switch (r.status) {
-        case 'saved':
-          if (r.fields.length < 2 ||
-              r.fields[0] != identity.uid ||
-              r.fields[1] != identity.serialNumber) {
-            throw const MappingException(
-              'The device confirmed a different number. Nothing is trusted: '
-              'check the device before using it.',
-            );
+    // A set that got no clear answer may have been saved. The next try reads
+    // the unit first, and does not send the set again if it holds it (A-23).
+    final unsure = _maybeSaved.contains(device.address);
+    await _with(
+      device,
+      linkFailed:
+          'The link to the device failed. The details may already be saved: '
+          'check the device before sending again.',
+      (p) async {
+        if (unsure) {
+          final now = await _held(p, device);
+          if (now != null) {
+            if (!now.matches(identity)) {
+              throw const MappingException(
+                'This device already has details. Clear it or use Reset Device.',
+              );
+            }
+            _maybeSaved.remove(device.address);
+            return;
           }
-        case 'already_configured':
-          final held = await _held(p, device);
-          // The check said blank, the set says configured: a factory record
-          // that clearing does not remove. Sending again only loops.
-          if (held == null) {
+        }
+        _maybeSaved.add(device.address);
+        final r = await _exchange(p, device, frame, 1);
+        switch (r.status) {
+          case 'saved':
+            if (r.fields.length < 2 ||
+                r.fields[0] != identity.uid ||
+                r.fields[1] != identity.serialNumber) {
+              throw const MappingException(
+                'The device confirmed a different number. Nothing is trusted: '
+                'check the device before using it.',
+              );
+            }
+          case 'already_configured':
+            final held = await _held(p, device);
+            // The check said blank, the set says configured: a factory record
+            // that clearing does not remove. Sending again only loops.
+            if (held == null) {
+              throw const MappingException(
+                'The device holds a record the app cannot read or clear. Stop '
+                'here and tell the support team; do not send it again.',
+              );
+            }
+            if (!held.matches(identity)) {
+              throw const MappingException(
+                'This device already has details. Clear it or use Reset Device.',
+              );
+            }
+          case 'checksum_error':
             throw const MappingException(
-              'The device holds a record the app cannot read or clear. Stop '
-              'here and tell the support team; do not send it again.',
+              'The device did not accept the details. Send again.',
             );
-          }
-          if (!held.matches(identity)) {
+          case 'format_error':
             throw const MappingException(
-              'This device already has details. Clear it or use Reset Device.',
+              'The device rejected the details: the format does not match. '
+              'Check the server details; do not send them unchanged.',
             );
-          }
-        case 'checksum_error':
-          throw const MappingException(
-            'The device did not accept the details. Send again.',
-          );
-        case 'format_error':
-          throw const MappingException(
-            'The device rejected the details: the format does not match. '
-            'Check the server details; do not send them unchanged.',
-          );
-        case 'store_failed':
-          throw const MappingException(
-            'The device could not store the details. Send again.',
-          );
-        default:
-          throw _unexpected(r);
-      }
-    });
+          case 'store_failed':
+            throw const MappingException(
+              'The device could not store the details. Send again.',
+            );
+          default:
+            throw _unexpected(r);
+        }
+      },
+    );
+    _maybeSaved.remove(device.address);
     // The device restarts now and shows its new name.
     if (settle > Duration.zero) await Future<void>.delayed(settle);
   }
@@ -274,8 +300,9 @@ class ConfigLink implements ActivationLink {
   /// Connects to [device], runs [body], always disconnects.
   Future<T> _with<T>(
     NearbyDevice device,
-    Future<T> Function(ConfigPort p) body,
-  ) async {
+    Future<T> Function(ConfigPort p) body, {
+    String linkFailed = 'The link to the device failed. Send again.',
+  }) async {
     final p = _newPort();
     try {
       await _connect(p, device);
@@ -283,9 +310,7 @@ class ConfigLink implements ActivationLink {
     } on MappingException {
       rethrow;
     } catch (_) {
-      throw const MappingException(
-        'The link to the device failed. Send again.',
-      );
+      throw MappingException(linkFailed);
     } finally {
       try {
         await p.disconnect();
@@ -503,7 +528,6 @@ class ConfigLink implements ActivationLink {
     }
     return (start, end);
   }
-
 
   /// The identity of a `configured` reply: uid, serial, name, secret, licence
   /// start and end, flag, set time.
