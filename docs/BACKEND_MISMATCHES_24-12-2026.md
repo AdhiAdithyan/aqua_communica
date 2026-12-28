@@ -18,7 +18,7 @@ Every app call in `API.md` was matched to a server URL pattern and HTTP method. 
 | S-2 | Sign-in codes do not reach Gmail                      | Web (server), IT | High     | Open, with IT                                     |
 | S-3 | Customer login needs a password on the server         | Web (server)     | High     | Fixed on server (zip 17:36)                       |
 | S-4 | `warning_text` and `warningText` spellings            | Web (server)     | Low      | Fixed on server (zip 17:36)                       |
-| S-5 | Run limit range: server 1–60, docs say 5–60           | Web, app, spec   | Medium   | No change needed (server reply)                   |
+| S-5 | Run limit range: site 5–60 on server and app; 1–60 is only the Receiver profile check | Web, app, spec   | Medium   | Not a mismatch for the site range (checked; see S-5) |
 | A-1 | Customer login sends no password                      | App              | High     | Done in app; S-3 fixed on server                  |
 | A-2 | Registration notice says "Sign in with your email"    | App              | Medium   | Fixed in app (PR #117)                            |
 | A-3 | `device` key sent on reset and replace                | App              | Low      | Fixed in app (PR #118)                            |
@@ -75,7 +75,7 @@ Every app call in `API.md` was matched to a server URL pattern and HTTP method. 
 
 - **Status (server reply):** no change needed. The site setting accepts 5 to 60 (`customer_views.py`). The 1 to 60 in `ble.py` only checks a profile read from the Receiver.
 
-- **Evidence:** the server accepts a run limit of 1 to 60 minutes (`apps/data_api/ble.py:62`, `AUTO_STOP_MIN, AUTO_STOP_MAX = 1, 60`, "what the Receiver accepts"). The docs record the range as 5 to 60 minutes (`docs/SRS.md` F-SITE-5, `docs/OPEN_ITEMS_REPORT.md` PRD-1). The product spec figure is 5 to 120. The app range was not re-checked in this pass.
+- **Evidence (corrected):** the site range is 5 to 60 minutes on the server (`apps/data_api/ble.py:63`, `PUMP_LIMIT_MIN, PUMP_LIMIT_MAX = 5, 60`; checked in `apps/data_api/views.py:287`) and in the app (`lib/data/customers.dart:34`, slider `lib/features/customers/site_config_screen.dart:1038-1039`). The 1 to 60 at `ble.py:62` (`AUTO_STOP_MIN, AUTO_STOP_MAX`) is the range the Receiver accepts in its profile check (`ble.py:94`, `ble.py:124`), not a site range. The docs record 5 to 60 (`docs/SRS.md` F-SITE-5 is the exception, see PRD-1). Open only in the spec: the product spec figure of 120 is not used by code.
 - **Fix options:**
   1. Set 5 to 60 everywhere: server validation at 5, app and docs unchanged. Pros: matches the docs. Cons: the Receiver accepts 1; a value of 1 to 4 becomes unreachable.
   2. Keep 1 to 60 on the server and tell the product owner the spec figure of 120 is wrong. Pros: no change. Cons: the docs must say 1 to 60.
@@ -106,8 +106,7 @@ Every app call in `API.md` was matched to a server URL pattern and HTTP method. 
 
 ### A-4. Run limit range in the app
 
-- **Status:** not re-checked. The app shows the run limit as minutes and writes it from the site settings.
-- **Fix:** follow the decision in S-5.
+- **Status:** checked. `SiteSettings.validate()` and the slider both use 5 to 60, the same as the server site range (S-5). No change needed.
 
 ## 5. Firmware developer
 
