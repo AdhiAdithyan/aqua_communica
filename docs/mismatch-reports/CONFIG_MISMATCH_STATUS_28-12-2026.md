@@ -44,7 +44,7 @@ Merged to `main` after the review (all MUST items except A-3, A-8, A-30):
 | A-25 iOS address per phone          | LATER, iOS         | OPEN           | `device_activation.dart:203-205` compares addresses                                                                                                | n/a                                                                          |
 | A-27 Demo formats                   | LATER              | OPEN           | `auth_repository.dart` demo: serial `$code+date+n`, uid `'1000$n'`                                                                                 | n/a                                                                          |
 | A-28 Demo refusals                  | LATER              | OPEN           | demo `resetDevice` frees number; no 404/409                                                                                                        | n/a                                                                          |
-| A-29 Factory wording                | LATER, after board | Pending        |                                                                                                                                                    |                                                                              |
+| A-29 Factory wording                | LATER, board       | BOARD          | Gateway FR (28-12-2026, item 9 option 1): saved set wins, factory refusal removed. App text `config_link.dart:184-192` still says tell support     | n/a                                                                          |
 
 ## Notes
 
