@@ -57,7 +57,7 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 {
   "pumpMaxRunMin": 30,   // 5–60 (the Receiver holds at most 60)
   "lowAlarmPct": 25,     // 0 (off), 25 or 50: raise LOW_WATER at or below this level
-  "offlineAlertMin": 15  // 10–120: stored; the server does not use it yet (COMM_LOSS is raised after a fixed 10 min)
+  "offlineAlertMin": 15  // 10–120: COMM_LOSS is raised after max(offlineAlertMin, 600 s) with no reading
 }
 
 // CustomerUser
