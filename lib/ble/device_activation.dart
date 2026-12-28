@@ -268,7 +268,9 @@ Future<CreatedDevice> writeAndReadBack(
 
 /// As [writeAndReadBack], and also returns the Bluetooth address of the unit
 /// that confirmed: a unit can restart at a new address, and the server must
-/// get that one.
+/// get that one. The result is the server's identity, not the unit's: the unit
+/// does not hold the server's id or uuid, and it matched on every field that
+/// it holds (A-18).
 Future<(CreatedDevice, NearbyDevice)> writeAndConfirm(
   ActivationLink link,
   NearbyDevice device,
@@ -285,7 +287,7 @@ Future<(CreatedDevice, NearbyDevice)> writeAndConfirm(
         'The device does not show the details that were sent. Send again.',
       );
     }
-    return (now, again);
+    return (identity, again);
   } on MappingException catch (e) {
     throw WrittenNotVerified(e.message);
   } catch (e) {
