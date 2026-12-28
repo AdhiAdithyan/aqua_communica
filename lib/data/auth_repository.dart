@@ -433,8 +433,7 @@ class HttpAuthRepository implements AuthRepository {
       }
       if (e.code == 'device_reset') {
         throw ApiError(
-          'This number was reset and is not valid any more. Check the serial '
-          'number on the device label, or give the device a new number.',
+          'This number was reset. Give the device a new number with Give Life.',
           status: 404,
           code: 'device_reset',
         );

@@ -496,6 +496,33 @@ void main() {
     expect((await store.all()).single.identity.serialNumber, made.serialNumber);
   });
 
+  testWidgets('A-14: a device holding a reset number is cleared and gets a new one', (
+    t,
+  ) async {
+    final repo = _Repo();
+    final link = DummyActivationLink();
+    final store = MemoryGivenDeviceStore();
+    await _open(t, repo, link, store: store);
+    await _tap(t, find.byKey(const Key('type-gateway')));
+    await _tap(t, find.textContaining('Strong signal'));
+    await _tap(t, create);
+    expect(repo.asked, hasLength(1));
+
+    // The server now marks the number held by the device as reset.
+    repo.detailsError = ApiError(
+      'This number was reset. Give the device a new number with Give Life.',
+      status: 404,
+      code: 'device_reset',
+    );
+    await _tap(t, find.text('Next device'));
+    await _tap(t, find.textContaining('SILGW0001 ·'));
+    await _tap(t, create);
+    expect(find.textContaining('This number was reset'), findsWidgets);
+    expect(repo.asked, hasLength(2));
+    expect(find.textContaining('did not'), findsNothing);
+    expect(await store.all(), hasLength(2));
+  });
+
   testWidgets('A-1: Next device does not send the old serial again', (t) async {
     final repo = _Repo();
     t.view.physicalSize = const Size(1080, 6000);
