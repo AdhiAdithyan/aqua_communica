@@ -14,3 +14,25 @@ Command per file and flavor: `flutter test integration_test/<file>.dart -d emula
 Not covered: Bluetooth (the emulator has no radio), the live server (`live_app_test.dart`), iOS, and how transitions look and feel.
 
 Screenshots of the demo screens: `integration_test/screenshots_test.dart` (run with `flutter drive`, see the file header).
+
+## Run 2: current main, after a clean start
+
+Run on `main` at `bd475d2` (merge of PR #174), after `flutter clean` and `flutter pub get`.
+
+Checks:
+
+- `flutter analyze`: no issues.
+- `flutter test` (unit): 492 pass.
+- `flutter build apk --debug` for `customer` and `staff`: both built.
+
+Device: `Medium Phone API 36.1`, emulator-5554, Android 16 (API 36).
+
+| Test file | customer | staff |
+|---|---|---|
+| `device_roles_test.dart` | 16 of 16 pass | 16 of 16 pass |
+| `device_smoke_test.dart` | 5 of 5 pass | 5 of 5 pass |
+| `production_flow_test.dart` | 2 of 2 pass | 2 of 2 pass |
+
+No `lib/`, `test/` or `integration_test/` code changed between run 1 and run 2 (last code change: PR #170, docs-only since).
+
+Not covered: Bluetooth, the live server, iOS, release builds, and transition look and feel.
