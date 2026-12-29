@@ -6,7 +6,7 @@
 **Server:** `Backend.zip` (file time 2026-12-23 15:42)
 **Task source:** `APP DEVELOPER TASKS 23-12-2026.md` (server team to app developer)
 
-This document says what is done, what is still open, and what must be checked on hardware. Read it with `docs/BACKEND_MISMATCHES.md` (full server-to-app comparison) and `docs/API.md` (every call the app makes).
+This document says what is done, what is still open, and what must be checked on hardware. Read it with `docs/MISMATCHES_28-12-2026.md` (mismatches between backend, app and firmware) and `docs/API.md` (every call the app makes).
 
 ---
 
@@ -34,7 +34,7 @@ Test status on `main`: `flutter analyze` clean, `flutter test` passes (456 tests
 | A-4 | Read `can_recreate` and `recreate_problem` | `RegisteredDevice.canRecreate`, `recreateRefusal`. Give Life stops before clearing the device.                                | #78 |
 | A-5 | Show `warningText` on the device card      | `DeviceInfo.warningText` read from `GET /devices/<uid>`. Shown on the tank screen device row.                                 | #78 |
 | A-6 | New server error codes                     | `ApiError.fromDio` maps the 7 codes to the A-6 texts. Other codes keep the server message.                                    | #79 |
-| A-7 | Stale lines in the mismatch reports        | S-2, S-3, S-4 set to "server done, waiting for firmware" in `docs/MISMATCH_REPORT.md`.                                        | #80 |
+| A-7 | Stale lines in the mismatch reports        | S-2, S-3, S-4 set to "server done, waiting for firmware" in an earlier mismatch report (since deleted).                                        | #80 |
 
 Earlier related PRs: #70 (M-01 run limit 5–60), #74 (write run limit over BLE), #71 (mismatch document), #72, #73 and #75 (M-03, M-04 and M-06 fixes).
 
@@ -49,7 +49,7 @@ Earlier related PRs: #70 (M-01 run limit 5–60), #74 (write run limit over BLE)
 | APP-1 | Run limit, restart and reconnect not checked on a real Receiver | A-1 and A-2 rest on the firmware 1.2.1 description in the task file only.                          | Hardware test (section 4)                   |
 | APP-2 | Gateway clock warning not shown from the gateway list           | The app never calls `tank/<pk>/gateway-command/`. That route returns `warning` and `warning_text`. | Decide whether the app needs this list      |
 | APP-3 | Give Life refusal path not tested                               | A-4 refusal (on a site, on a tank) needs a Bluetooth link. Only model tests exist.                 | Hardware test (section 4)                   |
-| APP-4 | Documentation cosmetic                                          | `docs/MISMATCH_REPORT.md` header now names `main` at `c7ac29e`.                                    | Done: header now names `c7ac29e`            |
+| APP-4 | Documentation cosmetic                                          | the earlier mismatch report header named `main` at `c7ac29e` (since deleted).                                    | Done: header now names `c7ac29e`            |
 | APP-6 | Child user can reach the Ack button (A-12)                      | Child users see Home only, but the Ack button has no role check.                                   | Done: D-11 = no; Ack hidden for child users |
 | APP-7 | Password change at first sign-in not built (A-13)               | Customers sign in with email and OTP only (PR #109). The emailed password still needs D-12.        | Decide D-12                                 |
 
@@ -130,7 +130,7 @@ flutter test test/live_server_test.dart --dart-define=LIVE_ORIGIN=http://127.0.0
 - Static review of code and the server zip. No request was sent to a live server. No Receiver was used.
 - The task file describes Receiver firmware 1.2.1 from source. Not checked against the firmware binary.
 - The server tests were not run. Verification of server behaviour is by reading the code.
-- Not re-checked in this pass: the N-03 production bodies (`reset-device`, `replace-device`, `device-registration-status`) and the M-items already closed. See `docs/BACKEND_MISMATCHES.md`.
+- Not re-checked in this pass: the N-03 production bodies (`reset-device`, `replace-device`, `device-registration-status`) and the M-items already closed. See `docs/MISMATCHES_28-12-2026.md`.
 
 ---
 
@@ -138,8 +138,7 @@ flutter test test/live_server_test.dart --dart-define=LIVE_ORIGIN=http://127.0.0
 
 | Document                     | Content                                            |
 | ---------------------------- | -------------------------------------------------- |
-| `docs/BACKEND_MISMATCHES.md` | Server-to-app comparison, M-items and N-items      |
-| `docs/MISMATCH_REPORT.md`    | Earlier review: S-items (server) and M-items (app) |
+| `docs/MISMATCHES_28-12-2026.md` | Mismatches between backend, app and firmware, with status |
 | `docs/API.md`                | Every server call the app makes                    |
 | `docs/SRS.md`                | Specification (F-SITE-5 open)                      |
 | `docs/TESTING.md`            | Automated tests and manual checklist               |

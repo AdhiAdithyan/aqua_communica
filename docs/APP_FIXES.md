@@ -1,6 +1,6 @@
 # App fixes
 
-What the app team must fix, what is already done, and what waits for another team or a decision. Basis: app `main` at `c7ac29e` (app code changed by PR #99 since `fe04099`). Requests to the firmware and server teams are in [FIRMWARE_SERVER_REQUESTS.md](FIRMWARE_SERVER_REQUESTS.md); the combined tracker is [OPEN_ISSUES.md](OPEN_ISSUES.md).
+What the app team must fix, what is already done, and what waits for another team or a decision. Basis: app `main` at `c7ac29e` (app code changed by PR #99 since `fe04099`). Open items for the firmware and server teams and the mismatch list are in [MISMATCHES_28-12-2026.md](MISMATCHES_28-12-2026.md).
 
 ## Done (merged)
 
@@ -56,7 +56,7 @@ What the app team must fix, what is already done, and what waits for another tea
 
 ### A-3 (server reply, 24-12). `device` key on reset and replace (fix in PR #121, open)
 - **Correction:** the server does not ignore `device`; it requires `device.sl_no`. The app sent only `date_time` (and `bt_address` for replace), so both calls returned 400. Fixed in PR #121: sends `device: {"sl_no": <serial>}`. Test: `test/http_contract_test.dart`.
-- **Note:** this A-3 is the server team's item. It is not the A-3 in `OPEN_ISSUES.md` (mismatch text for other callers).
+- **Note:** this A-3 is the server team's item. It is not an A-3 of the mismatch list (mismatch text for other callers).
 
 ## Open, blocked by another team
 
@@ -102,4 +102,4 @@ What the app team must fix, what is already done, and what waits for another tea
 
 ## Not app work
 
-- F-1, F-2, F-3, F-4, F-5, F-6, F-7, F-8 (firmware), S-1, S-2, S-3 (server): see [FIRMWARE_SERVER_REQUESTS.md](FIRMWARE_SERVER_REQUESTS.md).
+- F-1, F-2, F-3, F-4, F-5, F-6, F-7, F-8 (firmware), S-1, S-2, S-3 (server): see [MISMATCHES_28-12-2026.md](MISMATCHES_28-12-2026.md).
