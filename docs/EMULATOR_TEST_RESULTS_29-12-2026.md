@@ -75,3 +75,18 @@ Run on `main` at `ece13cd` (merge of PR #178, AQUA-RX receiver name). Code chang
   - `production_flow_test.dart`: 2 of 2 pass on customer and staff.
 
 Not covered: Bluetooth on hardware, the live server, iOS, release builds, and transition look and feel.
+
+## Run 6: current main, same day
+
+Run on `main` at `57cb235` (merge of PR #184, app configuration items A1–A5 and A11). Code changed since run 5: `lib/ble/config_link.dart`, `lib/ble/device_mapping.dart`, `lib/ble/rx_config.dart`, `lib/ble/rx_frames.dart`, `lib/ble/rx_link.dart`, `lib/ble/rx_profile.dart`, `lib/features/devices/give_life_screen.dart`, and tests.
+
+- `flutter analyze`: no issues.
+- `flutter test` (unit): 498 pass.
+- Android emulator (emulator-5554, Android 16), both flavors:
+  - `device_roles_test.dart`: 16 of 16 pass on customer and staff.
+  - `device_smoke_test.dart`: 5 of 5 pass on customer and staff.
+  - `production_flow_test.dart`: 2 of 2 pass on customer and staff.
+
+Known: `integration_test/screenshots_test.dart` does not build (`BackButton` undefined, line 62). Not part of this run.
+
+Not covered: Bluetooth on hardware, the live server, iOS, release builds, and transition look and feel.
