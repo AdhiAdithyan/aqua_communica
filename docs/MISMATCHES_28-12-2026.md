@@ -9,28 +9,28 @@ Read each item as: **what differs**, **where** (file and line), **effect**, **wh
 
 ## 1. Scope and sources
 
-| Side | Source checked | Basis |
-|---|---|---|
-| Mobile app | `lib/`, `main` at PR #158 | Verified today |
-| Receiver firmware | `Firmware codes.zip` > `RECEIVER 28-12-2026.zip` (version 1.2.1) | Verified today |
-| Backend (server) | `Backend.zip`, 24-12-2026 | Not readable; items from the 28-12 backend comparison are not re-verified |
-| Gateway, repeaters, TX | Firmware package | Not compared in this document |
+| Side                   | Source checked                                                   | Basis                                                                     |
+| ---------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Mobile app             | `lib/`, `main` at PR #158                                        | Verified today                                                            |
+| Receiver firmware      | `Firmware codes.zip` > `RECEIVER 28-12-2026.zip` (version 1.2.1) | Verified today                                                            |
+| Backend (server)       | `Backend.zip`, 24-12-2026                                        | Not readable; items from the 28-12 backend comparison are not re-verified |
+| Gateway, repeaters, TX | Firmware package                                                 | Not compared in this document                                             |
 
 Nothing was built, flashed or run against a live server.
 
 ## 2. Summary
 
-| ID | Side | Item | Severity | Status |
-|---|---|---|---|---|
-| FW-1 | Firmware | Command-signing key is not in the delivered source; no production key path | High | Open, verified |
-| FW-2 | Firmware | `$0,config_check` returns the device secret to any BLE client | High (security) | Open, verified |
-| APP-1 | App | Receiver result codes 9, 10, 11 use texts that do not match the firmware | Medium | Fixed (`receiverResultText`) |
-| APP-2 | App | Result codes 12 and 13 are shown for Receiver results; the Receiver never sends them | Low | Open, verified |
-| FW-3 | Firmware | GATT name `AQUA-RX` when management is off; app does not recognise it | Low | Open, verified (impact limited) |
-| APP-3 | App | Legacy manufacturer ID `0x01D9` is accepted; no firmware uses it | Info | Open, verified |
-| APP-4 | App | Reset and replace bodies had no `device.sl_no` (H-1, H-2 of the 28-12 backend report) | — | **Fixed**, verified |
-| APP-5 | App | CONFIG read-back of `[10]`/`[11]` | — | **Not a mismatch**, verified |
-| BE-1 … BE-9 | Backend and cross-side | See section 5 | Mixed | Not re-verified |
+| ID          | Side                   | Item                                                                                  | Severity        | Status                          |
+| ----------- | ---------------------- | ------------------------------------------------------------------------------------- | --------------- | ------------------------------- |
+| FW-1        | Firmware               | Command-signing key is not in the delivered source; no production key path            | High            | Open, verified                  |
+| FW-2        | Firmware               | `$0,config_check` returns the device secret to any BLE client                         | High (security) | Open, verified                  |
+| APP-1       | App                    | Receiver result codes 9, 10, 11 use texts that do not match the firmware              | Medium          | Fixed (`receiverResultText`)    |
+| APP-2       | App                    | Result codes 12 and 13 are shown for Receiver results; the Receiver never sends them  | Low             | Open, verified                  |
+| FW-3        | Firmware               | GATT name `AQUA-RX` when management is off; app does not recognise it                 | Low             | Open, verified (impact limited) |
+| APP-3       | App                    | Legacy manufacturer ID `0x01D9` is accepted; no firmware uses it                      | Info            | Open, verified                  |
+| APP-4       | App                    | Reset and replace bodies had no `device.sl_no` (H-1, H-2 of the 28-12 backend report) | —               | **Fixed**, verified             |
+| APP-5       | App                    | CONFIG read-back of `[10]`/`[11]`                                                     | —               | **Not a mismatch**, verified    |
+| BE-1 … BE-9 | Backend and cross-side | See section 5                                                                         | Mixed           | Not re-verified                 |
 
 ## 3. Firmware (Receiver)
 
@@ -99,17 +99,17 @@ Nothing was built, flashed or run against a live server.
 
 These come from `docs/mismatch-reports/BACKEND_ZIP_COMPARISON_28-12-2026.md`. Treat each as a claim to check against the server source.
 
-| ID | Side | Claim | Where it says to look |
-|---|---|---|---|
-| BE-1 | Server vs app | Internet pump start and stop return 503 `pump_control_disabled` while the flag is off | `lib/data/aqua_api.dart:148-165` (app), server config |
-| BE-2 | Firmware doc vs server | Receiver must refuse commands with no `exp`, no clock, or `exp` more than 60 s after `t` before internet pumping is enabled | `FIRMWARE_REQUEST_PUMP_LIMIT_AND_STATE.md` §4.1, §8 (not in this repo) |
-| BE-3 | Firmware doc vs server | Receiver server connection needs `srv_ca.h`; password loading undecided | same document, §4.1, §9 |
-| BE-4 | Server vs firmware | Gateway: ADD_SOURCE, REMOVE_SOURCE, FW_UPDATE, RESEND, REBOOT, STATUS_NOW are built and published, but the doc says ADD, REMOVE and FW_UPDATE are not built | `apps/mqtt/...` (server) |
-| BE-5 | Server vs firmware doc | Levels are sent to every Receiver of a tank with no path check | `apps/mqtt/services/ingest.py:437-446`; flag `settings.py:113` |
-| BE-6 | Server vs app | Battery low alert: server raises at `batt <= 20`, app warns at `< 20` | `apps/data_api/alerts.py:48`; app `level_rules.dart` |
-| BE-7 | App vs server | Retry after 503 reuses the Idempotency-Key; user sees "expired" instead of "could not be sent" | `lib/data/pump_controller.dart:66` |
-| BE-8 | Server vs app | Server does not repair the profile CRC; "set by the app" audit entry is never written | `apps/data_api/ble.py:109-110`, `views.py:270, 299-305` |
-| BE-9 | Firmware doc | Doc omits the < 5 site refusal (409 `pump_limit_out_of_range`); cites a missing file `APP DEVELOPER TASKS 23-12-2026.md`; dated inconsistently | firmware doc §2, §4.1, §8 |
+| ID   | Side                   | Claim                                                                                                                                                       | Where it says to look                                                  |
+| ---- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| BE-1 | Server vs app          | Internet pump start and stop return 503 `pump_control_disabled` while the flag is off                                                                       | `lib/data/aqua_api.dart:148-165` (app), server config                  |
+| BE-2 | Firmware doc vs server | Receiver must refuse commands with no `exp`, no clock, or `exp` more than 60 s after `t` before internet pumping is enabled                                 | `FIRMWARE_REQUEST_PUMP_LIMIT_AND_STATE.md` §4.1, §8 (not in this repo) |
+| BE-3 | Firmware doc vs server | Receiver server connection needs `srv_ca.h`; password loading undecided                                                                                     | same document, §4.1, §9                                                |
+| BE-4 | Server vs firmware     | Gateway: ADD_SOURCE, REMOVE_SOURCE, FW_UPDATE, RESEND, REBOOT, STATUS_NOW are built and published, but the doc says ADD, REMOVE and FW_UPDATE are not built | `apps/mqtt/...` (server)                                               |
+| BE-5 | Server vs firmware doc | Levels are sent to every Receiver of a tank with no path check                                                                                              | `apps/mqtt/services/ingest.py:437-446`; flag `settings.py:113`         |
+| BE-6 | Server vs app          | Battery low alert: server raises at `batt <= 20`, app warns at `< 20`                                                                                       | `apps/data_api/alerts.py:48`; app `level_rules.dart`                   |
+| BE-7 | App vs server          | Retry after 503 reuses the Idempotency-Key; user sees "expired" instead of "could not be sent"                                                              | `lib/data/pump_controller.dart:66`                                     |
+| BE-8 | Server vs app          | Server does not repair the profile CRC; "set by the app" audit entry is never written                                                                       | `apps/data_api/ble.py:109-110`, `views.py:270, 299-305`                |
+| BE-9 | Firmware doc           | Doc omits the < 5 site refusal (409 `pump_limit_out_of_range`); cites a missing file `APP DEVELOPER TASKS 23-12-2026.md`; dated inconsistently              | firmware doc §2, §4.1, §8                                              |
 
 Also not re-verified: the app's restart is a manual tap (`receiver_config_screen.dart`). The 28-12 report lists this as a firmware-doc mismatch (L-5).
 
