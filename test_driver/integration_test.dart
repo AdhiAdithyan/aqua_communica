@@ -2,7 +2,6 @@
 // in $SCREENSHOT_DIR (default build/screenshots).
 // Run: flutter drive --driver=test_driver/integration_test.dart \
 //   --target=integration_test/screenshots_test.dart -d <device> --flavor customer
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:integration_test/integration_test_driver.dart';
