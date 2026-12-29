@@ -62,3 +62,16 @@ Run on `main` at `b4207ae` (merge of PR #176). No `lib/`, `test/`, `integration_
   - `production_flow_test.dart`: 2 of 2 pass on customer and staff.
 
 Not covered: Bluetooth, the live server, iOS, release builds, and transition look and feel.
+
+## Run 5: current main, same day
+
+Run on `main` at `ece13cd` (merge of PR #178, AQUA-RX receiver name). Code changed since run 4: `lib/ble/tx_scanner.dart`, `lib/features/ble/nearby_screen.dart` (comment), `test/tx_scanner_test.dart`.
+
+- `flutter analyze`: no issues.
+- `flutter test` (unit): 493 pass (includes the new AQUA-RX test).
+- Android emulator (emulator-5554, Android 16), both flavors:
+  - `device_roles_test.dart`: 16 of 16 pass on customer and staff.
+  - `device_smoke_test.dart`: 5 of 5 pass on customer and staff.
+  - `production_flow_test.dart`: 2 of 2 pass on customer and staff.
+
+Not covered: Bluetooth on hardware, the live server, iOS, release builds, and transition look and feel.
