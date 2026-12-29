@@ -644,7 +644,7 @@ void main() {
     expect(repo.previousSerials, ['OLD1', null]);
   });
 
-  testWidgets('A-7: two numbers on one unit: the text says what Reset does', (
+  testWidgets('A-7/A3: a number not yet cleared: the text says to clear it', (
     t,
   ) async {
     await _open(t, _Repo(), _TwoNumbers(), user: _signedInUser);
@@ -652,7 +652,7 @@ void main() {
     await _tap(t, find.textContaining('Strong signal'));
     await _tap(t, create);
     expect(
-      find.textContaining('Reset clears one of them. If the second remains'),
+      find.textContaining('a number that is not yet cleared'),
       findsOneWidget,
     );
     expect(find.textContaining('Tell the support team'), findsOneWidget);

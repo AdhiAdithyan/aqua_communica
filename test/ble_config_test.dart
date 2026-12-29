@@ -407,6 +407,46 @@ void main() {
       },
     );
 
+    test('A1: an all-zero or all-F secret is refused before anything is sent', () async {
+      for (final bad in ['0' * 64, 'F' * 64]) {
+        final port = FakePort((f, n) => [r'$1,saved,10000002,202611TX00000002#']);
+        await expectLater(
+          linkWith(port).writeIdentity(tx, txIdentity(secretHex: bad)),
+          throwsA(
+            isA<MappingException>().having(
+              (e) => e.message,
+              'message',
+              'The secret is not valid. Generate a new one.',
+            ),
+          ),
+        );
+        expect(port.sent, isEmpty);
+      }
+    });
+
+    test('A2: a check reply store_failed says the record cannot be read', () async {
+      final port = FakePort((f, n) => [r'$0,store_failed#']);
+      await expectLater(
+        linkWith(port).readIdentity(tx),
+        throwsA(
+          isA<MappingException>().having(
+            (e) => e.message,
+            'message',
+            isNot(contains('Send again')),
+          ),
+        ),
+      );
+    });
+
+    test('A5: a busy read-back is not taken as blank; the set is not sent again', () async {
+      final port = FakePort((f, n) => [n == 1 ? r'$1,already_configured#' : r'$0,busy#']);
+      await expectLater(
+        linkWith(port).writeIdentity(tx, txIdentity()),
+        throwsA(isA<MappingException>()),
+      );
+      expect(port.sent.where((f) => f.startsWith(r'$1,')).length, 1);
+    });
+
     test('writeIdentity: format_error is not sent again', () async {
       final port = FakePort((f, n) => [r'$1,format_error#']);
       await expectLater(

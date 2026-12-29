@@ -3,6 +3,8 @@ library;
 
 import 'dart:typed_data';
 
+import 'device_mapping.dart';
+
 class FrameException implements Exception {
   FrameException(this.message);
   final String message;
@@ -139,4 +141,15 @@ void checkCommandFrame(List<int> f, String rxUid) {
   if (_uidHex(_u32(f, 8)) != rxUid.toUpperCase()) {
     throw FrameException('Server frame is for another receiver');
   }
+}
+
+/// A11: a blank Receiver reports UID 0 in its status frame. It has no number,
+/// so no signed command is made for it.
+String checkedRxUid(String uid) {
+  if (uid == '00000000') {
+    throw const MappingException(
+      'This Receiver is not configured yet. Configure it in Give Life first.',
+    );
+  }
+  return uid;
 }
