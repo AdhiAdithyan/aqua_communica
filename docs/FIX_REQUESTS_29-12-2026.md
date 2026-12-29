@@ -4,7 +4,6 @@ For the developers who must change code. Each item says what is wrong, where, wh
 
 Sources: this repo on `main` (after PR #162), `Firmware codes.zip` (RECEIVER, GATEWAY ESP32, GATEWAY FR, REPEATER FR1, REPEATER FR2, TX, all 28-12-2026), `Backend.zip` (29-12-2026). Replies already sent: `REPLY_TO_APP_DEVELOPER_29-12-2026.md` and `REPLY_TO_FIRMWARE_DEVELOPERS_29-12-2026.md`, which list the server's changes and the firmware items in full. Items marked **not re-verified** were not checked against current source in this pass.
 
-## 0. Deploy order (read first)
 
 1. **The app must ship before the server enforces `old_unit`.** The app now sends it (PR #161). Old app builds send no `old_unit`, so every site replace from them fails with 409 `old_unit_not_cleared`. Confirm the app version in use by customers before enabling the rule.
 2. **Pump control stays off** until the backend flag `PUMP_COMMANDS_ENABLED` is turned on deliberately (BE-1).
