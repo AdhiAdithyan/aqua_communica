@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,6 +60,9 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   /// Reset: set once the device is cleared. From then on only telling the
   /// server is tried again.
   CreatedDevice? _cleared;
+
+  /// A customer's or dealer's unit: released on the server before the reset.
+  bool _needsRelease = false;
 
   /// Reset: a Gateway still holds another number after the first reset (its
   /// own copy was cleared, the FR copy was not; A-6). Reset clears this one next.
@@ -132,6 +136,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       return null;
     }
   }
+
   bool get _working => _busy == _Busy.device || _busy == _Busy.server;
 
   @override
@@ -195,7 +200,10 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     }
     FocusScope.of(context).unfocus();
     _checkedSerial = serial;
-    setState(() => _needsReissue = false);
+    setState(() {
+      _needsReissue = false;
+      _needsRelease = false;
+    });
     await _step(_Busy.find, () async {
       final repo = ref.read(authRepositoryProvider);
       final registered = await repo.deviceDetails(serial);
@@ -206,7 +214,15 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
               'This device must be re-issued before it can be changed.',
         );
       }
-      if (_reset && !registered.canReset) {
+      // A unit on a customer's or dealer's account is released first (release-device/).
+      final releaseFirst =
+          _reset &&
+          !registered.canReset &&
+          registered.assigned &&
+          !registered.tankLinked &&
+          registered.canRelease;
+      _needsRelease = releaseFirst;
+      if (_reset && !registered.canReset && !releaseFirst) {
         throw ApiError(
           registered.assigned
               ? 'This device belongs to a customer or dealer. Ask the server admin '
@@ -382,6 +398,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
               'All data inside $serial is cleared, and the server removes it '
                   'from its site and marks it unregistered. This cannot be '
                   'undone.'
+                  '${_needsRelease ? ' It belongs to a customer or dealer: it is released from them first.' : ''}'
                   '${_oldDeviceNote()}',
               'Reset',
               'Cancel',
@@ -435,7 +452,9 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       }
       if (!mounted) return;
       setState(() => _busy = _Busy.server);
-      await ref.read(authRepositoryProvider).resetDevice(_cleared!);
+      final repo = ref.read(authRepositoryProvider);
+      if (_needsRelease) await repo.releaseDevice(_cleared!, cleared: true);
+      await repo.resetDevice(_cleared!);
       try {
         await ref
             .read(givenDeviceStoreProvider)

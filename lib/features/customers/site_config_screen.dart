@@ -717,6 +717,57 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
     };
   }
 
+  /// Asks what happened to the old unit. Returns 'cleared', 'released' or null
+  /// (cancelled). 'released' only after a second confirmation.
+  Future<String?> _chooseOldUnit() async {
+    final cleared = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Old device'),
+        content: const Text(
+          'Was the old device cleared over Bluetooth? If it is dead or lost and '
+          'cannot be cleared, choose Dead or lost.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Dead or lost'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Cleared'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || cleared == null) return null;
+    if (cleared) return 'cleared';
+    final release = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Release the old device?'),
+        content: const Text(
+          'The server marks it released. Use this only when it cannot be cleared.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Release'),
+          ),
+        ],
+      ),
+    );
+    return release == true ? 'released' : null;
+  }
+
   Future<void> _save() async {
     if (_serial.text.trim().isEmpty) {
       setState(() => _error = 'Enter the serial number printed on the device.');
@@ -731,6 +782,9 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
       setState(() => _error = 'This site already has a $cls. Remove it first.');
       return;
     }
+    // The old unit must be cleared over Bluetooth, or be dead or lost (released).
+    final oldUnit = old == null ? null : await _chooseOldUnit();
+    if (old != null && oldUnit == null) return;
     final api = ref.read(staffApiProvider);
     final serial = _serial.text.trim();
     final siteId = widget.site.siteId;
@@ -752,6 +806,7 @@ class _AssignDialogState extends ConsumerState<_AssignDialog> {
                 old.uid,
                 serialNumber: stored,
                 deviceType: _type,
+                oldUnit: oldUnit!,
               ),
         isSaved: (stored) async {
           try {

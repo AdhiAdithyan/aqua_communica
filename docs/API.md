@@ -235,7 +235,7 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 | --------- | ------ | -------- | ----------------- |
 | `sl_no`   | string | yes      | The serial number |
 
-**200:** `{"data": {device fields, "bt_address": "…" or null}}`. `bt_address` is the address last sent to `replace-device/`, `null` if never replaced. `can_recreate` (false when the server would refuse a new number) and `recreate_problem` (`device_assigned`, `device_on_tank` or `null`) tell the app before it clears a device for re-issue; the Give Life flow stops with the reason and clears nothing.
+**200:** `{"data": {device fields, "bt_address": "…" or null}}`. `can_release` (true when the server accepts `release-device/`, a unit on a customer or dealer account) and `cleared` are read by Reset Device. `bt_address` is the address last sent to `replace-device/`, `null` if never replaced. `can_recreate` (false when the server would refuse a new number) and `recreate_problem` (`device_assigned`, `device_on_tank` or `null`) tell the app before it clears a device for re-issue; the Give Life flow stops with the reason and clears nothing.
 **404:** not registered. In Give Life a 404 means the number is free and the app goes on; for other errors the change stops.
 
 ### `POST /AQUACOMMUNICA/apk/reset-device/` *(route on the server; not yet verified against the app)*
@@ -245,8 +245,21 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 | ----------- | ------ | -------- | ------------------------------------------------------------------------------------------------ |
 | `date_time` | string | yes      |                                                                                                  |
 | `device`    | object | yes      | `{"sl_no": "<serial>"}`: the device as read before it was cleared. The server reads only `sl_no` |
+| `device_type` | string | yes    | `transmitter`, `repeater`, `gateway` or `receiver`. Another type is refused (409 `device_type_mismatch`) |
 
 **200.** Safe to repeat: the app calls it again when the answer was lost.
+
+### `POST /AQUACOMMUNICA/apk/release-device/` *(route on the server; app call added on `feat/server-replace-release`)*
+**Use:** Releases a device that belongs to a customer or dealer, so that Reset Device is accepted. Reset Device calls it after the Bluetooth clear, then `reset-device/`. Bearer token, production only.
+
+| Parameter     | Type    | Required | Notes                                                                                           |
+| ------------- | ------- | -------- | ----------------------------------------------------------------------------------------------- |
+| `date_time`   | string  | yes      |                                                                                                 |
+| `device`      | object  | yes      | `{"sl_no": "<serial>"}`                                                                          |
+| `device_type` | string  | yes      | As for `reset-device/`                                                                          |
+| `cleared`     | boolean | yes      | `true` when the unit answered the Bluetooth clear. `false` only for a dead or lost unit (user confirmed) |
+
+**200.** Refused with 409 `device_not_cleared` (send `cleared: true` after the clear), `device_type_mismatch`, `device_on_tank` or `reissue_open`. Safe to repeat.
 
 ### `POST /AQUACOMMUNICA/apk/device-registration-status/` *(route on the server; not yet verified against the app)*
 **Use:** Give Life, after the device has its details. The app reports `success` once the read-back matches. It reports `fail` only for a number the device never took (it still holds nothing): the server then deletes that device row, so the number is dead. Bearer token, production only.
@@ -256,7 +269,7 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 | `registration_status` | string | yes      | `success` or `fail`                    |
 | `device_type`         | string | yes      | Must match the device                  |
 | `email`               | string | yes      | Email of the signed-in production user |
-**201** on `success`; **200** on `fail` (`deleted: true`). On a re-issue the reply carries `replaces` (the old serial), at the top or in `data`; the app shows the owner-and-tanks move only after this reply. **409 `already_registered`** on a repeat `success`: the app treats it as done. **404** on a repeat `fail`: treated as done. Other errors keep the report pending, and the app sends it again on request.
+**201** on `success`; **200** on `fail` (`deleted: true`). A repeated `success` is **200** with `already_registered: true` (it was 409 `already_registered`); the app treats both as a repeat. On a re-issue the reply carries `replaces` (the old serial), at the top or in `data`; the app shows the owner-and-tanks move only after this reply. **409 `already_registered`** on a repeat `success`: the app treats it as done. **404** on a repeat `fail`: treated as done. Other errors keep the report pending, and the app sends it again on request.
 
 ### `POST /AQUACOMMUNICA/apk/replace-device/` *(route on the server; not yet verified against the app)*
 **Use:** Replace device, after the new blank device received the old identity over Bluetooth. Stores the new device's Bluetooth address for this serial number; the mapping stays. Bearer token, production only.
@@ -562,6 +575,7 @@ The app runs the check first (`check-device-serial/`, then the Bluetooth step) b
 | `uid`           | path | string | yes      | The device being replaced      |
 | `serial_number` | body | string | yes      | The new device's serial number |
 | `device_type`   | body | string | yes      | Same class as the old device   |
+| `old_unit`      | body | string | yes      | `cleared` (answered the Bluetooth clear) or `released` (dead or lost, user confirmed). Missing: 409 `old_unit_not_cleared` |
 
 **200:** `SiteDevice`. Rules as for Assign. The replaced device is unlinked from the site and keeps its registration.
 
