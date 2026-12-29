@@ -49,3 +49,16 @@ Run on `main` at `01b9f0a` (merge of PR #175). No `lib/`, `test/`, `integration_
   - `production_flow_test.dart`: 2 of 2 pass on customer and staff.
 
 Not covered: Bluetooth, the live server, iOS, release builds, and transition look and feel.
+
+## Run 4: current main, same day
+
+Run on `main` at `b4207ae` (merge of PR #176). No `lib/`, `test/`, `integration_test/` or `test_driver/` code changed since run 3.
+
+- `flutter analyze`: no issues.
+- `flutter test` (unit): 492 pass.
+- Android emulator (emulator-5554, Android 16), both flavors:
+  - `device_roles_test.dart`: 16 of 16 pass on customer and staff.
+  - `device_smoke_test.dart`: 5 of 5 pass on customer and staff.
+  - `production_flow_test.dart`: 2 of 2 pass on customer and staff.
+
+Not covered: Bluetooth, the live server, iOS, release builds, and transition look and feel.
