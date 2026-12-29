@@ -48,9 +48,8 @@ class MappingException implements Exception {
 class DeviceMismatch extends MappingException {
   const DeviceMismatch()
     : super(
-        'The device holds two different numbers. Reset clears one of them. If '
-        'the second remains, Reset again. Tell the support team if that does '
-        'not help.',
+        'The device holds a number that is not yet cleared. Clear it with '
+        'Reset, then configure it. Tell the support team if that does not help.',
       );
 }
 

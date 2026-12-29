@@ -88,7 +88,7 @@ Future<(RxResult, RxConfig?)> runRxConfig(
   for (var attempt = 0; ; attempt++) {
     final st = RxStatus.parse(await t.readStatusBytes());
     final frame = await api.bleCommandFrame(
-      st.rxUid,
+      checkedRxUid(st.rxUid),
       cmd: rxCmdConfig,
       arg1: c.modeBits,
       arg2: c.pulseS,
@@ -96,7 +96,7 @@ Future<(RxResult, RxConfig?)> runRxConfig(
       // A retry has a new challenge, so it is a new request.
       idempotencyKey: attempt == 0 ? key : const Uuid().v4(),
     );
-    checkCommandFrame(frame, st.rxUid);
+    checkCommandFrame(frame, checkedRxUid(st.rxUid));
     // Only the CONFIG answer: a pump result (auto-stop, an earlier STOP)
     // can arrive on the same characteristic meanwhile.
     final rawF = firstWithin(

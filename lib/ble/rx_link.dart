@@ -103,13 +103,13 @@ Future<(RxResult, RxStatus)> runPumpCommand(
   for (var attempt = 0; ; attempt++) {
     final before = RxStatus.parse(await t.readStatusBytes());
     final frame = await api.bleCommandFrame(
-      before.rxUid,
+      checkedRxUid(before.rxUid),
       cmd: cmd,
       challenge: before.challenge,
       // A retry has a new challenge, so it is a new request.
       idempotencyKey: attempt == 0 ? key : const Uuid().v4(),
     );
-    checkCommandFrame(frame, before.rxUid);
+    checkCommandFrame(frame, checkedRxUid(before.rxUid));
 
     // Only this command's answer: another result can arrive meanwhile.
     final resultF = firstWithin(

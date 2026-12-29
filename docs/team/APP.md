@@ -12,42 +12,43 @@ Decisions are listed in [DECISIONS.md](DECISIONS.md). Do not start a blocked ite
 
 These come from the configuration close (29-12-2026). The firmware for all boards is already changed; the app must match.
 
-### A1. Accept an all-zero or all-F secret (Open, must fix)
+### A1. Accept an all-zero or all-F secret (Done)
 
 - **Where:** `lib/ble/config_link.dart`, secret check (about lines 442 and 480–481). It accepts any 64 hex digits.
 - **Example:** a technician enters 64 zeros for a new transmitter. The app sends it. Every board answers `$1,format_error#`. The user sees "device did not accept the details" after a wait. The server also refuses the secret, so the unit can never be registered.
 - **Fix:** before sending, refuse a secret whose 64 digits are all `0` or all `F`. Message: "The secret is not valid. Generate a new one." Send nothing.
 - **Check:** unit test: all-zero and all-F secrets fail the check and no frame is written.
 
-### A2. Unreadable Receiver record says "send again" (Open, must fix)
+### A2. Unreadable Receiver record says "send again" (Done)
 
 - **Where:** `lib/ble/config_link.dart`, `store_failed` text (about line 212).
 - **Example:** the Receiver's stored record is damaged. The check gets `$0,store_failed#`. The app says "The device could not store the details. Send again." The technician sends again; the record never becomes readable.
 - **Fix:** on a Receiver check answering `$0,store_failed#`, show: "The record of this device cannot be read. Stop here and contact support. Do not configure it." No "send again".
 - **Check:** unit test with a `$0,store_failed#` reply: the text has no "send again".
 
-### A3. "Holds two different numbers" shown wrongly (Open, must fix)
+### A3. "Holds two different numbers" shown wrongly (Done, text only)
 
 - **Where:** `lib/ble/device_mapping.dart` (about lines 51–52) and `lib/features/devices/give_life_screen.dart` (about lines 159–160).
 - **Example:** a repeater's FR#1 holds number `20000003`, and FR#2 is blank. The app says "The device holds two different numbers. Reset clears one of them… Reset again." There is only one number, so the technician resets twice for nothing.
 - **Fix:** show the "two numbers" text only when the device reports two different numbers. When only one copy is held: "The device holds a number that is not yet cleared. Clear it, then configure."
-- **Check:** unit test: one held copy gives the single-number text; two different copies give the two-number text.
+- **Done:** the text now says the number is not yet cleared, true for one or two copies. The app cannot tell one copy from two (the firmware sends only `$0,mismatch#`), so the separate single-copy text needs a firmware reply that says how many copies are held.
+- **Check:** widget test `A-7/A3: a number not yet cleared` in `test/give_life_test.dart`.
 
-### A4. Dead-end text on a repeated set (Open, must fix)
+### A4. Dead-end text on a repeated set (Done)
 
 - **Where:** `lib/ble/config_link.dart`, line 191.
 - **Example:** the record is stored but cannot be read back. The app says "The device holds a record the app cannot read or clear… do not send it again." A Clear would work here, but the app offers no way forward.
 - **Fix:** when a clear would work, offer the clear step. Keep "do not send it again" only for a record that cannot be cleared at all, and tell the support team.
 - **Check:** unit test for both branches.
 
-### A5. A reply other than "configured" is treated as blank (Open, must fix)
+### A5. A reply other than "configured" is treated as blank (Done)
 
 - **Where:** `lib/ble/config_link.dart`, `_held` (about lines 416–420). It returns null for any status other than `configured`.
 - **Example:** the check gets `$0,busy#` during a set. The app treats it as blank and sends the set again, without knowing whether the device already stored it. The device then answers `already_configured`, and the app shows a confusing message.
 - **Fix:** only `$0,not_configured#` means blank. For `busy`, `store_failed` or `format_error`, show that status. Do not send the set again without a new check.
 - **Check:** unit test: a `busy` read-back never triggers a second set.
 
-### A6. "Reset again" after a Gateway reset (Open, must fix)
+### A6. "Reset again" after a Gateway reset (Confirm)
 
 - **Where:** `lib/features/devices/device_service_screen.dart`, about lines 499 and 507.
 - **Example:** a Gateway holds two numbers, one in its ESP32 and one in its chip. Reset clears both. The app still says "The device still holds a serial number. Reset again to clear it." The technician resets again for nothing.
@@ -81,7 +82,7 @@ These come from the configuration close (29-12-2026). The firmware for all board
 - **Fix:** remove the branch for devices that never send it, or add a comment.
 - **Check:** analyzer clean; tests unchanged.
 
-### A11. UID 0 read from a blank Receiver (Open)
+### A11. UID 0 read from a blank Receiver (Done)
 
 - **Where:** `lib/ble/rx_frames.dart` (`rxUid`, `txUid` from bytes 8–15); used in `lib/ble/rx_config.dart` (lines 91, 99) and `lib/ble/rx_link.dart` (lines 106, 112).
 - **Example:** a blank Receiver sends UID `0` in its status frame. The app shows "Receiver 0", and a settings screen can send a signed command with UID `0`.

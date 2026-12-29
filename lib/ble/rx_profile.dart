@@ -80,7 +80,7 @@ Future<RxResult> runRxProfile(
       );
     }
     final (frame, _) = await api.bleProfileFrame(
-      st.rxUid,
+      checkedRxUid(st.rxUid),
       profile: toHex(
         pump == null ? profile.sublist(2) : profileBodyWith(profile, pump),
       ),
@@ -88,7 +88,7 @@ Future<RxResult> runRxProfile(
       // A retry has a new challenge, so it is a new request.
       idempotencyKey: attempt == 0 ? key : const Uuid().v4(),
     );
-    checkProfileFrame(frame, st.rxUid);
+    checkProfileFrame(frame, checkedRxUid(st.rxUid));
 
     // Only the profile answer: another result can arrive meanwhile.
     final rawF = firstWithin(
@@ -136,12 +136,12 @@ Future<RxResult> restartRxReceiver(
   for (var attempt = 0; ; attempt++) {
     final st = RxStatus.parse(await t.readStatusBytes());
     final frame = await api.bleCommandFrame(
-      st.rxUid,
+      checkedRxUid(st.rxUid),
       cmd: RxCmd.restart,
       challenge: st.challenge,
       idempotencyKey: attempt == 0 ? key : const Uuid().v4(),
     );
-    checkCommandFrame(frame, st.rxUid);
+    checkCommandFrame(frame, checkedRxUid(st.rxUid));
     final rawF = firstWithin(
       t.resultBytes.where((v) => isResultFor(v, RxCmd.restart)),
       timeout,

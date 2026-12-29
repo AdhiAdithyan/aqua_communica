@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -156,9 +157,8 @@ class _GiveLifeScreenState extends ConsumerState<GiveLifeScreen> {
     } on DeviceMismatch {
       // A-7: a Gateway can hold two numbers; Reset clears one of them.
       throw const MappingException(
-        'The device holds two different numbers. Reset clears one of them. If '
-        'the second remains, Reset again. Tell the support team if that does '
-        'not help.',
+        'The device holds a number that is not yet cleared. Clear it with '
+        'Reset, then configure it. Tell the support team if that does not help.',
       );
     }
   }

@@ -132,6 +132,11 @@ class ConfigLink implements ActivationLink {
           'not_configured' => null,
           'configured' => _identityOf(r),
           'mismatch' => throw const DeviceMismatch(),
+          // A2: on a check, $0,store_failed# means the stored record cannot be read.
+          'store_failed' => throw const MappingException(
+            'The record of this device cannot be read. Stop here and contact '
+            'support. Do not configure it.',
+          ),
           'format_error' => throw const MappingException(
             'The device did not understand the check. Likely cause: its '
             'firmware does not match this app. Tell the support team.',
@@ -187,8 +192,9 @@ class ConfigLink implements ActivationLink {
             // that clearing does not remove. Sending again only loops.
             if (held == null) {
               throw const MappingException(
-                'The device holds a record the app cannot read or clear. Stop '
-                'here and tell the support team; do not send it again.',
+                'The device holds a record the check cannot read. Clear the '
+                'device (Reset Device), then configure it again. If the clear '
+                'does not work, tell the support team; do not send it again.',
               );
             }
             if (!held.matches(identity)) {
@@ -242,6 +248,12 @@ class ConfigLink implements ActivationLink {
           // The reply names no UID or serial: the server's identity is used.
           if (identity == null) throw const DeviceMismatch();
           id = identity;
+        case 'store_failed':
+          // A2: the record cannot be read; a clear cannot be trusted either.
+          throw const MappingException(
+            'The record of this device cannot be read. Stop here and contact '
+            'support. Do not configure it.',
+          );
         default:
           throw _unexpected(r);
       }
@@ -414,9 +426,22 @@ class ConfigLink implements ActivationLink {
   }
 
   /// Read-back inside an open connection, for `already_configured`.
+  /// A5: only `not_configured` means blank. Busy, store_failed and format_error
+  /// are reported, so the set is not sent again on a guess.
   Future<CreatedDevice?> _held(ConfigPort p, NearbyDevice device) async {
     final r = await _exchange(p, device, configCheckFrame, 0);
-    return r.status == 'configured' ? _identityOf(r) : null;
+    return switch (r.status) {
+      'configured' => _identityOf(r),
+      'not_configured' => null,
+      'store_failed' => throw const MappingException(
+        'The record of this device cannot be read. Stop here and contact '
+        'support. Do not configure it.',
+      ),
+      'format_error' => throw const MappingException(
+        'The device did not understand the check. Tell the support team.',
+      ),
+      _ => throw _unexpected(r),
+    };
   }
 
   static Duration timeoutFor(String name) {
@@ -440,6 +465,7 @@ class ConfigLink implements ActivationLink {
   static final _name = RegExp(r'^SIL(TX|RP|GW|RX)\d{4}$');
   static final _hex8 = RegExp(r'^[0-9A-F]{8}$');
   static final _hex64 = RegExp(r'^[0-9A-F]{64}$');
+  static bool _uniform(String s, String c) => s.split('').every((x) => x == c);
   static final _hex24 = RegExp(r'^[0-9A-F]{24}$');
 
   static const _typeCode = {
@@ -479,6 +505,11 @@ class ConfigLink implements ActivationLink {
             'Check the server details.',
       _ when !_hex64.hasMatch(identity.secretCode) =>
         'The secret is not 64 hex digits.',
+      // A1: an all-zero or all-F secret is guessable; nothing is sent.
+      _
+          when _uniform(identity.secretCode, '0') ||
+              _uniform(identity.secretCode, 'F') =>
+        'The secret is not valid. Generate a new one.',
       _ when !_hex8.hasMatch(encUid) => 'The enc_uid is not 8 hex digits.',
       // The proof is made from the seconds: no date is worked out instead (A-19).
       _ when identity.licStart == null || identity.licEnd == null =>
