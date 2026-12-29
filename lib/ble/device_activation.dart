@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 
 import '../core/api_error.dart';
 import '../data/auth_repository.dart' show deviceTypes;
@@ -166,6 +167,8 @@ class RegisteredDevice {
     this.recreateProblem,
     this.configurable = true,
     this.configureMessage,
+    this.canRelease = false,
+    this.cleared = false,
   });
 
   /// Null for a device that cannot be configured (made before secret codes):
@@ -175,6 +178,10 @@ class RegisteredDevice {
   /// False for a device that must be re-issued; [configureMessage] says so.
   final bool configurable;
   final String? configureMessage;
+
+  /// [canRelease]: the server accepts release-device for this unit (it belongs
+  /// to a customer or dealer). [cleared]: the server has it as cleared.
+  final bool canRelease, cleared;
 
   /// Device-details flags. [assigned]: on a site; [tankLinked]: on a tank.
   /// [canReset] is false when the server would refuse a reset (409).

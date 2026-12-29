@@ -75,6 +75,11 @@ abstract class AuthRepository {
   /// leaves its mapping and becomes unregistered (dead). Safe to repeat.
   Future<void> resetDevice(CreatedDevice identity);
 
+  /// Releases a device that belongs to a customer or dealer, so that it can be
+  /// reset. [cleared]: the unit answered the clear over Bluetooth, or is dead
+  /// or lost (then false). Safe to repeat.
+  Future<void> releaseDevice(CreatedDevice identity, {required bool cleared});
+
   /// Reports the result of giving [serialNumber] its details. success keeps
   /// the device registered. fail deletes the device row on the server: only
   /// for a number the device never took (it still holds nothing).
@@ -452,6 +457,8 @@ class HttpAuthRepository implements AuthRepository {
       canReset: d['can_reset'] != false,
       canRecreate: d['can_recreate'] != false,
       recreateProblem: d['recreate_problem'] as String?,
+      canRelease: d['can_release'] == true,
+      cleared: d['cleared'] == true,
       configurable: configurable,
       configureMessage: configurable
           ? null
@@ -462,25 +469,30 @@ class HttpAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> deviceReplaced(CreatedDevice identity, String address) => _post(
-    '${AppConfig.apkPrefix}/replace-device/',
-    {
-      'date_time': _now(),
-      'device': {'sl_no': identity.serialNumber},
-      'bt_address': address,
-    },
-    noReply: true,
-  );
+  Future<void> deviceReplaced(CreatedDevice identity, String address) =>
+      _post('${AppConfig.apkPrefix}/replace-device/', {
+        'date_time': _now(),
+        'device': {'sl_no': identity.serialNumber},
+        'device_type': serverDeviceType(identity.deviceType),
+        'bt_address': address,
+      }, noReply: true);
 
   @override
-  Future<void> resetDevice(CreatedDevice identity) => _post(
-    '${AppConfig.apkPrefix}/reset-device/',
-    {
-      'date_time': _now(),
-      'device': {'sl_no': identity.serialNumber},
-    },
-    noReply: true,
-  );
+  Future<void> resetDevice(CreatedDevice identity) =>
+      _post('${AppConfig.apkPrefix}/reset-device/', {
+        'date_time': _now(),
+        'device': {'sl_no': identity.serialNumber},
+        'device_type': serverDeviceType(identity.deviceType),
+      }, noReply: true);
+
+  @override
+  Future<void> releaseDevice(CreatedDevice identity, {required bool cleared}) =>
+      _post('${AppConfig.apkPrefix}/release-device/', {
+        'date_time': _now(),
+        'device': {'sl_no': identity.serialNumber},
+        'device_type': serverDeviceType(identity.deviceType),
+        'cleared': cleared,
+      }, noReply: true);
 
   @override
   Future<RegistrationReply> reportRegistration({
@@ -503,10 +515,15 @@ class HttpAuthRepository implements AuthRepository {
       final data = body['data'];
       final replaces =
           body['replaces'] ?? (data is Map ? data['replaces'] : null);
+      // A repeated success report is answered 200 with already_registered: true.
+      final repeated =
+          body['already_registered'] == true ||
+          (data is Map && data['already_registered'] == true);
       return RegistrationReply(
         replaces: replaces is String && replaces.trim().isNotEmpty
             ? replaces.trim()
             : null,
+        repeat: repeated,
       );
     } on ApiError catch (e) {
       // The first answer was lost and this is a repeat: the server already has it.
@@ -742,6 +759,9 @@ class FakeAuthRepository implements AuthRepository {
   /// Numbers the server marks reset: never valid again (A-28).
   final _resetSerials = <String>{};
 
+  /// Serial numbers the fake server has released (they stay registered).
+  final _released = <String>{};
+
   /// Numbers whose success report was accepted (A-28).
   final _reported = <String>{};
 
@@ -773,6 +793,15 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> releaseDevice(
+    CreatedDevice identity, {
+    required bool cleared,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    _released.add(identity.serialNumber);
+  }
+
+  @override
   Future<void> resetDevice(CreatedDevice identity) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     _devices.remove(identity.serialNumber);
@@ -794,7 +823,9 @@ class FakeAuthRepository implements AuthRepository {
     }
     // A reset number cannot be reported (404 device_reset); a second accepted
     // report is a repeat (409 already_registered) (A-28, A-10).
-    if (_resetSerials.contains(key)) return const RegistrationReply(reset: true);
+    if (_resetSerials.contains(key)) {
+      return const RegistrationReply(reset: true);
+    }
     if (!_reported.add(key)) return const RegistrationReply(repeat: true);
     return const RegistrationReply();
   }
@@ -822,7 +853,8 @@ class FakeAuthRepository implements AuthRepository {
       serialNumber:
           '${DateFormat('yyyyMM').format(now)}$code${n.padLeft(8, '0')}',
       // The UID starts with the type's digit (A-27): TX 1, RP 2, GW 4, RX 5.
-      uid: '${const {'TX': '1', 'RP': '2', 'GW': '4', 'RX': '5'}[code] ?? '5'}000$n',
+      uid:
+          '${const {'TX': '1', 'RP': '2', 'GW': '4', 'RX': '5'}[code] ?? '5'}000$n',
       secretCode:
           '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',
       // Both repeater types share one name: SIL, type, 4 digits.

@@ -297,6 +297,7 @@ void main() {
             uid ?? '10000001',
             serialNumber: serial,
             deviceType: type,
+            oldUnit: 'cleared',
           );
       Matcher status(int s) =>
           throwsA(isA<ApiError>().having((e) => e.status, 'status', s));
@@ -597,6 +598,8 @@ void main() {
       await tap(t, find.byTooltip('Replace TX-10000001'));
       await t.enterText(find.byKey(const Key('assignSerial')), 'SN-TX-9');
       await tap(t, find.byKey(const Key('dialogSave')));
+      // The old unit's state is asked before the replace is sent.
+      await tap(t, find.text('Cleared'));
       expect(
         staff.demoAccountSites.first.devices.map((d) => d.name),
         contains('SN-TX-9'),

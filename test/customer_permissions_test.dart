@@ -286,6 +286,7 @@ void main() {
       expect(find.byKey(const Key('assignType')), findsNothing);
       await t.enterText(find.byKey(const Key('assignSerial')), 'USED-1');
       await tap(t, find.byKey(const Key('dialogSave')));
+      await tap(t, find.text('Cleared'));
       expect(
         find.text('This device is already assigned to another site.'),
         findsOneWidget,
@@ -293,6 +294,7 @@ void main() {
       expect(staff.demoAccountSites.last.devices.single.uid, '40000001');
       await t.enterText(find.byKey(const Key('assignSerial')), 'SN-GW-9');
       await tap(t, find.byKey(const Key('dialogSave')));
+      await tap(t, find.text('Cleared'));
       final gw = staff.demoAccountSites.last.devices.single;
       expect((gw.cls, gw.name), ('GW', 'SN-GW-9'));
       final first = staff.demoAccountSites.first.devices;

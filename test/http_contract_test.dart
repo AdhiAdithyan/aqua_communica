@@ -873,6 +873,66 @@ void main() {
       expect(server.log, hasLength(4));
     });
 
+    test('release-device, device_type on reset and replace, can_release, 200 repeat', () async {
+      await tokens.save(access: 'A1', refresh: 'R1');
+      Map<String, Object?> device(String serial) => {
+        'id': 42,
+        'device_type': 'gateway',
+        'sl_no': serial,
+        'uid': '40000001',
+        'secret_code':
+            '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF',
+        'bt_name': 'SILGW0001',
+      };
+      server.on('POST', '$apk/device-details/', (r) {
+        return (
+          200,
+          {
+            'success': true,
+            'data': {...device('GW1'), 'can_release': true, 'cleared': false},
+          },
+        );
+      });
+      server.on('POST', '$apk/release-device/', (r) {
+        expect(r.body['device'], {'sl_no': 'GW1'});
+        expect(r.body['device_type'], 'gateway');
+        expect(r.body['cleared'], isTrue);
+        expect(r.body.containsKey('date_time'), isTrue);
+        return (200, {'success': true, 'data': null});
+      });
+      server.on('POST', '$apk/reset-device/', (r) {
+        expect(r.body['device_type'], 'gateway');
+        return (200, {'success': true, 'data': null});
+      });
+      server.on('POST', '$apk/replace-device/', (r) {
+        expect(r.body['device_type'], 'gateway');
+        return (200, {'success': true, 'data': null});
+      });
+      server.on('POST', '$apk/device-registration-status/', (r) {
+        return (
+          200,
+          {
+            'success': true,
+            'data': {'already_registered': true},
+          },
+        );
+      });
+      final found = await auth.deviceDetails('GW1');
+      expect(found.canRelease, isTrue);
+      expect(found.cleared, isFalse);
+      final gw = found.identity!;
+      await auth.releaseDevice(gw, cleared: true);
+      await auth.resetDevice(gw);
+      await auth.deviceReplaced(gw, 'EE:FF');
+      final reply = await auth.reportRegistration(
+        serialNumber: 'GW1',
+        deviceType: 'gateway',
+        success: true,
+        email: 'p@example.com',
+      );
+      expect(reply.repeat, isTrue);
+    });
+
     test('re-issue from the serial only sends sl_no as previous', () async {
       server.on('POST', '$apk/recreate-device/', (r) {
         expect(r.body['previous'], {'sl_no': 'OLD2'});

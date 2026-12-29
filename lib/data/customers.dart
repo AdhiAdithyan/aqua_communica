@@ -325,6 +325,7 @@ abstract class StaffApi {
     String uid, {
     required String serialNumber,
     required String deviceType,
+    required String oldUnit,
   });
 
   /// Uses a Gateway or repeater of another of the same customer's sites on
@@ -455,10 +456,16 @@ class HttpStaffApi implements StaffApi {
     String uid, {
     required String serialNumber,
     required String deviceType,
+    required String oldUnit,
   }) => _call(
     () => _dio.put(
       '$_p/sites/${Uri.encodeComponent(siteId)}/devices/${Uri.encodeComponent(uid)}',
-      data: {'serial_number': serialNumber, 'device_type': deviceType},
+      data: {
+        'serial_number': serialNumber,
+        'device_type': deviceType,
+        // 'cleared' (answered the Bluetooth clear) or 'released' (dead or lost).
+        'old_unit': oldUnit,
+      },
     ),
     (d) => SiteDevice.fromJson(d as Map),
   );
@@ -923,6 +930,7 @@ class FakeStaffApi implements StaffApi {
     String uid, {
     required String serialNumber,
     required String deviceType,
+    required String oldUnit,
   }) async {
     await _wait();
     final serial = _available(serialNumber);
