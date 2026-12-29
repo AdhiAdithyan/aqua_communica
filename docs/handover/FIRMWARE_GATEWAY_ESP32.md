@@ -1,77 +1,66 @@
-# Gateway ESP32 firmware (`gateway_server_fw`)
+# Firmware team: Gateway ESP32 (GATEWAY ESP32) (handover)
 
-Package: `GATEWAY ESP32 28-12-2026.zip`, folder `GATEWAY ESP32/`. Source only (not built, not flashed). Config path: `main/gw_prodcfg.c` (the app's `$0`, `$1`, `$2` frames end here), with the back chip (Gateway FR, see `FIRMWARE_GATEWAY_FR.md`) answering for the FR copy. Identity store: `main/gw_portable/gw_idcfg.c`.
+**Status as of 29-12-2026.** This file is a copy of `docs/team/FIRMWARE_GATEWAY_ESP32.md`, kept for the handover pack. Edit `docs/team/FIRMWARE_GATEWAY_ESP32.md` first, then copy it here (or regenerate the Word file).
 
-The Gateway is two chips: the ESP32 (this package) and the FR chip. The app talks to the ESP32 over Bluetooth. The ESP32 asks the FR chip for its identity and writes or clears both halves. A Gateway can hold a number on each half, so a Reset may need two passes.
+For the Gateway ESP32 firmware team. Source: `GATEWAY ESP32 29-12-2026` in `Firmware codes.zip` (29-12-2026 16:50).
 
-## 1. What changed since 22-12-2026
+Decisions are in [DECISIONS.md](DECISIONS.md). Warning: no key values or bench keys in this document or in tickets.
 
-| Change                                                                                                                           | Where                                                         | Effect for the app                                                                                     |
-| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Owner decision A (CFG item 11): a clear that names the ESP32's own copy erases that copy even when the FR holds another identity | `gw_prodcfg.c` (clear, `GWID_RES_WRONG_DEVICE` with own copy) | The app gets `cleared` or `saved` on the first clear. The second Reset clears the FR copy (A-6, A-31). |
-| CFG fix 13: a check the back chip does not answer gets `$0,busy#` (was silence)                                                  | `gw_prodcfg.c` (`ST_CHECK` timeout)                           | The app waits 1 s and sends once more, then shows "The device is busy" (`config_link.dart:403`).       |
-| The restart is 1 s after the reply (unchanged)                                                                                   | `gw_prodcfg.c:18`                                             | Same as before.                                                                                        |
+---
 
-## 2. Reply paths the app relies on
+## Open
 
-| App sends                                      | ESP32 path                                                 | Reply                                                                   | Note                                                                                      |
-| ---------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `$0,config_check#`                             | Asks FR, answers from its own copy                         | `$0,configured,...#` / `$0,not_configured#` / `$0,busy#` (no answer)    | Fix 13 added `busy`.                                                                      |
-| `$1,config,...#` (set)                         | Asks FR, writes own copy                                   | `$1,saved` / `$1,already_configured#` / `$1,store_failed#` / `$1,busy#` | `already_configured` is still sent from this file (2 places). Trace before you change it. |
-| `$2,config_clear,...#` (clear), own copy named | FR clear answers `OK`, `NOT_CONFIGURED`, or `WRONG_DEVICE` | `$2,cleared#` or `saved` after erase                                    | Item 11: `WRONG_DEVICE` with own copy erases own copy.                                    |
-| `$2,config_clear,...#`, own copy erase fails   | Any                                                        | `$2,store_failed#`                                                      | Owner decision 8: the own copy could not be cleared.                                      |
+### G5 / G-D5. Bench Gateway UID in the build (Medium)
 
-## 3. Items to decide or confirm
+- **Where:** `main/gw_config.h`, line 22: `#define GW_UID 0x40000001u /* bench Gateway */`. `main/gw_bench_settings.example.h` line 22 defines a bench Receiver UID `0x50000001u`.
+- **Example:** a production Gateway runs with the bench UID. Two Gateways share one UID on the server.
+- **Fix:** read the UID from the identity block. Remove the constant from the production build. Blank units report no number (option (a) of G-D5).
+- **Check:** a blank Gateway reports no UID. After Give Life, the UID is the server's.
 
-### 3.1 Split unit: own copy erased while FR keeps its identity (DONE in source, VERIFY)
+### G7. Lost reply leaves set-up unreported (Medium)
 
-**Problem:** the Gateway ESP32 and FR can hold different identities (a split unit). Before, a clear that named the ESP32's own copy could be refused, so the number could not be freed.
+- **Where:** Gateway identity save and reply path.
+- **Example:** the phone sends the set-up. The Gateway saves it. The reply is lost on the air. The phone shows a failure. The server never gets the report, so it refuses to assign the device.
+- **Fix:** send the reply only after the save is confirmed. Keep the report in the Gateway until the server answers. Resend on the next connection.
+- **Check:** cut the link during the reply. The next connection delivers the report once.
 
-**Example:** the ESP32 holds `...03`, the FR holds `...07`. Reset is run for `...03`. The FR answers `WRONG_DEVICE`. The ESP32 erases `...03` and replies `cleared`. The FR still holds `...07`. A second Reset for `...07` clears the FR copy.
+### D-4 commands (Medium, decision)
 
-**Options (owner's decision A is in the source):**
+- **Where:** the Gateway answers `12 UNKNOWN_CMD` for `ADD_SOURCE`, `REMOVE_SOURCE`, `FW_UPDATE`. The server publishes them (server SF-1).
+- **Example:** `{"cmd": "ADD_SOURCE", "args": {"srcUid": "10000001", "srcCls": 1}}` fails with `12`.
+- **Fix:** decision D-4. Either implement the three commands, or the server stops publishing them.
+- **Trade-off:** implementing them keeps the feature, but `FW_UPDATE` needs a signed, verified update path. Stopping is quick; the feature waits.
+- **Blocked by:** D-4.
 
-| Option                                          | Pros                                                 | Cons                                                                                            |
-| ----------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| A. Erase own copy on `WRONG_DEVICE` (in source) | Frees the first number; the technician is not stuck. | The unit can hold one number on the FR; the second Reset is needed. The app says so (A-7 text). |
-| B. Refuse until both halves are cleared         | One Reset is enough to reason about.                 | The first Reset refuses; the technician cannot free the number at all if the FR copy is lost.   |
+### Gateway reply codes (Trace, Medium)
 
-**Verify:** host test in `test/host/gw_test_prodcfg.c` for the split case; board test (`BOARD_QA.md`, test 4).
+- **Not yet traced:** `busy`, `wrong_device`, `store_failed`, `saved` on resend. The gateway's clear path: the ESP32 clear leaves the FR copy; confirm the reply to the second clear.
+- **Why it matters:** the app treats these codes the same for every unit. A different code shows "The device answered ..." and stops the step.
+- **Check:** trace in `test/host`; note any difference in the firmware check.
 
-### 3.2 A check with a silent back chip now says `busy` (DONE in source, VERIFY)
+### Restart timing (Measure, Medium)
 
-**Example:** the FR chip is rebooting. The app sends `$0,config_check#`. Before: no reply; the app waits its timeout and stops. Now: `$0,busy#` at once; the app retries after 1 s.
+- **Facts in source:** restart 1 s after the reply (`gw_prodcfg`, source 28-12-2026).
+- **Question:** is "reply has left the UART" reliable? Radio queuing can delay it.
+- **Fix:** measure on the board.
 
-**Check:** the reply has the right sequence number (`s.num = '0'` in the source). Confirm that the app's retry gets a reply and does not read an old one.
+### A-29 factory record accepted (Board test)
 
-### 3.3 `store_failed` and `busy` on the set path (VERIFY)
+- The Gateway accepts a set on a unit with a factory record (item 9, option 1). The app text still says "tell support". Wait for the board test, then the app text changes.
 
-The set path sends `store_failed` when the back chip does not answer (`gw_prodcfg.c`, the timeout block) and on a failed write. Confirm both in `test/host/gw_test_prodcfg.c`.
+---
 
-**Why it matters:** the app shows "The device rejected the details" for `format_error`, and shows the store message for `store_failed`. A different status for the same fault confuses the technician.
+## Done in the latest firmware (29-12-2026)
 
-### 3.4 `already_configured` on the ESP32 (VERIFY, feeds A-8 and A-29)
+- G3: `GWID_REQUIRE_PROOF` is `1` in `main/gw_portable/gw_idcfg.h` line 51. A set without proof is refused.
 
-`gw_prodcfg.c` still contains `already_configured` (two places). The Gateway FR no longer refuses a set on a factory-only unit (item 9, option 1; see `FIRMWARE_GATEWAY_FR.md`). Check whether the ESP32 can still send `already_configured` for a factory-only unit. If it can, the app will show the held-identity text (`APP.md` 2.5).
+## Still open, not Gateway ESP32 alone
 
-**Example to test:** a Gateway with a factory record and no saved record. Set → expect `saved`, not `already_configured`.
+- Nvs erase at `main/app_main.c` line 650 (`nvs_flash_erase()` on start-up path). Check that a valid identity is never erased (see Receiver X8 for the same rule).
 
-### 3.5 Factory record in the ESP32 (no change needed, decide)
+## Decisions needed
 
-The ESP32 has no factory-record code (`gw_prodcfg.c`); the factory record lives on the FR chip. The app's A-29 text is about the Gateway as a whole, so the check is on the FR side (`FIRMWARE_GATEWAY_FR.md`).
-
-## 4. Restart timing (BOARD)
-
-The ESP32 restarts 1 s after the reply (`gw_prodcfg.c:18`). Measure the gap between the reply and the restart on the board (`BOARD_QA.md`, test 1). If the reply is queued on the BLE stack and not yet sent, the app's 2 s settle may not cover it.
-
-## 5. Host tests and files to check
-
-- `test/host/gw_test_prodcfg.c`: set, check and clear paths.
-- `test/host/gw_test_idcfg.c`: identity store.
-- `main/gw_portable/gw_idcfg.c`: identity store and the `WRONG_DEVICE` answer.
-
-Run the host tests before and after any change. Keep the reply statuses listed in `README.md`.
-
-## 6. Do not share
-
-`gw_bench_settings.h`, `wifi_local.h`, `sdkconfig` and any key are left out of the package on purpose. The ESP32 build output (`build_esp32`) and the `router_backup` folder are not source; do not use them.
+| Decision | Question | Items |
+|---|---|---|
+| D-4 | Implement `ADD_SOURCE`, `REMOVE_SOURCE`, `FW_UPDATE`, or stop the server publishing them | D-4 commands |
+| G-D5 | Blank Gateway reports no number (option a) | G5 |

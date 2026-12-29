@@ -1,83 +1,106 @@
-# Receiver firmware (`aqua_receiver`, version 1.2.1)
+# Firmware team: Receiver (RECEIVER) (handover)
 
-Package: `RECEIVER 28-12-2026.zip`, folder `RECEIVER/`. Source only (not built, not flashed). Main config code: `components/aqua_config/src/aqua_config.c`. Startup and restart: `main/app_main.c`. Factory and production flags: `main/cfg_prod.c`.
+**Status as of 29-12-2026.** This file is a copy of `docs/team/FIRMWARE_RECEIVER.md`, kept for the handover pack. Edit `docs/team/FIRMWARE_RECEIVER.md` first, then copy it here (or regenerate the Word file).
 
-## 1. What changed since 22-12-2026 (config path)
+For the Receiver firmware team. Source: `RECEIVER 29-12-2026` in `Firmware codes.zip` (29-12-2026 16:50).
 
-Compared with the 22-12 package (`RECEIVER 22-12-2026 CLEAN no-secrets.zip`):
+Each item: what the firmware does, where, a real example, the fix, how to check it, and what it waits for. Decisions are in [DECISIONS.md](DECISIONS.md).
 
-| Change                                                                            | Where                    | Effect for the app                                       |
-| --------------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------- |
-| A `$0,config_check` frame with extra fields gets `$0,format_error#` (was silence) | `aqua_config.c` (Fix 15) | The app never sends such a frame. No change for the app. |
-| A `$1` set with 2 to 10 fields gets `$1,format_error#` (was silence)              | `aqua_config.c` (Fix 15) | The app always sends 12 fields. No change.               |
-| A `$1` set with 11 fields (no proof) gets `$1,format_error#`                      | `aqua_config.c` (Fix 16) | Matches app PR #134 (A-26).                              |
-| The `CFG_REQUIRE_PROOF` branch is removed; proof is always checked when present   | `aqua_config.c`          | Same rule: no set without proof is saved.                |
+Warning: no key values, device secrets or bench keys go into this document or any ticket about these items.
 
-## 2. F-1: the check does not report the factory record (DECISION PENDING)
+---
 
-**Problem:** a Receiver with an old factory record (AQFI block) refuses a set with `$1,already_configured#`. The check reply `$0,not_configured#` does not say that a factory record exists. The app cannot see the block before it makes a number.
+## Open
 
-**Evidence (28-12-2026 source):**
-- `aqua_config.c:300`: check with no configuration record → `$0,not_configured#`. The `factory_present` argument is not used here.
-- `aqua_config.c:338`: `if (rec->configured || factory_present) return "$1,already_configured#"`.
-- `app_main.c:90`: `factory_present` set at boot from the AQFI block.
+### FW-1. Production Receiver cannot verify server-signed commands (High)
 
-**Example:**
-1. Technician runs Give Life on a Receiver with an AQFI block.
-2. The app checks: `$0,config_check#` → `$0,not_configured#`.
-3. The app makes number `...05` on the server.
-4. The app sends the set: `$1,config,...#` → `$1,already_configured#`.
-5. The app reports `fail` for `...05`; the server deletes it. The next try makes `...06`.
+- **Where:** `main/app_main.c:108`: `static const uint8_t s_app_key[AM_KEY_LEN] = BENCH_APP_KEY;`. `components/aqua_mgmt/include/aqua_mgmt.h:15`: "bench builds only".
+- **Example:** the server signs a `PUMP_START` frame (AQRC, command `0x01`). The Receiver computes the MAC with the bench key. The MAC does not match, so the Receiver answers `4 BAD_AUTH`. The pump does not start.
+- **Fix:** after decision D-1 (how a production Receiver gets its verification key):
+  1. Remove `BENCH_APP_KEY` from the production build. Keep it only behind a bench build flag.
+  2. Store the production key where D-1 says. Never in source.
+  3. Make a production build fail to compile if `BENCH_APP_KEY` is used.
+- **Check:** build the production configuration. Send one server-signed `PUMP_START` to a test Receiver. Expect `0 OK` or a valid refusal, not `4 BAD_AUTH`.
+- **Blocked by:** D-1.
 
-**Options:**
+### FW-2. Device secret returned to any BLE client (High, security)
 
-| Option                                                                        | Pros                                                             | Cons                                                                                                                     |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| A. Check reply carries the factory state, e.g. `$0,not_configured,factory#`   | The app can stop before it makes a number. This is the real fix. | The app parser must accept the new field. Older apps see an unknown field: check that they still parse `not_configured`. |
-| B. A separate query command for the factory state (e.g. `$3,config_factory#`) | The check reply stays the same.                                  | A new command in the protocol on both sides; more test work.                                                             |
-| C. Keep as is                                                                 | No firmware work.                                                | Numbers are still burned, just after the set instead of before.                                                          |
+- **Where:** `components/aqua_config/src/aqua_config.c`, line 318 (`$0,configured,...` reply puts the secret bytes in the reply, in the check path).
+- **Example:** a BLE client writes `$0,config_check#` and reads `$0,configured,<UID>,<serial>,<name>,<64 hex>,...`. The 64 hex characters are the secret that proves the unit belongs to the server.
+- **Fix:** after decision D-2 (may the secret be read over BLE?):
+  - If no (recommended): reply `$0,configured,<UID>,<serial>,<name>,...` without the secret field. Keep the secret in protected storage only.
+  - If yes: allow it only in an authenticated session. Design the session first.
+  - Coordinate with the app: the app's label flow may use the secret (see app APP-C and D8).
+- **Check:** a BLE client reads `config_check` and finds no 64-hex run. A configured Receiver still passes the app's read-back.
+- **Blocked by:** D-2.
 
-**Recommendation:** A. The owner must decide, because it changes the check reply.
+### FW-3. Name `AQUA-RX` when management is off (Low)
 
-**Example of A (for the decision only, not tested):** `$0,not_configured,factory#` on a unit with an AQFI block and no configuration record; `$0,not_configured#` on any other blank unit. The CRC32C value covers the whole reply, so the checksum must be recalculated for the new text.
+- **Where:** `components/aqua_ble/src/aqua_ble.c`, line 607: `ble_svc_gap_device_name_set(s_mgmt_on ? s_name : "AQUA-RX");`
+- **Example:** a Receiver with management off advertises `AQUA-RX`. The app used to ignore it.
+- **Status:** the app now accepts `AQUA-RX` (app PR #178). The firmware can stay as is.
+- **Optional fix:** use `SILRX` as the off-state name too. Then the app's list needs no special case. Confirm with the app team first.
+- **Check:** scan with the app; the Receiver shows in Nearby.
 
-**Blocks:** app item A-8 (`APP.md` 2.2) and the detection part of A-9.
+### X1 / RX-D3. Bench UID for a blank unit (Medium)
 
-**Check when done:**
-- Host test: a unit with `factory_present = true` and no record answers the new check reply (`test/host/test_config.c`).
-- Board test: a Receiver with an AQFI block shows the new reply; the app stops before it makes a number (`BOARD_QA.md`, test 9).
+- **Where:** `components/aqua_mgmt/include/aqua_ident.h`, line 9: with no identity block (all `0xFF`) or a damaged block, the firmware uses bench UID `0x50000001`.
+- **Example:** two blank Receivers both report `0x50000001`. Their identities collide on the server. A blank unit can carry a customer's number.
+- **Fix:** a blank unit reports no UID. Remove the bench fallback from the production build.
+- **Check:** a blank Receiver reports no UID; Give Life writes an identity and then the UID shows.
 
-## 3. Restart timing (BOARD)
+### F-1. Factory record is not reported by the check (Decision pending, Medium)
 
-**Source:** the Receiver restarts 1 s after a saved or cleared reply (`app_main.c:998-999`, `RESTART_DELAY_MS` 1000 at `:124`).
+- **Where:** `components/aqua_config/src/aqua_config.c` line 300 (check reply), line 338 (refusal `already_configured` with `factory_present`), `main/cfg_prod.c`, `app_main.c` line 90 (flag set at boot).
+- **Problem:** a Receiver with an old factory record (AQFI block) refuses a set with `$1,already_configured#` even after a clear. The check reply `$0,not_configured#` does not say the factory record exists.
+- **Example:** Give Life creates number `0005`. The set answers `already_configured`. `0005` is reported as failed and deleted on the server. The next try makes `0006`. Numbers are burned.
+- **Options:**
+  - **A (recommended):** the check reply carries the factory state, for example `$0,not_configured,factory#`. The app can stop before a number is made. Needs an app parser change; old apps must still work.
+  - **B:** a separate query command for the factory state. Keeps the check reply unchanged; more work on both sides.
+  - **C:** no change. The app stops on `already_configured`. Numbers are still burned, just after the set.
+- **Check:** with A, a unit with a factory record answers `not_configured,factory`; the app shows a stop message before any number is created.
+- **Blocked by:** decision F-1 (option A, B or C).
 
-**Question:** does the 1 s start when the reply is queued or when it has left the radio? If it is queued, a slow link could cut the reply.
+### F-3. Profile read returns the active values (Open)
 
-**Example:** a set is saved, the reply is queued, the radio is busy for 1.5 s; the restart happens before the reply leaves. The app sees no reply, and it reads back after its 2 s settle (`APP.md` 2.4).
+- **Where:** the profile read (`843c0004`, 26 bytes) and the app's settings write.
+- **Example:** the Receiver's active run limit is 10 s. The app reads a stale value (5 s), writes it back with a new starter pulse, and the run limit silently drops to 5 s.
+- **Fix:** the profile read returns the active values, not the last stored one.
+- **Check:** write a profile, read it back, compare with the active run in a test run.
+- **Effect on app:** app item A-2 uses it (until then the app shows a warning).
 
-**Options:**
+### F-5. True level in a status frame (Open)
 
-| Option                                       | Pros                    | Cons                                      |
-| -------------------------------------------- | ----------------------- | ----------------------------------------- |
-| A. Restart after the reply has left the link | Reply always delivered. | Needs a "sent" signal from the BLE stack. |
-| B. Keep 1 s and rely on the app's 2 s settle | No change.              | Relies on the app's wait.                 |
+- **Where:** the status frame (`rx_frames.dart` reads it; the firmware writes it).
+- **Example:** during a pump run the Receiver hides the level, because the status frame does not carry the true level.
+- **Fix:** add the true level to the status frame.
+- **Effect on app:** app item A-4 uses it. Decision D-3 (app) decides until then.
 
-**Recommendation:** measure first (`BOARD_QA.md`, test 1). Choose A only if the reply is lost in the measurement.
+### Restart timing (Measure, Medium)
 
-## 4. Reply codes already matched by the app
+- **Facts in source:** the Receiver restarts 1 s after saved or cleared (`app_main.c` lines 998–999).
+- **Question:** is "reply has left the UART" a reliable moment? Radio queuing can delay the reply after it leaves the UART.
+- **Fix:** measure on the board. If the delay is not reliable, send the reply and restart after a longer wait.
 
-| Status                                         | Source                  | Notes                                                                                            |
-| ---------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------ |
-| `$1,checksum_error#`, `$1,format_error#`       | `aqua_config.c`         | Matches.                                                                                         |
-| `$2,wrong_device#`, `$2,format_error#`         | `aqua_config.c:407-418` | Matches.                                                                                         |
-| `store_failed`                                 | `cfg_prod.c:89-91`      | Matches.                                                                                         |
-| `already_configured` on a resent identical set | `aqua_config.c:338`     | The app reads back and accepts a match (`config_link.dart:160-173`). Wording A-4 is an app item. |
+### A-29 gateway factory set (Board test)
 
-## 5. Host tests
+- The gateway (not the Receiver) accepts a set on a factory record. The app text still says "tell support". Wait for the board test. Then the app text changes (app section 4).
 
-- `test/host/test_config.c` covers the config path. Run `tools/run_host_tests.sh`.
-- The test logs are in `test/logs_2026-11-12` and `test/logs_2026-11-13`; they predate 28-12-2026, so re-run them.
+---
 
-## 6. Do not share
+## Done in the latest firmware (29-12-2026)
 
-`main/bench_profile.h` and `main/wifi_local.h` are left out of the package on purpose (the README says so). Do not add them to any handover.
+- A1 (app side): zero and all-F secret refused in Receiver set (`aqua_config.c` line 357).
+- X8: no `nvs_flash_erase()` in `RECEIVER/main`.
+
+## Not changed by this document
+
+- Firmware FW-1, FW-2 and X1 remain open until D-1 and D-2 are decided.
+
+## Decisions needed
+
+| Decision | Question | Items |
+|---|---|---|
+| D-1 | How does a production Receiver get its verification key? | FW-1 |
+| D-2 | May the device secret be read over BLE? | FW-2 |
+| F-1 option | A, B or C (see above) | F-1 |
