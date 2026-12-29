@@ -1,6 +1,6 @@
 # Code tree
 
-The app is about 18,200 lines of Dart in `lib/` (60 files) and 60 test files in `test/`. It depends on `../aqua_kit` (path dependency `aqua_codec`), which must be cloned next to this folder.
+The app is about 18,400 lines of Dart in `lib/` (60 files) and 60 test files in `test/`. It depends on `../aqua_kit` (path dependency `aqua_codec`), which must be cloned next to this folder.
 
 ## Layers
 
@@ -31,7 +31,7 @@ aqua_communica/
 │   │   ├── api_client.dart           buildDio: AuthInterceptor (single-flight token refresh), RetryInterceptor
 │   │   ├── api_error.dart            ApiError: one error type for the UI; reads every server envelope; offline flag
 │   │   ├── token_store.dart          Access and refresh tokens in secure storage (Keychain / Keystore)
-│   │   ├── result_texts.dart         Result codes 0–11 to user text (server commands and Bluetooth AQRA)
+│   │   ├── result_texts.dart         Result codes 0–13 to user text: `resultText` (server commands), `receiverResultText` (Bluetooth AQRA)
 │   │   └── app_settings.dart         Opens the phone's settings page when a permission was refused
 │   │
 │   ├── data/
