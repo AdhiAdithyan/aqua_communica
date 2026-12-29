@@ -179,7 +179,7 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
         _ok = res.result == 0;
         _result = res.result == 0 && back != null
             ? 'Saved on the receiver: pulse ${back.pulseS} s.'
-            : resultText(res.result, settings: true);
+            : receiverResultText(res.result, settings: true);
       });
     } catch (e) {
       if (!mounted) return;
@@ -239,7 +239,7 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
               'the old limit until then.';
         } else {
           _limitOk = false;
-          _limitResult = resultText(res.result, settings: true);
+          _limitResult = receiverResultText(res.result, settings: true);
         }
       });
     } catch (e) {
@@ -297,7 +297,7 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
               'to read the active limit.';
         } else {
           _limitOk = false;
-          _limitResult = resultText(res.result, cmd: RxCmd.restart);
+          _limitResult = receiverResultText(res.result, cmd: RxCmd.restart);
         }
       });
     } catch (e) {

@@ -112,7 +112,7 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
         _result = unsupported
             ? 'This Receiver does not support restart. Update its firmware '
                   'to 1.2.1 or later.'
-            : resultText(res.result, cmd: cmd);
+            : receiverResultText(res.result, cmd: cmd);
       });
     } catch (e) {
       if (!mounted) return;
