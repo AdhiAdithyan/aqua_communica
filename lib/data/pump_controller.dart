@@ -72,6 +72,16 @@ class PumpController extends Notifier<PumpUiState> {
           _pendingCmd = null;
           _pendingKey = null;
         }
+        // A 503 (or a plain server fault) means the command did not start.
+        // Say so, and keep the key so the next press repeats the same command.
+        // pump_control_disabled has its own text: a retry cannot help there.
+        if (s == 503 && e.code != 'pump_control_disabled') {
+          throw ApiError(
+            'The command could not be sent. Try again.',
+            status: s,
+            code: e.code,
+          );
+        }
         rethrow;
       }
       while (DateTime.now().isBefore(deadline)) {
