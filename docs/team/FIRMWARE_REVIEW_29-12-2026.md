@@ -74,6 +74,43 @@ Warning: no key values, secrets or bench keys in this document or in any ticket.
 
 ---
 
+## Full-package mismatches (all boards, server and app)
+
+Checked in the 17:23 package and the server source (`Backend.zip`, `apps/mqtt/services/commands.py`). Items marked **Verified** were traced in code; the rest are open.
+
+### M-1. Gateway ESP32 accepts server commands but does not run them (High, Verified)
+- **Where:** server `apps/mqtt/services/commands.py`: `COMMANDS = (STATUS_NOW, REBOOT, RESEND, ADD_SOURCE, REMOVE_SOURCE, FW_UPDATE)`, published to `aqua/v1/{gw}/cmd`. Gateway ESP32 `main/gw_srv_task.c`, `on_message()`: for `/cmd` it checks `cmdId` for repeats, then logs `command received (execution not built yet)`. No branch runs the command, and no code path publishes a result for it.
+- **What it does:** the Gateway subscribes to `cmd` (`gw_server.c`), and the topic names match the server (M-2). The command arrives, is logged, and is never executed.
+- **Example:** the parent user sends `ADD_SOURCE` with `srcUid=10000002`, `srcCls=1`. The server marks the command SENT. The Gateway logs one line. Nothing is added to the sender list. The server waits for a result that never comes, until the command expires (`DEADLINE_S`, 60 s in the server).
+- **Pros of the current state:** the repeat check (`gwss_cmd_should_run`) already stops a repeated command from running twice once execution exists.
+- **Cons:** the server publishes commands the Gateway cannot run. No `UNKNOWN_CMD` (12) reply is sent for them either.
+- **Options**
+
+| Option | Pros | Cons |
+|---|---|---|
+| A. Build execution for all six commands | The server feature works as published. | Largest change. `FW_UPDATE` needs its own safety review (https, sha256, rollback). |
+| B. Server stops publishing the commands it cannot run yet (feature flag off) | Nothing is sent that does nothing. No firmware work needed now. | The feature stays off until A is built. |
+| C. Gateway replies `12 UNKNOWN_CMD` for the commands it does not build | The server shows a clear failure at once. | Still no feature; needs the reply path built. |
+
+**Recommended:** B now (server flag for gateway commands), then A in this order: `STATUS_NOW` and `REBOOT` first, `RESEND` next, `ADD_SOURCE`/`REMOVE_SOURCE` after `D-4` is decided, `FW_UPDATE` last.
+- **Check:** send `STATUS_NOW` from the server. Expect a result on the command record. Before the fix, expect the command to stay SENT until expiry.
+- **Owner:** Gateway ESP32 team (build), server team (flag), `D-4` (source list decision).
+
+### M-2. MQTT topic names match (Verified, no change)
+- **Where:** server `cmd_topic()` gives `aqua/v1/{uid}/cmd`. Gateway ESP32 `gwm_topic()` (`gw_portable/gw_mqttmsg.c`) gives `aqua/v1/%s/%s` with suffix `cmd`, `rec/ack` or `conn`.
+- **Status:** match. When the prefix changes, both sides must change together.
+
+### M-3. Proof required on FR#2 only (Verified, see X-3)
+- **Where:** `fr2/common/include/config_codec.h`: `CFG_REQUIRE_PROOF 1`. FR#1 and TX still `0`. Gateway ESP32 has `GWID_REQUIRE_PROOF 1` (G3, done).
+- **Status:** open across the three boards. Decision X-3.
+
+### M-4. Gateway result codes for server commands are not traced (Open)
+- **Where:** server `RESULT_CODES` and `GATEWAY_TEXTS` (`apps/mqtt/models.py`) define codes 0, 2, 3, 7, 10, 11, 12, 13 for a Gateway. The Gateway sends no command result (M-1), so none of these codes is produced for a command today.
+- **Fix:** after M-1 is decided, trace each code the Gateway can send and check it against `GATEWAY_TEXTS`.
+- **Owner:** Gateway ESP32 team, server team.
+
+---
+
 ## Decisions
 
 | ID | Question | Owner | Blocks |
@@ -81,6 +118,7 @@ Warning: no key values, secrets or bench keys in this document or in any ticket.
 | X-1 | Window reply: A, B or C | Firmware + app | X-1 |
 | X-2 | FR#2 takes FR#1's record: allowed, or refused | Firmware + server | X-2 |
 | X-3 | Proof required on all boards | Firmware + app | X-3 |
+| M-1 | Gateway commands: build execution, flag them off, or reply UNKNOWN_CMD | Gateway ESP32 + server | M-1 |
 
 ## Not changed in this package (still open)
 
