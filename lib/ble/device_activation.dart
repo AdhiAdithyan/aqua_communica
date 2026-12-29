@@ -224,8 +224,9 @@ class NearbyDevice {
 /// Replace. All calls throw [MappingException] with a message for the user.
 ///
 /// The real link is [ConfigLink] (production configuration, 17-12-2026), used
-/// only with `BLE_CONFIG=true`. Otherwise: [DummyActivationLink] (demo data) or
-/// [UnavailableActivationLink].
+/// by default. With `BLE_CONFIG=false` it is [UnavailableActivationLink]. The
+/// demo login (`USE_FAKE_DATA` and `USE_FAKE_AUTH`) uses [DummyActivationLink]
+/// (demo data), see `activationLinkProvider` in `lib/data/providers.dart`.
 abstract class ActivationLink {
   /// False when this version of the app cannot reach devices at all.
   bool get available;
