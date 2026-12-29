@@ -23,5 +23,6 @@ Future<void> main() {
       await writeResponseData(data, testOutputFilename: 'screenshots_response');
       return;
     },
+    writeResponseOnFailure: true,
   );
 }
