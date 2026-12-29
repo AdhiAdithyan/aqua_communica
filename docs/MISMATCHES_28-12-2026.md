@@ -24,7 +24,7 @@ Nothing was built, flashed or run against a live server.
 |---|---|---|---|---|
 | FW-1 | Firmware | Command-signing key is not in the delivered source; no production key path | High | Open, verified |
 | FW-2 | Firmware | `$0,config_check` returns the device secret to any BLE client | High (security) | Open, verified |
-| APP-1 | App | Receiver result codes 9, 10, 11 use texts that do not match the firmware | Medium | Open, verified |
+| APP-1 | App | Receiver result codes 9, 10, 11 use texts that do not match the firmware | Medium | Fixed (`receiverResultText`) |
 | APP-2 | App | Result codes 12 and 13 are shown for Receiver results; the Receiver never sends them | Low | Open, verified |
 | FW-3 | Firmware | GATT name `AQUA-RX` when management is off; app does not recognise it | Low | Open, verified (impact limited) |
 | APP-3 | App | Legacy manufacturer ID `0x01D9` is accepted; no firmware uses it | Info | Open, verified |
@@ -65,13 +65,13 @@ Nothing was built, flashed or run against a live server.
 
 ## 4. Mobile app
 
-### APP-1. Result texts for codes 9, 10, 11 (Medium, open)
+### APP-1. Result texts for codes 9, 10, 11 (Medium, fixed)
 
 - **App:** `lib/core/result_texts.dart:25-31`: 9 "Invalid settings", 10 "Could not save", 11 "Command expired, or the device clock is not set".
 - **Receiver firmware** (`aqua_mgmt.h:60-100, 128`): 9 `AM_R_BAD_PROFILE`, 10 `AM_R_STORE_FAILED`, 11 `AM_R_BAD_SETTINGS`. The Receiver has no expiry or clock result.
 - **Effect:** code 11 from the Receiver reads as a clock problem when the settings are invalid. A user is sent to the wrong fix.
 - **Note:** `resultText` is also used for server results. Whether 11 means "expired" for the server is not checked here (server not readable). Keep one text per source: a Receiver result text and a server result text.
-- **Who fixes:** app. Needs the server's answer on code 11 first.
+- **Fix:** `receiverResultText` in `lib/core/result_texts.dart` gives Receiver results the firmware meaning (9 and 11 "Settings out of range", 10 "could not save"). `resultText` keeps the server meaning (11 = expired, per `docs/API.md` `EXPIRED`). Receiver screens use `receiverResultText`.
 
 ### APP-2. Codes 12 and 13 for Receiver results (Low, open)
 

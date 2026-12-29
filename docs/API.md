@@ -404,25 +404,25 @@ Used by the tank screen's Start pump and Stop pump, for staff and customers (`ca
 - `EXPIRED` shows result 11.
 
 ### Result codes
-Shared with the Bluetooth AQRA frame (`lib/core/result_texts.dart`). These are Receiver meanings. A Gateway answer (`reply.code`) has its own meanings: code 2 there is a full sender list, not a full tank. Show `reply.text` from the server, or `gatewayResultText(code)` in the app.
+Two tables, one per source. `receiverResultText` (`lib/core/result_texts.dart`) is for every Bluetooth AQRA result and follows the Receiver firmware (`AM_R_*`, `aqua_mgmt.h`). `resultText` is for server command results (`pump_controller.dart`, `EXPIRED` shows 11). A Gateway answer uses `gatewayResultText`.
 
-| Code | Text                                                                                                                                                                                                                                                                     |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0    | OK                                                                                                                                                                                                                                                                       |
-| 1    | No fresh level data                                                                                                                                                                                                                                                      |
-| 2    | Tank is full                                                                                                                                                                                                                                                             |
-| 3    | Busy. Pump start or stop: "Pump is in stop hold, try later". Restart (command 48): "The Receiver is busy: the pump is running or in stop hold. Restart when it is idle." Settings write: "The Receiver is busy: the pump is running or in stop hold. Try again shortly." |
-| 4, 5 | Security check failed, try again                                                                                                                                                                                                                                         |
-| 6    | Pump is not running                                                                                                                                                                                                                                                      |
-| 7    | Command was not understood                                                                                                                                                                                                                                               |
-| 8    | Wrong receiver                                                                                                                                                                                                                                                           |
-| 9    | Invalid settings                                                                                                                                                                                                                                                         |
-| 10   | Could not save                                                                                                                                                                                                                                                           |
-| 11   | Command expired, or the device clock is not set                                                                                                                                                                                                                          |
-| 12   | This receiver or gateway does not support that command.                                                                                                                                                                                                                  |
-| 13   | The command values are not accepted.                                                                                                                                                                                                                                     |
+| Code | Receiver (AQRA) | Server command |
+| ---- | --------------- | -------------- |
+| 0    | OK | OK |
+| 1    | No fresh level data | No fresh level data |
+| 2    | Tank is full | Tank is full |
+| 3    | Busy: pump is in stop hold, or the Receiver is busy (settings, update or restart) | Pump is in stop hold, try later |
+| 4, 5 | Security check failed, try again | Security check failed, try again |
+| 6    | Pump is not running | Pump is not running |
+| 7    | Command was not understood | Command was not understood |
+| 8    | Wrong receiver | Wrong receiver |
+| 9    | Settings out of range (BAD_PROFILE) | Invalid settings |
+| 10   | The Receiver could not save. Try again. (STORE_FAILED) | Could not save |
+| 11   | Settings out of range (BAD_SETTINGS) | Command expired, or the device clock is not set |
+| 12   | Not supported by this Receiver firmware (not sent by v1.2.1) | This receiver or gateway does not support that command. |
+| 13   | Not defined: "Unknown result (13)" | The command values are not accepted. |
 
-Code 3 depends on the command: `resultText(code, cmd:)` in `lib/core/result_texts.dart` picks the text.
+Code 3 depends on the command: `receiverResultText(code, cmd:, settings:)` picks the Receiver text.
 
 ---
 

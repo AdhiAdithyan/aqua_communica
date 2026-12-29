@@ -31,6 +31,25 @@ String resultText(int code, {int? cmd, bool settings = false}) =>
       _ => 'Unknown result ($code)',
     };
 
+/// What an AQRA result from the Receiver means (firmware `aqua_mgmt.h`,
+/// `AM_R_*`). Codes 0–8 match [resultText]. Codes 9–12 differ: on the Receiver
+/// 11 is BAD_SETTINGS, not an expired command, and 12 and 13 are not sent by
+/// firmware v1.2.1. Use this for every Bluetooth result, and [resultText] for
+/// server results only.
+String receiverResultText(int code, {int? cmd, bool settings = false}) =>
+    switch (code) {
+      9 => 'Settings out of range',
+      10 => 'The Receiver could not save. Try again.',
+      11 => 'Settings out of range',
+      12 => 'This Receiver firmware does not support that command.',
+      _ when code >= 0 && code <= 8 => resultText(
+        code,
+        cmd: cmd,
+        settings: settings,
+      ),
+      _ => 'Unknown result ($code)',
+    };
+
 /// What a Gateway's answer means, for a Gateway command (server GATEWAY_TEXTS).
 /// Code 2 is a full sender list here, not a full tank (on a Receiver, 2 is FULL).
 /// [serverText] is the server's `reply.text`; when it is given, it is shown.

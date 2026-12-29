@@ -37,4 +37,34 @@ void main() {
   test('unknown codes still show the number', () {
     expect(resultText(99), 'Unknown result (99)');
   });
+
+  group('receiverResultText (firmware AM_R_* meanings)', () {
+    test('codes 0-8 match the shared table', () {
+      for (var c = 0; c <= 8; c++) {
+        expect(receiverResultText(c), resultText(c), reason: 'code $c');
+      }
+    });
+
+    test('9 and 11 are settings out of range, not an expired command', () {
+      expect(receiverResultText(9), 'Settings out of range');
+      expect(receiverResultText(11), 'Settings out of range');
+      expect(receiverResultText(11), isNot(contains('expired')));
+    });
+
+    test('10 is a save failure', () {
+      expect(receiverResultText(10), 'The Receiver could not save. Try again.');
+    });
+
+    test('12 is not supported by this firmware; 13 is unknown', () {
+      expect(
+        receiverResultText(12),
+        'This Receiver firmware does not support that command.',
+      );
+      expect(receiverResultText(13), 'Unknown result (13)');
+    });
+
+    test('the shared table keeps the server meaning of 11 (expired)', () {
+      expect(resultText(11), 'Command expired, or the device clock is not set');
+    });
+  });
 }
