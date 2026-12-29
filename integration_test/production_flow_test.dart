@@ -9,6 +9,7 @@
 import 'dart:typed_data';
 
 import 'package:aqua_communica/app.dart';
+import 'package:aqua_communica/features/devices/print_label.dart';
 import 'package:aqua_communica/core/config.dart';
 import 'package:aqua_communica/data/auth_repository.dart';
 import 'package:aqua_communica/ble/device_activation.dart'
@@ -109,10 +110,10 @@ void main() {
     await settle(t);
   }
 
-  /// The serial number on the "3. New device" step: GW + month + day + year
-  /// + number, as the demo server makes it.
+  /// The serial number on the "3. New device" step: YYYYMM + GW + 8 digits,
+  /// the 16-character format the server and the demo both use.
   String serialOnScreen(WidgetTester t) {
-    final re = RegExp(r'GW[A-Z]{3}\d{10}');
+    final re = RegExp(r'\d{6}GW\d{8}');
     final texts = [
       ...t.widgetList<Text>(find.byType(Text)).map((x) => x.data ?? ''),
       ...t
@@ -162,8 +163,15 @@ void main() {
     expect(find.text('3. New device'), findsOneWidget);
 
     final serial = serialOnScreen(t);
-    expect(serial, startsWith('GW'));
+    expect(serial, hasLength(16));
+    expect(serial.substring(6, 8), 'GW');
     expect(t.takeException(), isNull);
+
+    // Wait until the write and the report are done: Back is blocked while
+    // Give Life is busy, and it is only then that the label appears.
+    await waitFor(t, find.byType(PrintLabel));
+    await settle(t);
+    expect(find.byType(PrintLabel), findsOneWidget);
 
     // Back to the list: the new device is in Completed devices.
     await t.tap(find.byType(BackButton));
@@ -183,6 +191,19 @@ void main() {
     );
     await tapKey(t, const Key('findDevice'));
     expect(find.byKey(const Key('runAction')), findsOneWidget);
+    // The find runs a Bluetooth scan after the server answer; wait until it
+    // is done (Scan again is shown only when no scan is running).
+    await waitFor(t, find.textContaining('Scan again'));
+    await settle(t, 1);
+    // Blank units nearby (SILGW, no number) are listed too, so the screen does
+    // not pick the registered one by itself: choose it by its numbered name.
+    final registered = find.byWidgetPredicate(
+      (w) => w is Text && RegExp(r'^SILGW\d{4} · ').hasMatch(w.data ?? ''),
+    );
+    if (registered.evaluate().isNotEmpty) {
+      await t.tap(registered.first);
+      await settle(t);
+    }
     // The button sits below the fold with the keyboard open: bring it up,
     // and fail with a reason if no device was found nearby (disabled).
     await t.ensureVisible(find.byKey(const Key('runAction')));

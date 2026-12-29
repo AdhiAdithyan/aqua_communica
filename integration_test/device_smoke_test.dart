@@ -65,7 +65,8 @@ void main() {
 
   testWidgets('customer: sign in with OTP, every tab opens', (t) async {
     await boot(t, AppFlavor.customer);
-    expect(find.byKey(const Key('password')), findsOneWidget);
+    // Customers sign in with the emailed code only: no password field.
+    expect(find.byKey(const Key('password')), findsNothing);
     await login(t, 'customer@x.in');
     expect(find.byKey(const Key('otp')), findsOneWidget);
     await t.enterText(find.byKey(const Key('otp')), '1234');
@@ -137,7 +138,10 @@ void main() {
     expect(t.takeException(), isNull);
 
     await tapText(t, 'Account');
-    expect(find.text('Demo data'), findsOneWidget);
+    // The demo notice on Account shows only with USE_FAKE_DATA=true.
+    if (AppConfig.useFakeData) {
+      expect(find.text('Demo data'), findsOneWidget);
+    }
     await tapText(t, 'Log out');
     await tapText(t, 'Log out'); // dialog button
     expect(find.byKey(const Key('login')), findsOneWidget);
