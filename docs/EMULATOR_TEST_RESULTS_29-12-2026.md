@@ -36,3 +36,16 @@ Device: `Medium Phone API 36.1`, emulator-5554, Android 16 (API 36).
 No `lib/`, `test/` or `integration_test/` code changed between run 1 and run 2 (last code change: PR #170, docs-only since).
 
 Not covered: Bluetooth, the live server, iOS, release builds, and transition look and feel.
+
+## Run 3: current main, same day
+
+Run on `main` at `01b9f0a` (merge of PR #175). No `lib/`, `test/`, `integration_test/` or `test_driver/` code changed since run 2.
+
+- `flutter analyze`: no issues.
+- `flutter test` (unit): 492 pass.
+- Android emulator (emulator-5554, Android 16), both flavors:
+  - `device_roles_test.dart`: 16 of 16 pass on customer and staff.
+  - `device_smoke_test.dart`: 5 of 5 pass on customer and staff.
+  - `production_flow_test.dart`: 2 of 2 pass on customer and staff.
+
+Not covered: Bluetooth, the live server, iOS, release builds, and transition look and feel.
