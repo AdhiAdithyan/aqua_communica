@@ -48,12 +48,12 @@ void main() {
     expect(lines, hasLength(3));
     expect(
       lines[1],
-      'TX1,Transmitter (TX),"=""1234E567""",,SILBT1,2026-12-17,2031-12-17,'
+      'TX1,Transmitter (TX),"=""1234E567""",SILBT1,2026-12-17,2031-12-17,'
       '2026-12-17 09:05,Completed,,TX0',
     );
     expect(
       lines[2],
-      'GW1,Gateway,10000002,,"\'=A1,""x""",2026-12-17,2031-12-17,'
+      'GW1,Gateway,10000002,"\'=A1,""x""",2026-12-17,2031-12-17,'
       '2026-12-16 08:00,Reset,2026-12-17 10:00,',
     );
   });
