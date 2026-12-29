@@ -1,6 +1,6 @@
 # Code tree
 
-The app is about 14,100 lines of Dart in `lib/` and 57 test files in `test/`. It depends on `../aqua_kit` (path dependency `aqua_codec`), which must be cloned next to this folder.
+The app is about 18,200 lines of Dart in `lib/` (60 files) and 60 test files in `test/`. It depends on `../aqua_kit` (path dependency `aqua_codec`), which must be cloned next to this folder.
 
 ## Layers
 
@@ -52,8 +52,11 @@ aqua_communica/
 │   │   ├── rx_frames.dart            AQRS status (32 B), AQRA result (12 B), command frame checks, isResultFor
 │   │   ├── rx_link.dart              RxLink: connect (2 tries), read status, write command, lost link; pump flow
 │   │   ├── device_mapping.dart       Maps a device: server check, device confirmation, server record (dummy Bluetooth)
-│   │   ├── device_activation.dart    Give Life To Device: new identity, blank devices (dummy Bluetooth)
+│   │   ├── device_activation.dart    Give Life To Device, Reset, Replace: identity over Bluetooth via ConfigLink (default); BLE_CONFIG=false stops at the scan
+│   │   ├── config_link.dart          ConfigLink: production identity link (configuration of 17-12-2026): connect, send `$1`, read reply
+│   │   ├── config_frames.dart        `$0/$1/$2` text frames, CRC32C, HMAC-SHA256; fields of a config set
 │   │   ├── rx_config.dart            Receiver CONFIG 0x03: pump mode bits and starter pulse
+│   │   ├── rx_profile.dart           Receiver profile write: stored-limit check, retry once on BAD_AUTH / BAD_CHALLENGE, restart
 │   │   └── tx_scanner.dart           Classifies Bluetooth adverts as AQUA transmitters and Receivers
 │   │
 │   └── features/
@@ -92,6 +95,7 @@ aqua_communica/
 │       ├── account/account_screen.dart    Profile, role, server, license (staff), demo note, log out
 │       └── common/
 │           ├── theme.dart            AQUA design system: colours, type, component themes
+│           ├── app_footer.dart       DeviceFooter: bottom line with the device ID (from the license) and app version
 │           └── widgets.dart          Shared widgets (ErrorView, OfflineNote, NoteBox, cards) and message texts
 │
 ├── test/                             Unit, widget and flow tests (see TESTING.md)
@@ -112,6 +116,8 @@ aqua_communica/
 | `flutter_secure_storage`     | Tokens and the stored user                               |
 | `flutter_blue_plus` 2        | Bluetooth Low Energy: scan, connect, read, write, notify |
 | `fl_chart`                   | Level history chart                                      |
+| `intl`                       | Date and number formatting                               |
+| `crypto`                     | SHA-256 and HMAC (auth repository, Bluetooth config frames); CRC32C in config frames |
 | `uuid`                       | Idempotency keys, install id                             |
 | `share_plus`                 | Share sheet for the Completed devices CSV export         |
 | `sil_license` (`packages/`)  | Staff license client, copied from SIL WhatsApp           |
