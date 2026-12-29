@@ -19,8 +19,12 @@ class NearbyDevice {
   final bool legacy;
 
   /// Configured Receivers are named SILRX####; the older AQRX- name is kept
-  /// so Receivers not yet moved to the production names still show.
-  bool get isReceiver => name.startsWith('SILRX') || name.startsWith('AQRX-');
+  /// so Receivers not yet moved to the production names still show. A Receiver
+  /// with management off advertises AQUA-RX (firmware aqua_ble.c).
+  bool get isReceiver =>
+      name.startsWith('SILRX') ||
+      name.startsWith('AQRX-') ||
+      name.startsWith('AQUA-RX');
   String get id => result.device.remoteId.str;
 
   /// Advertised name first (iOS often has no cached platform name yet).
