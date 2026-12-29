@@ -66,6 +66,12 @@ void main() {
     expect(d.name, 'AQRX-50000001');
   });
 
+  test('AQUA-RX receiver by advertised name (firmware, management off)', () {
+    final d = classify(adv(name: 'AQUA-RX'))!;
+    expect(d.isReceiver, isTrue);
+    expect(d.name, 'AQUA-RX');
+  });
+
   test('unrelated devices are ignored', () {
     expect(classify(adv(name: 'Headphones')), isNull);
   });

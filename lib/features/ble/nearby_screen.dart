@@ -12,7 +12,7 @@ import '../customers/receiver_config_screen.dart';
 import 'rx_control_screen.dart';
 
 /// Scans for transmitter adverts (0x2ED0 Origin24, legacy 0x01D9) and
-/// AQRX- receivers.
+/// AQRX- and AQUA-RX receivers.
 class NearbyScreen extends ConsumerStatefulWidget {
   const NearbyScreen({super.key, this.standalone = false, this.siteRxUid});
 
