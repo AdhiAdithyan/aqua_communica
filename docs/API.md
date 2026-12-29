@@ -249,7 +249,7 @@ Every success uses up a number. The app never repeats this call by itself; a ret
 
 **200.** Safe to repeat: the app calls it again when the answer was lost.
 
-### `POST /AQUACOMMUNICA/apk/release-device/` *(route on the server; app call added on `feat/server-replace-release`)*
+### `POST /AQUACOMMUNICA/apk/release-device/` *(route on the server; app call in PR #161)*
 **Use:** Releases a device that belongs to a customer or dealer, so that Reset Device is accepted. Reset Device calls it after the Bluetooth clear, then `reset-device/`. Bearer token, production only.
 
 | Parameter     | Type    | Required | Notes                                                                                           |
