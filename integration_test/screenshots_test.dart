@@ -58,6 +58,65 @@ void main() {
     await settle(t);
   }
 
+  // Pops the top route directly: some screens have no BackButton in the tree.
+  Future<void> back(WidgetTester t) async {
+    t.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await settle(t);
+  }
+
+  testWidgets('customer more screens', (t) async {
+    await boot(t, AppFlavor.customer);
+    await tapKey(t, const Key('createAccount'));
+    await shot(t, '30_customer_register');
+    await back(t);
+    await t.enterText(find.byKey(const Key('email')), 'customer@x.in');
+    await tapKey(t, const Key('login'));
+    await t.enterText(find.byKey(const Key('otp')), '1234');
+    await settle(t);
+    await tapText(t, 'Home – overhead tank');
+    await shot(t, '31_customer_tank_detail');
+    await t.dragUntilVisible(
+      find.text('Level history'),
+      find.byType(Scrollable).first,
+      const Offset(0, -300),
+    );
+    await settle(t);
+    await tapText(t, 'Level history');
+    await shot(t, '32_customer_level_history');
+    await back(t);
+    await back(t);
+    await tapText(t, 'Nearby');
+    await shot(t, '33_customer_nearby');
+  });
+
+  testWidgets('production more screens', (t) async {
+    await boot(t, AppFlavor.staff);
+    await t.enterText(find.byKey(const Key('email')), 'production@x.in');
+    await t.enterText(find.byKey(const Key('password')), 'pw');
+    await tapKey(t, const Key('login'));
+    await tapKey(t, const Key('resetDevice'));
+    await shot(t, '40_production_reset_device');
+    await back(t);
+    await tapKey(t, const Key('replaceDevice'));
+    await shot(t, '41_production_replace_device');
+    await back(t);
+    await tapKey(t, const Key('completedDevices'));
+    await shot(t, '42_production_completed_devices');
+  });
+
+  testWidgets('dealer more screens', (t) async {
+    await boot(t, AppFlavor.staff);
+    await t.enterText(find.byKey(const Key('email')), 'dealer@x.in');
+    await t.enterText(find.byKey(const Key('password')), 'pw');
+    await tapKey(t, const Key('login'));
+    await tapText(t, 'Alerts');
+    await shot(t, '50_dealer_alerts');
+    await tapText(t, 'Nearby');
+    await shot(t, '51_dealer_nearby');
+    await tapText(t, 'Account');
+    await shot(t, '52_dealer_account');
+  });
+
   testWidgets('customer screens', (t) async {
     await boot(t, AppFlavor.customer);
     await shot(t, '01_customer_login');
