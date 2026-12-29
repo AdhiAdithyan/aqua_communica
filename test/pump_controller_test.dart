@@ -29,6 +29,21 @@ class FlakyApi extends FakeAquaApi {
   }
 }
 
+/// The send itself fails with [status]; the command never reaches the server.
+class _SendFailApi extends FakeAquaApi {
+  _SendFailApi(this.status);
+  final int status;
+
+  @override
+  Future<String> sendCommand(
+    String rxUid,
+    String cmd, {
+    required String idempotencyKey,
+  }) async {
+    throw ApiError('Service unavailable.', status: status);
+  }
+}
+
 /// The status poll waits for [answer], then gets no answer.
 class GateApi extends FakeAquaApi {
   final asked = Completer<void>();
@@ -85,6 +100,27 @@ void main() {
     await c.read(p.notifier).send('PUMP_START');
     expect(c.read(p).ok, isTrue, reason: c.read(p).message);
   }, timeout: const Timeout(Duration(seconds: 30)));
+
+  test(
+    'a 503 on send says the command could not be sent, not expired',
+    () async {
+      final c = ProviderContainer(
+        overrides: [
+          aquaApiProvider.overrideWithValue(_SendFailApi(503)),
+          _asParent,
+        ],
+      );
+      addTearDown(c.dispose);
+      final p = pumpProvider('50000001');
+      final sub = c.listen(p, (_, _) {});
+      addTearDown(sub.close);
+
+      await c.read(p.notifier).send('PUMP_START');
+      expect(c.read(p).ok, isFalse);
+      expect(c.read(p).message, 'The command could not be sent. Try again.');
+    },
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
 
   test('a refusal still fails the command at once', () async {
     final c = ProviderContainer(
