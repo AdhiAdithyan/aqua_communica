@@ -853,12 +853,14 @@ void main() {
       });
       server.on('POST', '$apk/reset-device/', (r) {
         expect(r.body['device'], {'sl_no': 'OLD1'});
+        expect(r.body['cleared'], isTrue);
         expect(r.body.containsKey('date_time'), isTrue);
         return (200, {'success': true, 'data': null});
       });
       server.on('POST', '$apk/replace-device/', (r) {
         expect(r.body['device'], {'sl_no': 'OLD1'});
         expect(r.body['bt_address'], 'CC:DD');
+        expect(r.body['old_unit'], 'released');
         return (200, {'success': true, 'data': null});
       });
       final found = await auth.deviceDetails('OLD1');
@@ -866,7 +868,7 @@ void main() {
       expect(found.isReplaced('CC:DD'), isTrue);
       expect(RegisteredDevice(found.identity!).isReplaced('CC:DD'), isFalse);
       final old = found.identity!;
-      await auth.deviceReplaced(old, 'CC:DD');
+      await auth.deviceReplaced(old, 'CC:DD', oldUnit: 'released');
       final now = await auth.createDevice('transmitter', previous: old);
       expect(now.serialNumber, 'NEW1');
       await auth.resetDevice(old);

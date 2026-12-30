@@ -68,11 +68,20 @@ abstract class AuthRepository {
   Future<RegisteredDevice> deviceDetails(String serialNumber);
 
   /// Tells the server that the device at Bluetooth [address] now holds
-  /// [identity], in place of the one before. Safe to repeat.
-  Future<void> deviceReplaced(CreatedDevice identity, String address);
+  /// [identity], in place of the one before. [oldUnit] says what happened to
+  /// that one: `cleared` (it answered the clear) or `released` (dead or lost);
+  /// the server refuses the replace without it (409 old_unit_not_cleared) while
+  /// [RegisteredDevice.unitHoldsNumber]. Safe to repeat.
+  Future<void> deviceReplaced(
+    CreatedDevice identity,
+    String address, {
+    String? oldUnit,
+  });
 
   /// Tells the server that the device holding [identity] was cleared: it
   /// leaves its mapping and becomes unregistered (dead). Safe to repeat.
+  /// Only after the unit answered the clear, or its check showed it is blank:
+  /// the call tells the server so (`cleared`: true).
   Future<void> resetDevice(CreatedDevice identity);
 
   /// Releases a device that belongs to a customer or dealer, so that it can be
@@ -414,6 +423,8 @@ class HttpAuthRepository implements AuthRepository {
         'date_time': _now(),
         // Only the serial number: the server reads nothing else (A-16).
         if (previous != null) 'previous': {'sl_no': previous.serialNumber},
+        // [previous] was read from this unit and cleared before this call.
+        if (previous != null) 'cleared': true,
         if (previous == null && previousSerial != null)
           'previous': {'sl_no': previousSerial},
       },
@@ -459,6 +470,8 @@ class HttpAuthRepository implements AuthRepository {
       recreateProblem: d['recreate_problem'] as String?,
       canRelease: d['can_release'] == true,
       cleared: d['cleared'] == true,
+      unitHoldsNumber: d['unit_holds_number'] == true,
+      canReplace: d['can_replace'] != false,
       configurable: configurable,
       configureMessage: configurable
           ? null
@@ -469,12 +482,16 @@ class HttpAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> deviceReplaced(CreatedDevice identity, String address) =>
-      _post('${AppConfig.apkPrefix}/replace-device/', {
+  Future<void> deviceReplaced(
+    CreatedDevice identity,
+    String address, {
+    String? oldUnit,
+  }) => _post('${AppConfig.apkPrefix}/replace-device/', {
         'date_time': _now(),
         'device': {'sl_no': identity.serialNumber},
         'device_type': serverDeviceType(identity.deviceType),
         'bt_address': address,
+        'old_unit': ?oldUnit,
       }, noReply: true);
 
   @override
@@ -483,6 +500,7 @@ class HttpAuthRepository implements AuthRepository {
         'date_time': _now(),
         'device': {'sl_no': identity.serialNumber},
         'device_type': serverDeviceType(identity.deviceType),
+        'cleared': true,
       }, noReply: true);
 
   @override
@@ -787,7 +805,11 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> deviceReplaced(CreatedDevice identity, String address) async {
+  Future<void> deviceReplaced(
+    CreatedDevice identity,
+    String address, {
+    String? oldUnit,
+  }) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     _addresses[identity.serialNumber] = address;
   }

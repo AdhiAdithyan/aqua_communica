@@ -88,6 +88,9 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   /// (it may differ from the one written to, after a restart; A-5).
   String? _givenAt;
 
+  /// Replace: what happened to the old unit, `cleared` or `released`.
+  String? _oldUnit;
+
   /// Replace: the server knows which device took over.
   bool _replaceDone = false;
 
@@ -177,6 +180,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     _device = null;
     _given = null;
     _givenAt = null;
+    _oldUnit = null;
     _saveProblem = null;
     _resetDone = _oldCleared = _replaceDone = false;
     _error = null;
@@ -449,6 +453,13 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
           return;
         }
         _cleared = held ?? details;
+        // A kept success report of this number must not be sent later: the
+        // server would take the number as in use again.
+        try {
+          await ref
+              .read(pendingReportStoreProvider)
+              .remove(_cleared!.serialNumber);
+        } catch (_) {}
       }
       if (!mounted) return;
       setState(() => _busy = _Busy.server);
@@ -519,14 +530,68 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     });
   }
 
-  Future<void> _runReplace() => _step(_Busy.device, () async {
+  /// Asks what happened to the old unit. Null when the user goes back.
+  Future<String?> _askOldUnit(String serial) => showDialog<String>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('What happened to the old device?'),
+      content: Text(
+        'The old device may still hold $serial. Two devices must never hold one '
+        'number. Choose Cleared only when the old device confirmed the clear. '
+        'If it is dead or lost and will not be used again, choose Dead or lost.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(c),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          key: const Key('oldUnitReleased'),
+          onPressed: () => Navigator.pop(c, 'released'),
+          child: const Text('Dead or lost'),
+        ),
+        FilledButton(
+          key: const Key('oldUnitCleared'),
+          onPressed: () => Navigator.pop(c, 'cleared'),
+          child: const Text('Cleared'),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _runReplace() async {
+    // Before anything is written: the server refuses this replace (409
+    // transmitter_needs_new_number).
+    if (_given == null && !(_registered?.canReplace ?? true)) {
+      setState(
+        () => _error =
+            'This transmitter has already sent readings, so another unit cannot '
+            'take over its number. Set the new transmitter up with Give Life.',
+      );
+      return;
+    }
+    // Asked before the new device is written: the server refuses the replace
+    // without it (409 old_unit_not_cleared).
+    if (_oldUnit == null && (_registered?.unitHoldsNumber ?? false)) {
+      final answer = await _askOldUnit(_details!.serialNumber);
+      if (answer == null || !mounted) return;
+      _oldUnit = answer;
+    }
+    await _sendReplace();
+  }
+
+  Future<void> _sendReplace() => _step(_Busy.device, () async {
     final device = _device!;
     if (_given == null) await _writeReplacement(_details!, device);
     if (!mounted) return;
     setState(() => _busy = _Busy.server);
     await ref
         .read(authRepositoryProvider)
-        .deviceReplaced(_given!.identity, _givenAt ?? device.address);
+        .deviceReplaced(
+          _given!.identity,
+          _givenAt ?? device.address,
+          oldUnit: _oldUnit,
+        );
     final problem = await _saveReplacement(
       _given!,
       _details!.serialNumber,
@@ -606,7 +671,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     try {
       await ref
           .read(pendingReplaceStoreProvider)
-          .put(oldSerial, PendingReplace(address, given));
+          .put(oldSerial, PendingReplace(address, given, oldUnit: _oldUnit));
     } catch (_) {}
   }
 
@@ -624,6 +689,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     setState(() {
       _given = p!.given;
       _givenAt = p.address;
+      _oldUnit = p.oldUnit;
       _device = device;
       _sent = true;
       _sentTo = device;
