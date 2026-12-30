@@ -46,3 +46,4 @@ Blocks: release sign-off for the level and pump screens.
 
 - Server Q2, secrets in `Backend.zip`: **No**, the zip did not leave the company. No secret rotation required by this decision. Zip hygiene (SERVER-3) still applies to any new zip.
 - Server Q10, `device-delete/`: **yes**, keep the route. Server to document it in `docs/API.md`.
+- Customer account transfer: **keep the one-call transfer** (`POST /api/v1/customers/{id}/transfer-ownership`, no OTP), which the app uses now. The OTP routes (`apk/transfer-ownership/{pk}/` and `.../verify/`) stay on the server but the app does not use them. Holder keeps their login and has no sites after the transfer.
