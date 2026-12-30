@@ -6,7 +6,7 @@ Evidence for the Bluetooth and HTTP command rows is in `COMMAND_MATRIX.md`.
 
 ## Current test results
 
-Updated 30-12-2026 for main e767aba.
+Updated 30-12-2026 for main bd16d50.
 
 - `flutter test`: 501 passed, 8 skipped, 0 failed (after PR #199).
 - `flutter test test/live_server_test.dart` against a local server with a seeded parent_user: 6 passed, 2 skipped (pump tests need `LIVE_PUMP=true`). With `LIVE_PUMP=true`: 7 passed, 1 failed, `pump command: accepted with a command id, then a status`, with `409 receiver_offline` because no Receiver is online on that server. This is expected, not an app bug.
@@ -29,9 +29,9 @@ Updated 30-12-2026 for main e767aba.
 
 **Recommendation.** B for `device_not_cleared` and `secret_unreadable` (production staff see these). A is fine for the rest.
 
-**Needed.** Text approved by the product owner.
+**Needed.** Nothing. Product owner approved the texts (D3).
 
-**Done when.** Each of the five codes shows agreed text, with one unit test per code in `test/`.
+**Done when.** Done (PR #199): `secret_unreadable`, `device_not_cleared` and `bluetooth_names_used_up` have app text and tests. `already_reissued` and `device_in_use` keep the server message.
 
 ---
 
@@ -105,11 +105,11 @@ Each check needs a physical device. Record the result in `docs/team/config-close
 - A. Out of scope. Pros: no app work; the firmware doc marks it as out of scope. Cons: Wi-Fi setup stays outside the app.
 - B. In scope. Pros: one tool for production and staff. Cons: a new signed frame on the server (the server would sign it like AQRC), new screen, new tests, and a password entry the app must handle safely.
 
-**Recommendation.** A unless the product owner asks for B. If B, write the frame layout from `aqua_mgmt.h` first.
+**Recommendation.** Not applicable: product owner chose B (D1). Write the frame layout from `aqua_mgmt.h` first.
 
-**Needed.** Product owner decision. FIRMWARE-3 for the frame.
+**Needed.** FIRMWARE-3 frame spec. Scope decided (D1).
 
-**Done when.** The decision is written in the close document. If B, a task with frame layout is opened.
+**Done when.** Frame spec received, Wi-Fi screen and tests done, checked on a Receiver.
 
 ---
 
@@ -129,11 +129,11 @@ The app talks to these devices only through the production service 843c5052 (ide
 - A. Keep as is. Pros: no work. Cons: Gateway and TX settings cannot be changed from the app.
 - B. Add a screen per device. Pros: one tool. Cons: significant work and new signed frames. The Gateway settings frame is 178 bytes (AQGW).
 
-**Recommendation.** A for now. B only for the Gateway if the business needs it; write it as a separate task first.
+**Recommendation.** Not applicable: product owner chose B (D2). Start with FIRMWARE-6.
 
-**Needed.** Product owner decision. FIRMWARE-6 for the frame lists.
+**Needed.** FIRMWARE-6 frame lists. Scope decided (D2).
 
-**Done when.** The decision is written per device.
+**Done when.** Each device has its screen, frames match FIRMWARE-6, tests pass, bench check done.
 
 ---
 

@@ -123,7 +123,7 @@ Updated 30-12-2026 from `SERVER_ANSWERS_INTEGRATION_30-12-2026.md`, checked agai
 
 ---
 
-## SERVER-7. `device-delete/` route not used by the app (decision)
+## SERVER-7. `device-delete/` route not used by the app (decided: keep)
 
 **Status (30-12-2026): keep (product, Q10).** Server answer: kept and documented. `docs/API.md` update still to do.
 

@@ -60,7 +60,7 @@ Command-level evidence is in `COMMAND_MATRIX.md`.
 
 **Recommendation.** A.
 
-**Needed.** Which version ships. Scope decision from the product owner (APP-4).
+**Needed.** Which version ships. Wi-Fi `0x11`: in scope (product decision D1, APP-4). OTA `0x20` scope still open.
 
 **Done when.** The interface document names one version and marks `0x11` and `0x20` as in or out of scope.
 
@@ -100,11 +100,11 @@ Command-level evidence is in `COMMAND_MATRIX.md`.
 
 **Example.** Gateway settings are a 178-byte write on 843c1007. The app has no code to build or sign it.
 
-**Options.** Keep these as firmware-only until APP-5 is decided. Pros: no change. Cons: none for now.
+**Options.** Not applicable: TX, FR2 and Gateway screens are in scope (product decision D2, APP-5).
 
 **Needed.** Confirm the frame lists in the headers are final.
 
-**Done when.** The team confirms the lists, so APP-5 can start if the product owner asks for it.
+**Done when.** The team confirms the lists, so APP-5 can start.
 
 ---
 

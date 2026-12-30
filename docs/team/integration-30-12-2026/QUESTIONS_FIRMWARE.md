@@ -42,7 +42,7 @@ Blocks: transmitter detection in Nearby.
 
 Are these final: TX and FR2 service 843c504d (status 843c2001, command 843c2002, result 843c2003, config 843c2004); Gateway 843c1001, 843c1007 and 843c1009?
 
-Blocks: APP-5, only if the product owner puts these in scope.
+Blocks: APP-5. In scope (product decision D2).
 
 ## Q7. App key provisioning
 
