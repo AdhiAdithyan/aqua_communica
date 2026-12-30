@@ -15,9 +15,9 @@ Updated 30-12-2026 for main bd16d50.
 
 ## APP-1. Server error codes with no app text (low)
 
-**Status (30-12-2026): done in PR #199.** Product owner approved the texts (D3). Server message still shown for the other codes.
+**Status (30-12-2026): done.** Texts added in PR #199 (three codes), PR #214 (`old_unit_not_cleared`, `pump_running`) and PR #216 (`already_reissued`, `device_in_use`, `device_type_mismatch`, `number_allocation_failed`, `reissue_open`, `transmitter_needs_new_number`). Product owner approved the texts (D3). Server message still shown for codes without text.
 
-**What.** The app has its own text for pump and Bluetooth codes (`lib/core/api_error.dart`, `_codeTexts`). Five codes from the server have none: `secret_unreadable`, `device_not_cleared`, `bluetooth_names_used_up`, `already_reissued`, `device_in_use`.
+**What.** The app has its own text for pump and Bluetooth codes (`lib/core/api_error.dart`, `_codeTexts`). Originally five codes from the server had none: `secret_unreadable`, `device_not_cleared`, `bluetooth_names_used_up`, `already_reissued`, `device_in_use`. All now have text (see Status).
 
 **Where.** `lib/core/api_error.dart`. Behaviour when a code has no text: the server `message` is shown.
 
@@ -31,7 +31,7 @@ Updated 30-12-2026 for main bd16d50.
 
 **Needed.** Nothing. Product owner approved the texts (D3).
 
-**Done when.** Done (PR #199): `secret_unreadable`, `device_not_cleared` and `bluetooth_names_used_up` have app text and tests. `already_reissued` and `device_in_use` keep the server message.
+**Done when.** Done: every production and pump code the server raises has app text and a test in `test/a6_error_codes_test.dart`.
 
 ---
 
