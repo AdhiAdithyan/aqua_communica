@@ -7,7 +7,7 @@ The firmware for the transmitter, repeater FR#1, repeater FR#2, Gateway and Rece
 
 Nothing in this document is for settings. No other mismatches will be added.
 
-Status updated 30-12-2026 against app `main` deb837c (PRs #184, #187, #188, #189, #190, #191, #192 and #193 merged). Current status, 30-12-2026, `main` 0a3c381: `docs/team/integration-30-12-2026/`. Sections 3a and 3b hold the firmware and BLE checks. Server items are not verified here: the server copy available to the app team is older than the line numbers below.
+Status updated 30-12-2026 against app `main` 98da793 (PR #216 merged; PRs #184 to #216 merged since the 29-12-2026 close). Current status: `docs/team/integration-30-12-2026/`. Sections 3a and 3b hold the firmware and BLE checks. Server items are not verified here: the server copy available to the app team is older than the line numbers below.
 
 ---
 
@@ -227,7 +227,7 @@ Fix: confirm the three server-only rules, and confirm migration 0050 makes the B
 
 ## 3a. Firmware and server checks, 30-12-2026
 
-Checked against app `main` e0a5793 (earlier check; current status in `docs/team/integration-30-12-2026/`) and the firmware in `Firmware codes.zip`. Full notes: `Firmware and server open items check 30-12-2026.md`.
+Checked against app `main` 98da793 and the firmware in `Firmware codes.zip` (30-12-2026). Current status: `docs/team/integration-30-12-2026/`. Full notes: `Firmware and server open items check 30-12-2026.md`.
 
 - **A4 full fix (clear on blank check).** Confirmed: Receiver (`aqua_config.c:429`) and transmitter (`tx_config_cmd.c:176`) answer `$2,not_configured#`. Gateway answers `not_configured` only when neither copy holds a number (`gw_prodcfg.c:231`). Repeater FR#2 allows the clear when FR#1 holds the record (`fr2_prodcfg.c:384`). Decision needed: firmware change, or app stays as is.
 - **A6 (Gateway two-copy reset).** Code confirms both copies are cleared before `$2,cleared#` (`gw_prodcfg.c:240-241`). Hardware test still needed.
