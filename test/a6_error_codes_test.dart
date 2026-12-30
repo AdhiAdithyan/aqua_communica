@@ -44,6 +44,21 @@ void main() {
     'pump_running':
         'The pump is running or still stopping. Wait until it has stopped, '
         'then try again.',
+    'already_reissued':
+        'This unit already has a new number. Start Give Life again without the '
+        'old number. Nothing was changed.',
+    'device_in_use': 'A registered or assigned device cannot be deleted. Nothing was changed.',
+    'device_type_mismatch':
+        'This serial number belongs to another device type. Choose the right '
+        'type. Nothing was changed.',
+    'number_allocation_failed': 'No device number could be given. Try again.',
+    'reissue_open':
+        'A new number is already being set up for this device. Finish or reset '
+        'that number first. Nothing was changed.',
+    'transmitter_needs_new_number':
+        'This transmitter has already sent readings, so this unit cannot take '
+        'its number. Clear the new unit, give it a new number with Give Life, '
+        'then replace the transmitter on the site. Nothing was changed.',
   };
 
   for (final c in cases.entries) {
