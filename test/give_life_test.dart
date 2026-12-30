@@ -125,10 +125,14 @@ class _Repo extends FakeAuthRepository {
   }
 
   @override
-  Future<void> deviceReplaced(CreatedDevice identity, String address) {
+  Future<void> deviceReplaced(
+    CreatedDevice identity,
+    String address, {
+    String? oldUnit,
+  }) {
     if (replaceError != null) throw replaceError!;
     replacedAt.add(address);
-    return super.deviceReplaced(identity, address);
+    return super.deviceReplaced(identity, address, oldUnit: oldUnit);
   }
 
   @override

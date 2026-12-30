@@ -188,11 +188,15 @@ class PendingReportStore {
 /// A replacement written to the new device but not yet told to the server
 /// (A-11). One entry per old serial number, so Replace can finish it later.
 class PendingReplace {
-  const PendingReplace(this.address, this.given);
+  const PendingReplace(this.address, this.given, {this.oldUnit});
 
   /// Bluetooth address of the new device that holds the identity.
   final String address;
   final GivenDevice given;
+
+  /// What the user said about the old unit: `cleared` or `released`. Null in a
+  /// record of an older app version.
+  final String? oldUnit;
 }
 
 abstract class PendingReplaceStore {
@@ -212,7 +216,11 @@ class SecurePendingReplaceStore implements PendingReplaceStore {
   @override
   Future<void> put(String oldSerial, PendingReplace p) => _s.write(
     key: '$_prefix$oldSerial',
-    value: jsonEncode({'address': p.address, 'given': p.given.toJson()}),
+    value: jsonEncode({
+      'address': p.address,
+      'given': p.given.toJson(),
+      'old_unit': ?p.oldUnit,
+    }),
   );
 
   @override
@@ -223,6 +231,7 @@ class SecurePendingReplaceStore implements PendingReplaceStore {
     return PendingReplace(
       j['address'] as String,
       GivenDevice.fromJson(j['given'] as Map),
+      oldUnit: j['old_unit'] as String?,
     );
   }
 

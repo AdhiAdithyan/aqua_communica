@@ -169,6 +169,8 @@ class RegisteredDevice {
     this.configureMessage,
     this.canRelease = false,
     this.cleared = false,
+    this.unitHoldsNumber = false,
+    this.canReplace = true,
   });
 
   /// Null for a device that cannot be configured (made before secret codes):
@@ -182,6 +184,14 @@ class RegisteredDevice {
   /// [canRelease]: the server accepts release-device for this unit (it belongs
   /// to a customer or dealer). [cleared]: the server has it as cleared.
   final bool canRelease, cleared;
+
+  /// As far as the server knows a unit still holds this number: a replace must
+  /// say what happened to that unit.
+  final bool unitHoldsNumber;
+
+  /// False for a transmitter that has already sent readings: a new unit counts
+  /// from 1 and its readings would be ignored, so it needs a new number.
+  final bool canReplace;
 
   /// Device-details flags. [assigned]: on a site; [tankLinked]: on a tank.
   /// [canReset] is false when the server would refuse a reset (409).
