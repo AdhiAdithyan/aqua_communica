@@ -11,7 +11,9 @@ Checked: app `main` 15a43a5 (PR #194 merged); server code from `Backend.zip` as 
 | [FIRMWARE.md](FIRMWARE.md)             | Firmware developers | Firmware questions and gaps against the app                       |
 | [COMMAND_MATRIX.md](COMMAND_MATRIX.md) | Everyone            | Every command, code and frame: app, server, firmware side by side |
 
-Each task has an ID, an owner, and a done-when line. IDs stay the same when a task moves between files.
+Each task has an ID, an owner, and a done-when line.
+
+Questions to answer, one file per team: `QUESTIONS_FIRMWARE.md` (8), `QUESTIONS_SERVER.md` (14), `QUESTIONS_PRODUCT_OWNER.md` (4 decisions). IDs stay the same when a task moves between files.
 
 ## Status
 
