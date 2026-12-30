@@ -1,4 +1,3 @@
-import '../core/config.dart';
 import 'models.dart';
 
 /// Screen rules of spec v1.1 section 15, in one place so they are testable.
@@ -20,9 +19,10 @@ class LevelView {
     return since > l.ageS ? since : l.ageS;
   }
 
-  /// Fresh = not older than 600 s and not in a no-data state.
-  bool get fresh =>
-      ageS <= AppConfig.staleAfterS && !_noDataStates.contains(l.state);
+  /// Fresh = the server's state is not a no-data state. The server decides
+  /// from its own state, not from a fixed age: a transmitter may report less
+  /// often than every 10 minutes (server answer 4, 30-12-2026).
+  bool get fresh => !_noDataStates.contains(l.state);
 
   /// Level to display, or null for grey "No data" / sensor fault.
   int? get shownLevel => (sensorFault || !fresh) ? null : l.lvl;

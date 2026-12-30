@@ -118,5 +118,4 @@ class AppConfig {
   );
 
   static const pollInterval = Duration(seconds: 30);
-  static const staleAfterS = 600;
 }
