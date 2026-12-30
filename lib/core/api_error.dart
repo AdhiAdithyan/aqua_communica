@@ -16,6 +16,15 @@ const _codeTexts = <String, String>{
   'ble_signing_disabled':
       'Bluetooth control is not available on this server yet.',
   'receiver_not_on_site': 'This receiver is not on your sites.',
+  // Integration check 30-12-2026 (product decision D3): texts for the codes
+  // production staff see. The server message stays for the other codes.
+  'secret_unreadable':
+      'The record of this device cannot be read. Contact support.',
+  'device_not_cleared':
+      'Clear the unit over Bluetooth first. Nothing was changed.',
+  'bluetooth_names_used_up':
+      'No Bluetooth names are left for this device type. Contact support. '
+      'Nothing was issued.',
 };
 
 /// One error type for the UI. [message] is what the server said, ready to show.

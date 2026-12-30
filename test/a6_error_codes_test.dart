@@ -31,6 +31,13 @@ void main() {
     'ble_signing_disabled':
         'Bluetooth control is not available on this server yet.',
     'receiver_not_on_site': 'This receiver is not on your sites.',
+    'secret_unreadable':
+        'The record of this device cannot be read. Contact support.',
+    'device_not_cleared':
+        'Clear the unit over Bluetooth first. Nothing was changed.',
+    'bluetooth_names_used_up':
+        'No Bluetooth names are left for this device type. Contact support. '
+        'Nothing was issued.',
   };
 
   for (final c in cases.entries) {
