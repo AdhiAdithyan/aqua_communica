@@ -54,17 +54,24 @@ class LevelView {
     return BatteryLevel.ok;
   }
 
-  /// START is disabled at 100 %, on stale data, on a sensor fault, or during
-  /// stop hold.
+  /// The Receiver starts the pump only on a level at most this old, whatever
+  /// the server's state says (a transmitter may report less often).
+  static const startMaxAgeS = 600;
+
+  bool get _tooOldToStart => ageS > startMaxAgeS;
+
+  /// START is disabled at 100 %, on stale data, on a level the Receiver would
+  /// refuse as too old, on a sensor fault, or during stop hold.
   bool get canStart =>
       fresh &&
+      !_tooOldToStart &&
       !sensorFault &&
       l.lvl != 100 &&
       l.pump.phase != PumpPhase.stopping;
 
   String? get startBlockedReason {
     if (sensorFault) return 'Sensor fault – check probes';
-    if (!fresh) return 'No fresh level data';
+    if (!fresh || _tooOldToStart) return 'No fresh level data';
     if (l.lvl == 100) return 'Tank is full';
     if (l.pump.phase == PumpPhase.stopping) {
       return 'Pump is in stop hold, try later';

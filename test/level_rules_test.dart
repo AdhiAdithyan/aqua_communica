@@ -94,6 +94,11 @@ void main() {
       expect(v(state: 'COMM_LOSS').canStart, isFalse);
       expect(v(phase: 'STOPPING').canStart, isFalse);
     });
+    test('disabled on a level the Receiver refuses as too old', () {
+      expect(v(ageS: 600).canStart, isTrue);
+      expect(v(ageS: 601).canStart, isFalse);
+      expect(v(ageS: 601).startBlockedReason, 'No fresh level data');
+    });
   });
 
   test('result texts', () {

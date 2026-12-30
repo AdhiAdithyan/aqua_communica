@@ -40,10 +40,11 @@ Detail per item: [APP.md](APP.md). Server items: [SERVER_PENDING_REPORT.md](SERV
 - Config reply parser covers every reply code in 29-12 `aqua_config.c`.
 - Transfer code-entry step: PR #208 (APP-11, live test open).
 
-## Product decisions not in main
+## Product decisions
 
-- START 600 s age rule: in `APP_PATCH_30-12-2026/1_transfer_code_and_fixes.patch`, excluded from main.
-- Assign-by-serial Bluetooth check removal: `APP_PATCH_30-12-2026/2_assign_by_serial.patch`, excluded from main, pending decision.
+- P3, START 600 s age rule: **accepted 30-12-2026.** START is blocked on a level older than 600 s (`LevelView._tooOldToStart` in `lib/data/level_rules.dart`). "No data" display still uses the server state (D4). Branch `fix/start-age-rule-30-12-2026`.
+- P4, assign-by-serial without Bluetooth check: **rejected 30-12-2026.** Patch 2 is not applied. The Bluetooth confirmation before assignment stays.
+- Source patch folder `APP_PATCH_30-12-2026/` is not on the Desktop any more (checked 30-12-2026). The P3 change was taken from the scratch worktree.
 
 ## Repo state
 
