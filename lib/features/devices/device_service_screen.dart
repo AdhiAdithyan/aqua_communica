@@ -490,7 +490,9 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
         });
         return;
       }
-      if (left != null && left.serialNumber != details.serialNumber) {
+      // A6: "Reset again" only when the check still finds a number held. A
+      // blank check after a Gateway Reset (both copies clear) shows as done.
+      if (left != null) {
         setState(() {
           _leftover = left;
           _cleared = null;
