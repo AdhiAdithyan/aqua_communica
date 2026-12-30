@@ -204,3 +204,18 @@ The app talks to these devices only through the production service 843c5052 (ide
 **Needed.** The server serializers (the zip is enough).
 
 **Done when.** Each write body is listed with its server fields, mismatches are fixed, and APP-8 live tests pass.
+
+---
+
+## APP-11. Customer transfer code-entry step (done in PR #208, live test open)
+
+**Status (30-12-2026): done in code.** Two steps: `POST .../transfer-ownership/request`, then `.../confirm` with the 6-digit code (`lib/features/auth/transfer_code_screen.dart`, `register_screen.dart`, `customers.dart`). Holder keeps login.
+
+**What.** Transfer needed a code (decision 30-12-2026). The app had only the one-call route.
+
+**Options.** Done as the recommended option A (two routes, one-call removed on server).
+
+**Needed.** Live run against a server with the routes (APP-8 setup).
+
+**Done when.** Live transfer: wrong, expired and reused codes refused; holder keeps login; the one-call route returns 404 or 405.
+

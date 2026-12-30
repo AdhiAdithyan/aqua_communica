@@ -35,7 +35,7 @@ Each area lists the test, the expected result, and the blocker.
 ### B. Transfer ownership (decided 30-12-2026)
 - Request, then confirm with OTP. Expected: sites and devices move; holder keeps login; family removed.
 - Wrong code: refused. Expired code: refused. Reused code: refused. Same Idempotency-Key again: no change.
-- Blocker: SERVER-17 (routes not built). App code-entry step (APP-11) not built.
+- Status: server routes and app code-entry (APP-11, PR #208) built. Blocker: live run against server, not done.
 
 ### C. Device registration (production)
 - Give Life: type, Bluetooth scan, read identity, create, write, read back, print label.
@@ -243,7 +243,7 @@ For each: what, an example, options with pros and cons, and who provides it.
 2. Firmware: answer Q1, Q2, Q7; send bench Receivers (3.3).
 3. App: run L3 writes once server is seeded (APP-8, APP-10).
 4. Bench: L4 per area in section 2 order.
-5. Transfer last, after SERVER-17 and APP-11.
+5. Transfer last: live run after server test environment is up.
 
 ---
 
