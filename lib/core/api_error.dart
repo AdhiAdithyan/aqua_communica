@@ -25,6 +25,12 @@ const _codeTexts = <String, String>{
   'bluetooth_names_used_up':
       'No Bluetooth names are left for this device type. Contact support. '
       'Nothing was issued.',
+  'old_unit_not_cleared':
+      'The old unit still holds its number. Clear it over Bluetooth first, '
+      'or confirm that it is out of service. Nothing was changed.',
+  'pump_running':
+      'The pump is running or still stopping. Wait until it has stopped, '
+      'then try again.',
 };
 
 /// One error type for the UI. [message] is what the server said, ready to show.
