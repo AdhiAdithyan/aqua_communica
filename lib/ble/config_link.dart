@@ -190,11 +190,12 @@ class ConfigLink implements ActivationLink {
             final held = await _held(p, device);
             // The check said blank, the set says configured: a factory record
             // that clearing does not remove. Sending again only loops.
+            // A4: the check reads blank, so Reset Device has nothing it can clear
+            // here (its clear is gated on the same check). Stop and report.
             if (held == null) {
               throw const MappingException(
-                'The device holds a record the check cannot read. Clear the '
-                'device (Reset Device), then configure it again. If the clear '
-                'does not work, tell the support team; do not send it again.',
+                'The device holds a record the check cannot read. Do not send '
+                'the details again. Tell the support team.',
               );
             }
             if (!held.matches(identity)) {
@@ -214,9 +215,21 @@ class ConfigLink implements ActivationLink {
               'send them unchanged.',
             );
           case 'store_failed':
-            throw const MappingException(
-              'The device could not store the details. Send again.',
-            );
+            // A2: an unreadable record refuses every set with store_failed. A
+            // check tells the two apart: it stops with the support text
+            // (throws inside _held), a blank record may be sent again, and a
+            // readable record that already matches counts as saved.
+            final held = await _held(p, device);
+            if (held == null) {
+              throw const MappingException(
+                'The device could not store the details. Send again.',
+              );
+            }
+            if (!held.matches(identity)) {
+              throw const MappingException(
+                'This device already has details. Clear it or use Reset Device.',
+              );
+            }
           default:
             throw _unexpected(r);
         }
@@ -244,6 +257,8 @@ class ConfigLink implements ActivationLink {
           return false;
         case 'configured':
           id = _identityOf(r);
+        // A10: only the Gateway and the repeater FR#2 send `mismatch`; the
+        // transmitter and the Receiver never do, so this branch is not used for them.
         case 'mismatch':
           // The reply names no UID or serial: the server's identity is used.
           if (identity == null) throw const DeviceMismatch();
