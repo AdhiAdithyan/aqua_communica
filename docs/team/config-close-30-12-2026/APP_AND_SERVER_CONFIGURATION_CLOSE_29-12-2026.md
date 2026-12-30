@@ -7,7 +7,7 @@ The firmware for the transmitter, repeater FR#1, repeater FR#2, Gateway and Rece
 
 Nothing in this document is for settings. No other mismatches will be added.
 
-Status updated 30-12-2026 against app `main` e0a5793 (PRs #184, #187 and #188 merged). Server items are not verified here: the server copy available to the app team is older than the line numbers below.
+Status updated 30-12-2026 against app `main` eaf91b2 (PRs #184, #187, #188 and #189 merged). Sections 3a and 3b hold the firmware and BLE checks. Server items are not verified here: the server copy available to the app team is older than the line numbers below.
 
 ---
 
@@ -235,6 +235,26 @@ Checked against app `main` e0a5793 and the firmware in `Firmware codes.zip`. Ful
 - **A7 (replace proof), app side.** Confirmed: `deviceReplaced` sends no proof. Server answer content still to confirm.
 - **S9 (`REPLY_TO_FIRMWARE_DEVELOPERS`).** Not in the firmware zip or repo. Not checked.
 - **A12, D1–D6, S1–S3, S8–S11.** Need the current server tree. Not checked.
+
+## 3b. Firmware and app BLE protocol check, 30-12-2026
+
+Checked against app `main` eaf91b2 and the firmware in `Firmware codes.zip` (TX, Receiver, Repeater FR#1, Repeater FR#2, Gateway ESP32, Gateway FR).
+
+Matches (no action):
+- Config service `843c5052`, write `843c3001`, reply `843c3002`: TX, Receiver, FR#2 and Gateway all match `config_frames.dart`.
+- Receiver service `843c86a9`, status `0001` (AQRS, 32 bytes), command `0002`, result `0003` (AQRA, 12 bytes), profile `0004` (64 bytes): match `rx_link.dart`.
+- AQRS byte layout and flag bits: match `rx_frames.dart`.
+- Command codes `0x01`, `0x02`, `0x03`, `0x10`, `0x30`: match `rx_config.dart`, `rx_profile.dart`, `rx_frames.dart`.
+- Profile CRC is zlib CRC-32: matches `rx_profile.dart`.
+- Transmitter company ID `0x2ED0` and Origin24 (24 bytes): match `tx_scanner.dart` and `aqua_kit`.
+
+Scope gaps (firmware has it, app does not use). Owner to confirm whether in scope:
+- TX phone service `843c504d` (signed, TX v8) and FR#2 `843c504d`: no direct TX or FR#2 control in the app.
+- Receiver Wi-Fi write (AQRC `0x11`, char `843c0007`) and OTA (AQRC `0x20`): not in the app.
+- Gateway BLE status `843c1001` (AQGS) and senders `843c1009` (AQGL write, AQGA read): no screen in the app. Needed only if the app should configure Gateway FR senders.
+- Rule: `rx_link` must not connect to a Gateway. The Gateway's BLE status is not AQRS. Current code does not do this.
+
+Firmware open (from section 3a): Gateway reply length (A8) on bench; Gateway two-copy reset (A6) on hardware; clear on blank check (A4 full fix).
 
 ## 4. Decisions needed from you
 
