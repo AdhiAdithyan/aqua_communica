@@ -1,38 +1,131 @@
-# Firmware developers: tasks (30-12-2026)
+# Firmware developers: mismatches, issues and tasks (30-12-2026)
 
-Source: `Firmware codes.zip` (29-12-2026): `RECEIVER`, `TX`, `GATEWAY ESP32`, `GATEWAY FR`, `REPEATER FR1`, `REPEATER FR2`. Matches are in COMMAND_MATRIX.md.
+Source: `Firmware codes.zip` (29-12-2026): `RECEIVER`, `TX`, `GATEWAY ESP32`, `GATEWAY FR`, `REPEATER FR1`, `REPEATER FR2`.
+Each item: what is wrong, where, an example, options with pros and cons, the recommendation, what is needed, and when it is done.
+Command-level evidence is in `COMMAND_MATRIX.md`.
 
-## Matches confirmed
+## Confirmed matching (no action)
 
-- Receiver: status, command, result and profile UUIDs (843c0001 to 843c0004), AQRS 32 B, AQRC 32 B, AQRA 12 B, AQRP 64 B, command codes 0x01, 0x02, 0x03, 0x10, 0x30, result codes 0 to 8, state list of nine. App matches.
-- Config service 843c5052 with 843c3001 and 843c3002: present on Receiver, TX, Gateway, FR2. App matches.
+- Receiver: status, command, result and profile characteristics (843c0001 to 843c0004); frame sizes AQRS 32, AQRC 32, AQRA 12, AQRP 64; command codes 0x01, 0x02, 0x03, 0x10, 0x30; result codes 0 to 8; nine states. The app matches all of them.
+- Configuration service 843c5052 (843c3001 write, 843c3002 reply): present on Receiver, TX, Gateway and FR2. The app matches the frame set.
 
-## Tasks
+---
 
-### FIRMWARE-1. Can a record the check reads blank be cleared? (needed for APP-2)
-- The Receiver answers `$1,already_configured#` but the check then says `$0,not_configured#`. Is it safe to send `$2` clear in that state, and what does the Receiver store?
-- Done when: a written answer, with the firmware file and line that decides it.
+## FIRMWARE-1. Factory record: check, set and clear disagree (critical, needed for APP-2)
 
-### FIRMWARE-2. Gateway reply length (needed for APP-3, A8)
-- Measure the Gateway `$0`/`$1`/`$2` reply length. The app buffer is 162 bytes; the Receiver reply is 159.
-- Done when: the measured length is written in the close document.
+**What.** A Receiver with an old factory record (`factory_present`) gets three different answers for the same state.
 
-### FIRMWARE-3. Interface versions and out-of-scope commands
-- Headers cite interface v0.9 and firmware 1.2.1. Wi-Fi write 0x11 (843c0007) and OTA 0x20 (843c0005, 843c0006) are in the Receiver firmware but not in the app or server.
-- Done when: the team writes which version ships, and marks 0x11 and 0x20 as in scope or out of scope for the app (APP-4).
+**Where.** `RECEIVER/components/aqua_config/src/aqua_config.c`:
+- line 310, check: `$0,not_configured#` when `!rec->configured`.
+- line 348, set: `$1,already_configured#` when `rec->configured || factory_present`.
+- line 429, clear: `$2,not_configured#` when `!rec->configured`.
 
-### FIRMWARE-4. Repeater FR1 phone Bluetooth
-- No `843c` service was found in the FR1 tree.
-- Done when: the team confirms FR1 has no phone service, or sends the UUIDs.
+**Example.** A device with a factory record. The phone runs the check: `not_configured`. The phone sends the set: `already_configured`. The phone sends the clear: `not_configured`, which is refused. Nothing can change the record. The production technician cannot give the device a number.
 
-### FIRMWARE-5. TX advertisement company ID (not re-verified)
-- The app's transmitter scanner reads company ID `0x2ED0` and the Origin24 frame. `0x2ED0` was not found in `TX/hal/hal_ble_adv.c` during this check.
-- Done when: the team names the file that sets `0x2ED0`, and confirms the Origin24 layout the app reads.
+**Options.**
+- A. Check reports `already_configured` when `factory_present` is set, so all three agree. Pros: fixes the cause; the app needs no logic change. Cons: firmware release; field devices need the update.
+- B. Clear (`$2`) also removes a factory record. Pros: the technician can recover on the spot. Cons: a clear of a record the check calls blank can remove the wrong data.
 
-### FIRMWARE-6. Phone services for TX, FR2, Gateway (follows APP-5)
-- Frame lists are in the headers (`hal_ble_periph.h`, `gw_ble.h`). The app has none of them.
-- Done when: the team confirms the frame lists are final, so APP-5 can start.
+**Recommendation.** A. B only with a written decision and a bench test.
 
-### FIRMWARE-7. Receiver key provisioning (follows SERVER-5)
-- Write how the 32-byte app key is loaded into the Receiver, and how a replacement key would be rolled out.
-- Done when: the procedure is in the firmware docs. No key values in the docs.
+**Needed.** Written answer: what the factory record is, and whether clearing it is safe.
+
+**Done when.** On a bench Receiver with a factory record, check, set and clear give one consistent answer, and the app shows the right text (APP-2).
+
+---
+
+## FIRMWARE-2. Gateway reply length (needed for APP-3, A8)
+
+**What.** The app reads configuration replies with a 162-byte buffer (`configReplyMtu`). The Receiver reply is 159 bytes. The Gateway reply length has not been measured.
+
+**Example.** A Gateway reply of 170 bytes would be cut by the app, and the set would fail at its last step with no clear error.
+
+**Options.** Measure and record the length. Pros: quick. Cons: none. Or reduce the reply. Pros: smaller. Cons: firmware change and retest.
+
+**Needed.** Measurement on the bench with a Gateway.
+
+**Done when.** The measured Gateway reply length is written in the close document, and is 162 bytes or less. If not, the app buffer is raised (APP-3).
+
+---
+
+## FIRMWARE-3. Interface versions and out-of-scope commands
+
+**What.** The Receiver headers cite interface v0.9 and firmware 1.2.1 in different places. Two commands are in the firmware but not in the app or server: Wi-Fi write `0x11` (characteristic 843c0007, 64-byte frame) and OTA enter `0x20` (843c0005 write, 843c0006 status). The server never signs `0x20` by design.
+
+**Example.** A reader sees `0x11` in `aqua_mgmt.h`, assumes the app supports it, and builds a test that fails.
+
+**Options.**
+- A. Mark `0x11` and `0x20` as firmware-only in the interface document. Pros: no code change. Cons: the app team must still decide (APP-4).
+- B. Remove the commands from firmware. Pros: smaller firmware. Cons: a firmware change and a new release.
+
+**Recommendation.** A.
+
+**Needed.** Which version ships. Scope decision from the product owner (APP-4).
+
+**Done when.** The interface document names one version and marks `0x11` and `0x20` as in or out of scope.
+
+---
+
+## FIRMWARE-4. Repeater FR1 phone Bluetooth
+
+**What.** No `843c` service or characteristic was found in the FR1 tree. The FR1 may have no phone service, or it may use a different base.
+
+**Example.** The app is asked to configure FR1 from the phone. Nothing in the firmware answers.
+
+**Options.** Confirm no phone service (no work). Pros: clear. Cons: none. Or add a service (large work).
+
+**Needed.** Confirmation from the FR1 owner.
+
+**Done when.** The team states in writing that FR1 has no phone service, or sends its UUIDs and frame list.
+
+---
+
+## FIRMWARE-5. TX advertisement company ID (not verified)
+
+**What.** The app's transmitter scanner reads company ID `0x2ED0` and an Origin24 frame from the advertisement. `0x2ED0` was not found in `TX/hal/hal_ble_adv.c` during the integration check.
+
+**Example.** If the TX advertises under another company ID, the app's scanner ignores it and the transmitter never appears in Nearby.
+
+**Options.** Name the file that sets `0x2ED0` and confirm the Origin24 layout. Pros: verifies the app. Cons: needs a firmware reader.
+
+**Done when.** The team names the file and confirms the layout, with a bench scan that the app shows the transmitter.
+
+---
+
+## FIRMWARE-6. Phone services for TX, FR2 and Gateway (follows APP-5)
+
+**What.** The headers define phone services the app does not use:
+- TX and FR2: 843c504d, with status (843c2001, AQXS 32), command (843c2002, AQXC 32 / AQXP 72 / AQXL 106), result (843c2003, AQXA 12), config (843c2004, AQPT 36 plus AQGA 96).
+- Gateway: 843c1001 (AQGS 32), 843c1007 (AQGW 178 write, AQGI 64 read), 843c1009 (AQGL 106 write, AQGA 96 read).
+
+**Example.** Gateway settings are a 178-byte write on 843c1007. The app has no code to build or sign it.
+
+**Options.** Keep these as firmware-only until APP-5 is decided. Pros: no change. Cons: none for now.
+
+**Needed.** Confirm the frame lists in the headers are final.
+
+**Done when.** The team confirms the lists, so APP-5 can start if the product owner asks for it.
+
+---
+
+## FIRMWARE-7. Receiver key provisioning (follows SERVER-5)
+
+**What.** The Receiver holds a 32-byte app key. The server holds the same key as `BLE_APP_KEY_HEX`. No doc says how the key is loaded or how a replacement is rolled out.
+
+**Example.** A Receiver is replaced in the field with one loaded with a different key. Every signed command from the server fails with `BAD_AUTH` (result 4).
+
+**Options.** Write the provisioning and rollout procedure. Pros: repeatable. Cons: work for the firmware team.
+
+**Warning.** Do not write the key value in any doc.
+
+**Done when.** The procedure is in the firmware docs, with the key referred to by name only.
+
+---
+
+## FIRMWARE-8. Firmware review document wording (S9, document fix)
+
+**What.** The firmware interface document wording was reported as unclear in the configuration close. The close document lists it as S9 and it is still open.
+
+**Example.** A reader cannot tell whether `$0,mismatch#` is sent by TX or only by Gateway and FR2.
+
+**Done when.** The wording names each device for each reply, as in COMMAND_MATRIX C-4.

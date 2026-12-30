@@ -1,49 +1,176 @@
-# App developers: tasks (30-12-2026)
+# App developers: mismatches, issues and tasks (30-12-2026)
 
-Repo: `lib/`, `test/`, `integration_test/`. Checked against `main` 15a43a5. Evidence and the command list are in COMMAND_MATRIX.md.
+Repo: `lib/`, `test/`, `integration_test/`. Checked against `main` a45880b.
+Each item: what is wrong, where, an example, the options with pros and cons, the recommendation, what is needed, and when it is done.
+Evidence for the Bluetooth and HTTP command rows is in `COMMAND_MATRIX.md`.
 
-## Test results on main
+## Current test results
 
-- `flutter test`: 498 passed, 8 skipped, 0 failed (30-12-2026).
-- `flutter test test/live_server_test.dart` against the local server (see README): 6 passed, 2 skipped without `LIVE_PUMP`. With `LIVE_PUMP=true`: 7 passed, 1 failed (`pump command: accepted with a command id, then a status`), failing with `409 receiver_offline` because no Receiver is online on the test server.
+- `flutter test`: 498 passed, 8 skipped, 0 failed.
+- `flutter test test/live_server_test.dart` against a local server with a seeded parent_user: 6 passed, 2 skipped (pump tests need `LIVE_PUMP=true`). With `LIVE_PUMP=true`: 7 passed, 1 failed, `pump command: accepted with a command id, then a status`, with `409 receiver_offline` because no Receiver is online on that server. This is expected, not an app bug.
 
-## Tasks
+---
 
-### APP-1. Server error codes without app text (low)
-- Codes with no app text in `lib/`: `secret_unreadable`, `device_not_cleared`, `bluetooth_names_used_up`, `already_reissued`, `device_in_use`. The server sends a `message` for each. Check that the app shows it when a code has no text.
-- Done when: each code above shows a clear message in the app (own text or the server message), with a unit test per code.
+## APP-1. Server error codes with no app text (low)
 
-### APP-2. Clear a record the check reads blank (A4 full fix) (open)
-- Problem: the Receiver answers `$1,already_configured#`, then `$0,not_configured#`. The app cannot clear it.
-- Needs: FIRMWARE-1 answer and written go-ahead. Do not change the clear gate before that.
-- Done when: the firmware answer is recorded in `config-close-30-12-2026/APP_OPEN_ITEMS_30-12-2026.md`, and the change has a unit test for the blank-read case.
+**What.** The app has its own text for pump and Bluetooth codes (`lib/core/api_error.dart`, `_codeTexts`). Five codes from the server have none: `secret_unreadable`, `device_not_cleared`, `bluetooth_names_used_up`, `already_reissued`, `device_in_use`.
 
-### APP-3. Bench checks still to run (open, needs hardware)
-- A6: "Reset again" after a Gateway reset (only shown when still held).
-- A7: replace proof comes from `device-details`, not the replace answer.
-- A8: reply buffer 162 (`configReplyMtu`) covers the Receiver reply of 159 bytes. Measure the Gateway reply too.
-- Done when: each check has a bench result in the close document.
+**Where.** `lib/core/api_error.dart`. Behaviour when a code has no text: the server `message` is shown.
 
-### APP-4. Decide Wi-Fi write (0x11) scope (decision)
-- Firmware has AQRC 0x11 on 843c0007 (64-byte write). The app and server do not send it.
-- Done when: the owner writes yes or no. If yes, a new task is written with the frame layout from firmware `aqua_mgmt.h`.
+**Example.** `secret_unreadable` (409): the server message is shown as is. If the server message is written for staff, a customer reads it too.
 
-### APP-5. Decide TX, FR2 and Gateway phone Bluetooth scope (decision)
-- Firmware has phone services on TX and FR2 (843c504d) and on Gateway (843c1001, 843c1007, 843c1009). The app has none.
-- Done when: the owner writes yes or no per device. If yes, each service gets a task with its frame list (COMMAND_MATRIX G-1, G-2).
+**Options.**
+- A. Keep the server message. Pros: no app change, server team controls wording. Cons: English server text may not fit the user; no translation.
+- B. Add app text for each code. Pros: consistent wording, can be translated. Cons: two places to change when the server changes a code.
 
-### APP-6. Live pump test on a test Receiver (open)
-- Run `flutter test test/live_server_test.dart` with `LIVE_PUMP=true` against a test server with a Receiver online (SERVER-10).
-- Done when: the pump command test passes and the status poll reaches a final state.
+**Recommendation.** B for `device_not_cleared` and `secret_unreadable` (production staff see these). A is fine for the rest.
 
-### APP-7. Live test for replace, release, reset (open)
-- The app calls `replace-device/`, `release-device/`, `reset-device/`, `recreate-device/`. The live tests do not cover them.
-- Done when: a live test per endpoint passes on the test server, covering the `cleared` and `old_unit` cases.
+**Needed.** Text approved by the product owner.
 
-### APP-8. Live test for staff customer write calls (open)
-- Writes in `docs/STAFF_CUSTOMERS_API.md` (sites, devices, settings, users, transfer-ownership) are not verified against a live server.
-- Done when: the live tests cover each write call and pass on the test server.
+**Done when.** Each of the five codes shows agreed text, with one unit test per code in `test/`.
 
-### APP-9. Remove dead mismatch branch (A10, cleanup)
-- `config_link.dart` `mismatch` is only sent by Gateway and FR2. Check the comment at line 260 still matches firmware.
-- Done when: comment matches firmware, no behaviour change, tests unchanged.
+---
+
+## APP-2. A4: the Receiver cannot be cleared when its check says blank (open, critical for production)
+
+**What.** The check and the set/clear commands read different parts of the Receiver record. A Receiver with an old factory record gets a check answer of "not configured", a set answer of "already configured", and no clear is allowed. The app is stuck.
+
+**Where.** Firmware `components/aqua_config/src/aqua_config.c`:
+- line 310: check. Replies `$0,not_configured#` when `!rec->configured`.
+- line 348: set. Replies `$1,already_configured#` when `rec->configured || factory_present`.
+- line 429: clear. Replies `$2,not_configured#` when `!rec->configured`.
+
+App: `lib/ble/config_link.dart`, `readIdentity` (around line 127) and `_held` (around line 450).
+
+**Example.**
+1. Production runs `apk/create-device/`, then sets the identity over Bluetooth.
+2. The Receiver answers `$1,already_configured#` (factory record present).
+3. The app runs the check: `$0,not_configured#`, so `_held` returns null ("blank").
+4. The app shows the "already configured" text, and offers no way to clear. Clear would also answer `$2,not_configured#`.
+5. The device cannot be given a number. Each new `apk/create-device/` uses up one serial number.
+
+**Options.**
+- A. Firmware: make the check report `already_configured` when `factory_present` is set, so the app sees the real state. Pros: fixes the cause, no app logic change. Cons: firmware release and bench test; devices in the field need the new firmware.
+- B. Firmware: let clear (`$2`) remove a factory record. Pros: the app can recover on the spot. Cons: clear would remove a record that the check reads as blank, and a wrong-record clear is possible.
+- C. App: send `$2` clear without the check gate when set says `already_configured`. Pros: no firmware change. Cons: the app would clear a record it cannot read; the firmware clear gate at line 429 still refuses it, so this does nothing unless B is also done.
+
+**Recommendation.** A now, because it is correct and blocks nothing else. B only with a written decision from the firmware owner. Do not do C alone.
+
+**Needed.** FIRMWARE-1 answer. Owner decision between A and B.
+
+**Done when.** A bench Receiver with a factory record shows one consistent state on check, set and clear, and the app shows the right text for it. A unit test covers `_held` for the factory case.
+
+---
+
+## APP-3. Bench checks not yet run (open, needs hardware)
+
+Each check needs a physical device. Record the result in `docs/team/config-close-30-12-2026/APP_OPEN_ITEMS_30-12-2026.md`.
+
+### A6: "Reset again" after a Gateway reset
+- **What.** After a Gateway reset the app re-checks the device. If the check still finds a number held, the app shows "Reset again".
+- **Where.** `lib/features/devices/device_service_screen.dart`, around line 493 (`if (left != null)`).
+- **Example.** Gateway reset succeeds; the re-check throws `DeviceMismatch`; the screen must not offer "Reset again".
+- **Options.** Keep the current check. Pros: already coded. Cons: only a bench run proves it.
+- **Done when.** Bench run: reset with a number still held shows "Reset again"; reset with no number held does not.
+
+### A7: replace proof comes from `device-details`
+- **What.** Replace must take its proof from `apk/device-details/`, not from the replace answer.
+- **Where.** `lib/data/auth_repository.dart`, `deviceReplaced`, which sends no proof.
+- **Done when.** Bench run of a replace shows the server accepts the request with the proof from `device-details`.
+
+### A8: reply buffer size
+- **What.** `configReplyMtu = 162` (`lib/ble/config_link.dart:14`). The Receiver reply is 159 bytes. Gateway reply length is not measured.
+- **Example.** If the agreed MTU is smaller than 162, the app refuses to read the reply (`config_link.dart:18`), so the set fails at the last step.
+- **Options.** Keep 162 and measure. Pros: no change. Cons: Gateway may be longer.
+- **Needed.** FIRMWARE-2 measured length.
+- **Done when.** Measured Gateway reply length is recorded and fits in 162.
+
+---
+
+## APP-4. Wi-Fi write (0x11) scope (decision)
+
+**What.** Receiver firmware has a Wi-Fi write: `AM_CMD_WIFI_WRITE = 0x11`, characteristic 843c0007, 64-byte frame. The app and the server do not send it.
+
+**Example.** A site needs its Receiver on a Wi-Fi network. Today the only way is a separate tool; the app cannot do it.
+
+**Options.**
+- A. Out of scope. Pros: no app work; the firmware doc marks it as out of scope. Cons: Wi-Fi setup stays outside the app.
+- B. In scope. Pros: one tool for production and staff. Cons: a new signed frame on the server (the server would sign it like AQRC), new screen, new tests, and a password entry the app must handle safely.
+
+**Recommendation.** A unless the product owner asks for B. If B, write the frame layout from `aqua_mgmt.h` first.
+
+**Needed.** Product owner decision. FIRMWARE-3 for the frame.
+
+**Done when.** The decision is written in the close document. If B, a task with frame layout is opened.
+
+---
+
+## APP-5. TX, FR2 and Gateway Bluetooth (decision)
+
+**What.** The firmware has phone Bluetooth services the app does not use:
+- TX and FR2: service 843c504d (status 843c2001, command 843c2002, result 843c2003, config 843c2004).
+- Gateway: 843c1001 (status), 843c1007 (settings), 843c1009 (senders).
+
+The app talks to these devices only through the production service 843c5052 (identity). Pump control over Bluetooth is for Receivers only.
+
+**Example.** Gateway settings: the Gateway firmware accepts a 178-byte settings write on 843c1007 (AQGW). The app has no code to send it, so staff must use another tool.
+
+**Options.**
+- A. Keep as is. Pros: no work. Cons: Gateway and TX settings cannot be changed from the app.
+- B. Add a screen per device. Pros: one tool. Cons: significant work and new signed frames. The Gateway settings frame is 178 bytes (AQGW).
+
+**Recommendation.** A for now. B only for the Gateway if the business needs it; write it as a separate task first.
+
+**Needed.** Product owner decision. FIRMWARE-6 for the frame lists.
+
+**Done when.** The decision is written per device.
+
+---
+
+## APP-6. Live pump test on a test Receiver (open)
+
+**What.** The pump test (`LIVE_PUMP=true`) fails on a test server without a Receiver: `409 receiver_offline`. The server requires a fresh Receiver status before it queues a command.
+
+**Example.** `POST /api/v1/devices/{uid}/commands` returns `409 receiver_offline` with message "Use Bluetooth next to the Receiver."
+
+**Options.** Run the test on a test server with a Receiver online. Pros: real end-to-end. Cons: needs hardware and a test server.
+
+**Needed.** SERVER-10 test Receiver.
+
+**Done when.** The pump test passes: command accepted, then status poll reaches a final state.
+
+---
+
+## APP-7. Live tests for replace, release and reset (open)
+
+**What.** The app calls `replace-device/`, `release-device/`, `reset-device/` and `recreate-device/`. The live test file does not cover them. The routes exist on the server (checked in the route files); the app has not run against them.
+
+**Example.** `release-device/` with `cleared: true` after a clear reply, and with `old_unit: "released"` for a dead unit. Both must return 200 on the test server.
+
+**Options.** Add live tests. Pros: catches contract drift. Cons: needs a test device with a known state for each case.
+
+**Done when.** One live test per endpoint and per `cleared` / `old_unit` case passes on the test server.
+
+---
+
+## APP-8. Live tests for staff customer write calls (open)
+
+**What.** Write calls in `docs/STAFF_CUSTOMERS_API.md` (sites, devices, settings, users, transfer-ownership) are not verified against a live server. Reads are verified.
+
+**Example.** `PUT /api/v1/sites/{id}/settings` with an invalid value: the app must show the server's field error, not a generic one.
+
+**Done when.** Live tests cover each write call, including one validation error, and pass on the test server.
+
+---
+
+## APP-9. Mismatch branch cleanup (A10, cleanup)
+
+**What.** The app handles a `mismatch` reply, but only the Gateway and FR2 send it (`config_link.dart` around line 260).
+
+**Example.** A TX sends `$0,mismatch#` if the firmware changes. The app would show the generic "unexpected reply" text.
+
+**Options.** Keep the branch and note its source. Pros: safe if firmware changes. Cons: dead code for TX and Receiver. Remove it. Pros: less code. Cons: must be restored if firmware adds it.
+
+**Recommendation.** Keep, with the comment updated to say which devices send it.
+
+**Done when.** The comment matches the firmware; behaviour and tests are unchanged.
