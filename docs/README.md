@@ -12,6 +12,8 @@ Documents for the AQUA COMMUNICA mobile app (Flutter, Android and iOS). They des
 | [CODE_TREE.md](CODE_TREE.md)                                                                   | Developers               | Source layout, what each file does, how the layers connect                            |
 | [API.md](API.md)                                                                               | Developers, server team  | Every server call the app makes, with request and response shapes                     |
 | [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md)                                               | Server team              | Contract for the customers API that the server still has to build                     |
+| [ROLE_TEST_RESULTS_30-12-2026.md](ROLE_TEST_RESULTS_30-12-2026.md) | Developers, test | Role test results, main 0a3c381 |
+| [EMULATOR_TEST_RESULTS_30-12-2026_main_1f56cd5.md](EMULATOR_TEST_RESULTS_30-12-2026_main_1f56cd5.md) | Developers, test | Android emulator results, main 1f56cd5 (demo) |
 | [TESTING.md](TESTING.md)                                                                       | Developers, test         | Automated tests, demo accounts, manual test checklist                                 |
 | [BUILD_AND_RELEASE.md](BUILD_AND_RELEASE.md)                                                   | Developers               | Flavors, build commands, settings, release steps                                      |
 | [user-guides/](user-guides/)                                                                   | End users, support       | How each kind of user works with the app                                              |
