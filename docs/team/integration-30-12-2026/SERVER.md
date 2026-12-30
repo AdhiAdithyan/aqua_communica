@@ -11,16 +11,16 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 
 ## Status of the configuration items (from the close document)
 
-| Item | Status now | Detail |
-|---|---|---|
-| S1 replace checks old unit | Done in code | `production/device.py` replace returns 409 `old_unit_not_cleared` |
-| S4 unreadable secret | Done in code | `_unreadable()` (line 35 to 42) returns 409 `secret_unreadable` |
-| S2 release trusts `cleared` | Answered (answer 3, option B); test not run | SERVER-12 |
-| S3 reset on never-cleared unit | Open decision | SERVER-11 |
-| S5 wrong `enc_uid` | Open confirm | SERVER-13 |
-| S6 name reuse after 9999 | Open confirm | SERVER-9 |
-| S10 registration, recreate, replace review | Open | SERVER-14 |
-| S11 I13, I14, I19 | Open (answer 9) | SERVER-4 |
+| Item                                       | Status now                                  | Detail                                                            |
+| ------------------------------------------ | ------------------------------------------- | ----------------------------------------------------------------- |
+| S1 replace checks old unit                 | Done in code                                | `production/device.py` replace returns 409 `old_unit_not_cleared` |
+| S4 unreadable secret                       | Done in code                                | `_unreadable()` (line 35 to 42) returns 409 `secret_unreadable`   |
+| S2 release trusts `cleared`                | Answered (answer 3, option B); test not run | SERVER-12                                                         |
+| S3 reset on never-cleared unit             | Open decision                               | SERVER-11                                                         |
+| S5 wrong `enc_uid`                         | Open confirm                                | SERVER-13                                                         |
+| S6 name reuse after 9999                   | Open confirm                                | SERVER-9                                                          |
+| S10 registration, recreate, replace review | Open                                        | SERVER-14                                                         |
+| S11 I13, I14, I19                          | Open (answer 9)                             | SERVER-4                                                          |
 
 ---
 
