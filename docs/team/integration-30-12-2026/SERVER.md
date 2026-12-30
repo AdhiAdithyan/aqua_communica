@@ -269,6 +269,8 @@ Updated 30-12-2026 from `SERVER_ANSWERS_INTEGRATION_30-12-2026.md`, checked agai
 
 ## SERVER-17. Customer transfer needs an OTP step (decided 30-12-2026, critical)
 
+**Status (30-12-2026): server routes built; app done (PR #208).** `Backend.zip` (12:18) has `transfer-ownership/request` and `/confirm` (`TransferConfirmView`: holder keeps login and session; `confirm_transfer_keeping_holder`). One-call route is gone from `data_api/urls.py`. Not live-tested. Open: live check of 404/405 on the one-call route; server team answer on keeping the apk and web OTP routes.
+
 **What.** Product decision: every customer account transfer needs an OTP sent to the account holder. Today the one-call route `POST /api/v1/customers/{id}/transfer-ownership` (`customer_views.py`, `ownership.transfer_now`) completes with no code. A parent_user session alone is enough.
 
 **Why it matters.** Anyone who holds a session can move all sites, devices and family away without a second check. The OTP flow on the apk and web routes exists, but it deletes the holder's login, which the one-call semantics must not do.

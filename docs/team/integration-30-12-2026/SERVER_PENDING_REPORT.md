@@ -7,19 +7,21 @@ The app cannot be finished until items 1 to 5 are done. Items 6 to 9 are needed 
 
 ## Summary table
 
-| #   | Item                               | Ref            | Priority        | Blocks                                      |
-| --- | ---------------------------------- | -------------- | --------------- | ------------------------------------------- |
-| 1   | Customer transfer OTP routes       | SERVER-17      | Critical        | Transfer in the app                         |
-| 2   | BLE key fingerprint match          | Q1, SERVER-5   | Critical        | Bluetooth commands in production            |
-| 3   | Repo visibility and history check  | Q13, SERVER-16 | High (security) | Nothing in the app; must be done now        |
-| 4   | Commit the server tree             | Q13, SERVER-6  | High            | Re-check of app against current server      |
-| 5   | Test Receiver on the bench         | Q12, SERVER-10 | High            | Live pump test (APP-6), live writes (APP-8) |
-| 6   | Wording for I13, I14, I19          | Q3, SERVER-4   | Medium          | Config rule texts in the app                |
-| 7   | Release test with `cleared`        | Q7, SERVER-12  | Medium          | Release path confidence                     |
-| 8   | Document `device-delete/`          | Q10, SERVER-7  | Low             | Docs only                                   |
-| 9   | Rebuild source zip without secrets | SERVER-3       | Medium          | Future zips                                 |
+| #   | Item                                                                           | Ref            | Priority              | Blocks                                      |
+| --- | ------------------------------------------------------------------------------ | -------------- | --------------------- | ------------------------------------------- |
+| 1   | Customer transfer OTP routes: built in zip; app done (PR #208); live test open | SERVER-17      | Done (live test open) | Transfer live test                          |
+| 2   | BLE key fingerprint match                                                      | Q1, SERVER-5   | Critical              | Bluetooth commands in production            |
+| 3   | Repo visibility and history check                                              | Q13, SERVER-16 | High (security)       | Nothing in the app; must be done now        |
+| 4   | Commit the server tree                                                         | Q13, SERVER-6  | High                  | Re-check of app against current server      |
+| 5   | Test Receiver on the bench                                                     | Q12, SERVER-10 | High                  | Live pump test (APP-6), live writes (APP-8) |
+| 6   | Wording for I13, I14, I19                                                      | Q3, SERVER-4   | Medium                | Config rule texts in the app                |
+| 7   | Release test with `cleared`                                                    | Q7, SERVER-12  | Medium                | Release path confidence                     |
+| 8   | Document `device-delete/`                                                      | Q10, SERVER-7  | Low                   | Docs only                                   |
+| 9   | Rebuild source zip without secrets                                             | SERVER-3       | Medium                | Future zips                                 |
 
 ## 1. Customer transfer OTP routes (SERVER-17, critical)
+
+**Status (30-12-2026): done in code.** Server routes are in `Backend.zip` (12:18). App transfer fix merged in PR #208. Live test still open.
 
 **What.** Product decided every customer transfer needs an OTP to the account holder. Today the one-call route `POST /api/v1/customers/{id}/transfer-ownership` completes with no code.
 
@@ -168,4 +170,4 @@ The app cannot be finished until items 1 to 5 are done. Items 6 to 9 are needed 
 - APP-6 live pump: needs item 5.
 - APP-8 live writes: needs item 5 and staff test account.
 - APP-10 customer write bodies: field check done; live run needs items 4 and 5.
-- APP-11 transfer code-entry step: needs item 1. Not yet written in `APP.md`.
+- APP-11 transfer code-entry step: done in PR #208. Live test open.
