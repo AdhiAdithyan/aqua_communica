@@ -346,14 +346,48 @@ abstract class StaffApi {
   });
   Future<void> removeUser(String customerId, int userId);
 
-  /// Moves every site with its devices and settings from [customerId] to a
-  /// new account for [owner]; the server emails them the username and
-  /// password. [idempotencyKey]: reused when the same transfer is sent again.
-  Future<void> transferOwnership(
+  /// Step 1 of a transfer: asks the server to move every site with its devices
+  /// and settings from [customerId] to a new account for [owner]. Nothing
+  /// moves yet; the server emails a code to the account holder.
+  /// [idempotencyKey]: reused when the same details are sent again, so a lost
+  /// answer sends no second code.
+  Future<TransferRequest> requestTransfer(
     String customerId,
     CustomerRegistration owner, {
     required String idempotencyKey,
   });
+
+  /// Step 2: the [code] from the email moves the sites; the server emails the
+  /// new owner the username and password. [idempotencyKey]: reused when the
+  /// code of the same request is sent again.
+  Future<void> confirmTransfer(
+    String customerId,
+    int transferId,
+    String code, {
+    required String idempotencyKey,
+  });
+}
+
+/// The server's answer to step 1 of a transfer.
+class TransferRequest {
+  const TransferRequest({
+    required this.id,
+    required this.sentTo,
+    this.completed = false,
+  });
+  final int id;
+
+  /// The masked email address the code was sent to.
+  final String sentTo;
+
+  /// This request was already confirmed earlier (its answer was lost).
+  final bool completed;
+
+  factory TransferRequest.fromJson(Map j) => TransferRequest(
+    id: (j['transfer_id'] as num).toInt(),
+    sentTo: '${j['otp_sent_to'] ?? 'your email address'}',
+    completed: j['status'] == 'completed',
+  );
 }
 
 class HttpStaffApi implements StaffApi {
@@ -519,14 +553,29 @@ class HttpStaffApi implements StaffApi {
   );
 
   @override
-  Future<void> transferOwnership(
+  Future<TransferRequest> requestTransfer(
     String customerId,
     CustomerRegistration owner, {
     required String idempotencyKey,
   }) => _call(
     () => _dio.post(
-      '$_p/customers/${Uri.encodeComponent(customerId)}/transfer-ownership',
+      '$_p/customers/${Uri.encodeComponent(customerId)}/transfer-ownership/request',
       data: owner.toJson(),
+      options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+    ),
+    (d) => TransferRequest.fromJson(d as Map),
+  );
+
+  @override
+  Future<void> confirmTransfer(
+    String customerId,
+    int transferId,
+    String code, {
+    required String idempotencyKey,
+  }) => _call(
+    () => _dio.post(
+      '$_p/customers/${Uri.encodeComponent(customerId)}/transfer-ownership/confirm',
+      data: {'transfer_id': transferId, 'otp': code},
       options: Options(headers: {'Idempotency-Key': idempotencyKey}),
     ),
     (_) {},
@@ -671,7 +720,14 @@ class FakeStaffApi implements StaffApi {
   final Duration delay;
   final CustomerRegistration? Function()? registration;
   final Future<void> Function(CustomerRegistration owner)? onNewOwner;
-  final _transfers = <String>{};
+
+  /// The code every demo transfer accepts.
+  static const demoTransferCode = '123456';
+
+  /// Transfers by id: who, to whom, and the request's key.
+  final _transfers =
+      <int, ({String customerId, CustomerRegistration owner, String key})>{};
+  final _transferred = <int>{};
   late final List<_FakeCustomer> _data;
   int _nextSite = 5, _nextUser = 100, _nextUid = 0x60000001;
 
@@ -1094,36 +1150,89 @@ class FakeStaffApi implements StaffApi {
   }
 
   @override
-  Future<void> transferOwnership(
+  Future<TransferRequest> requestTransfer(
     String customerId,
     CustomerRegistration owner, {
     required String idempotencyKey,
   }) async {
     await _wait();
-    if (!_transfers.add(idempotencyKey)) return; // already done
+    final old = _find(customerId);
+    TransferRequest answer(int id) => TransferRequest(
+      id: id,
+      sentTo: old.email,
+      completed: _transferred.contains(id),
+    );
+    for (final t in _transfers.entries) {
+      if (t.value.key == idempotencyKey) return answer(t.key);
+    }
+    if (old.sites.isEmpty) {
+      throw ApiError('There are no sites to transfer.', status: 400);
+    }
+    _checkNewOwner(owner);
+    // A new request cancels an open one.
+    _transfers.removeWhere(
+      (id, t) => t.customerId == customerId && !_transferred.contains(id),
+    );
+    final id = ++_lastTransfer;
+    _transfers[id] = (
+      customerId: customerId,
+      owner: owner,
+      key: idempotencyKey,
+    );
+    return answer(id);
+  }
+
+  int _lastTransfer = 0;
+
+  void _checkNewOwner(CustomerRegistration owner) {
+    final e = owner.email.trim().toLowerCase();
+    if (_data.any((x) => x.users.any((u) => u.email.toLowerCase() == e))) {
+      throw ApiError(
+        'A user with this email already exists.',
+        status: 400,
+        fieldErrors: {
+          'email': ['A user with this email already exists.'],
+        },
+      );
+    }
+  }
+
+  @override
+  Future<void> confirmTransfer(
+    String customerId,
+    int transferId,
+    String code, {
+    required String idempotencyKey,
+  }) async {
+    await _wait();
+    final t = _transfers[transferId];
+    if (t == null || t.customerId != customerId) {
+      throw ApiError(
+        'This ownership transfer is no longer pending.',
+        status: 409,
+        code: 'transfer_not_pending',
+      );
+    }
+    if (_transferred.contains(transferId)) return; // already done
+    if (code != demoTransferCode) {
+      throw ApiError(
+        'The code is not correct.',
+        status: 400,
+        code: 'invalid_otp',
+      );
+    }
+    _checkNewOwner(t.owner);
+    final old = _find(customerId);
+    _transferred.add(transferId);
     try {
-      final old = _find(customerId);
-      if (old.sites.isEmpty) {
-        throw ApiError('There are no sites to transfer.', status: 400);
-      }
-      final e = owner.email.trim().toLowerCase();
-      if (_data.any((x) => x.users.any((u) => u.email.toLowerCase() == e))) {
-        throw ApiError(
-          'A user with this email already exists.',
-          status: 400,
-          fieldErrors: {
-            'email': ['A user with this email already exists.'],
-          },
-        );
-      }
-      await onNewOwner?.call(owner);
-      _add(owner, old.sites);
-      old.sites.clear();
-      old.users.removeWhere((u) => u.role == UserRole.childUser);
+      await onNewOwner?.call(t.owner);
     } catch (_) {
-      _transfers.remove(idempotencyKey);
+      _transferred.remove(transferId);
       rethrow;
     }
+    _add(t.owner, old.sites);
+    old.sites.clear();
+    old.users.removeWhere((u) => u.role == UserRole.childUser);
   }
 }
 

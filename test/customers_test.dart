@@ -141,14 +141,33 @@ void main() {
         InterceptorsWrapper(
           onRequest: (o, h) {
             sent = o;
-            h.resolve(Response(requestOptions: o, statusCode: 204));
+            h.resolve(
+              Response(
+                requestOptions: o,
+                statusCode: o.path.endsWith('/request') ? 202 : 200,
+                data: {
+                  'transfer_id': 7,
+                  'status': o.path.endsWith('/request')
+                      ? 'pending'
+                      : 'completed',
+                  'otp_sent_to': 'a***@x.in',
+                },
+              ),
+            );
           },
         ),
       );
-    await HttpStaffApi(dio)
-        .transferOwnership('C1', newOwner, idempotencyKey: 'k1');
+    final api = HttpStaffApi(dio);
+    await api.confirmTransfer('C1', 7, '012345', idempotencyKey: 'k2');
     expect(sent.method, 'POST');
-    expect(sent.path, endsWith('/customers/C1/transfer-ownership'));
+    expect(sent.path, endsWith('/customers/C1/transfer-ownership/confirm'));
+    expect(sent.headers['Idempotency-Key'], 'k2');
+    expect(sent.data, {'transfer_id': 7, 'otp': '012345'});
+
+    final r = await api.requestTransfer('C1', newOwner, idempotencyKey: 'k1');
+    expect((r.id, r.sentTo, r.completed), (7, 'a***@x.in', false));
+    expect(sent.method, 'POST');
+    expect(sent.path, endsWith('/customers/C1/transfer-ownership/request'));
     expect(sent.headers['Idempotency-Key'], 'k1');
     expect(sent.data, {
       'first_name': 'Ravi',
@@ -169,9 +188,40 @@ void main() {
       onNewOwner: (o) async => created.add(o.email),
     );
     final before = (await api.customer('C1')).sites;
-    for (var i = 0; i < 2; i++) {
-      await api.transferOwnership('C1', newOwner, idempotencyKey: 'k1');
+    final first = await api.requestTransfer(
+      'C1',
+      newOwner,
+      idempotencyKey: 'k0',
+    );
+    final r = await api.requestTransfer('C1', newOwner, idempotencyKey: 'k1');
+    final same = await api.requestTransfer(
+      'C1',
+      newOwner,
+      idempotencyKey: 'k1',
+    );
+    expect(same.id, r.id);
+    // Nothing moves before the right code; a new request cancels the first.
+    for (final (id, code) in [(first.id, '123456'), (r.id, '000000')]) {
+      await expectLater(
+        api.confirmTransfer('C1', id, code, idempotencyKey: 'c'),
+        throwsA(isA<ApiError>()),
+      );
     }
+    expect((await api.customer('C1')).sites, before);
+    for (var i = 0; i < 2; i++) {
+      await api.confirmTransfer(
+        'C1',
+        r.id,
+        FakeStaffApi.demoTransferCode,
+        idempotencyKey: 'c',
+      );
+    }
+    final again = await api.requestTransfer(
+      'C1',
+      newOwner,
+      idempotencyKey: 'k1',
+    );
+    expect(again.completed, isTrue);
     expect(created, ['Ravi@x.in']);
     final old = await api.customer('C1');
     expect(old.sites, isEmpty);
@@ -181,7 +231,7 @@ void main() {
     // A known email is refused and nothing moves.
     final other = (await api.customers())[1];
     await expectLater(
-      api.transferOwnership(other.id, newOwner, idempotencyKey: 'k2'),
+      api.requestTransfer(other.id, newOwner, idempotencyKey: 'k2'),
       throwsA(isA<ApiError>()),
     );
     expect((await api.customer(other.id)).sites, other.sites);

@@ -9,13 +9,15 @@ import '../../data/auth_repository.dart';
 import '../../data/customers.dart';
 import '../../data/providers.dart';
 import '../common/widgets.dart';
+import 'transfer_code_screen.dart';
 
 /// A new customer creates their own account (parent_user). Pops with the
 /// registered email; the customer then signs in with it and the password.
 ///
 /// With [transferFrom], the account holder enters the new owner of that
 /// account's tanks and devices instead. There is no password to choose: the
-/// server emails one. Pops with the new owner's email.
+/// server emails one. The holder then enters the code emailed to them
+/// ([TransferCodeScreen]). Pops with the new owner's email once it is done.
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key, this.transferFrom});
   final Customer? transferFrom;
@@ -59,7 +61,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   static const _checkFields = 'Check the marked fields.';
 
   /// One key per set of details: sending the same ones again after a lost
-  /// answer must not transfer twice.
+  /// answer must not email a second code.
   String _key = const Uuid().v4();
   String? _sent;
 
@@ -101,9 +103,24 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         final body = '${details.toJson()}';
         if (_sent != null && _sent != body) _key = const Uuid().v4();
         _sent = body;
-        await ref
+        final request = await ref
             .read(staffApiProvider)
-            .transferOwnership(from.id, details, idempotencyKey: _key);
+            .requestTransfer(from.id, details, idempotencyKey: _key);
+        if (!mounted) return;
+        final done =
+            request.completed ||
+            await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => TransferCodeScreen(
+                      customerId: from.id,
+                      owner: details,
+                      request: request,
+                    ),
+                  ),
+                ) ==
+                true;
+        // Closed without the code: nothing moved, the details stay here.
+        if (!done) return;
         email = details.email;
       } else {
         email = await ref
@@ -148,6 +165,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 '${to.phoneNumber}\n\n'
                 'The username and password are sent to this email address. '
                 'Check it carefully.\n\n'
+                'First a code is emailed to you. Nothing moves until you '
+                'enter it.\n\n'
                 'You and your family members will no longer see or control '
                 'these tanks. You cannot undo this.',
               ),
@@ -160,7 +179,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               FilledButton(
                 key: const Key('confirmTransfer'),
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Transfer'),
+                child: const Text('Send code'),
               ),
             ],
           ),
@@ -282,7 +301,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     children: [
                       NoteBox(
                         _transfer
-                            ? "Enter the new owner's details. All your "
+                            ? "Enter the new owner's details. You confirm "
+                                  'with a code emailed to you. Then all your '
                                   'tanks and devices move to their new '
                                   'account, and the username and password '
                                   'are emailed to them. All fields are '
@@ -428,11 +448,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : Text(
-                                _transfer
-                                    ? 'Transfer ownership'
-                                    : 'Create account',
-                              ),
+                            : Text(_transfer ? 'Continue' : 'Create account'),
                       ),
                     ],
                   ),

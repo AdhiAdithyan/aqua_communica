@@ -20,6 +20,18 @@ class _Link implements DeviceLink {
   }
 }
 
+/// The server registers FR#1 and FR#2 alike, as `repeater`.
+class _RepeaterApi extends FakeStaffApi {
+  _RepeaterApi() : super(delay: Duration.zero);
+
+  @override
+  Future<FreeDevice> checkDevice(String serialNumber) async => FreeDevice(
+    serialNumber: serialNumber,
+    encryptedUuid: 'v1',
+    deviceType: 'repeater',
+  );
+}
+
 void main() {
   late _Link link;
   late DeviceMapping mapping;
@@ -60,6 +72,21 @@ void main() {
     expect(link.sent.single.serialNumber, 'SN-TX-9');
     expect(link.sent.single.encryptedUuid, isNotEmpty);
     expect(saves, ['SN-TX-9']);
+  });
+
+  test('FR#1 and FR#2 match the type "repeater" of the server', () async {
+    Future<void> map(String type) => DeviceMapping(_RepeaterApi(), link).run(
+      serial: 'SN-FR-1',
+      type: type,
+      onStep: (_) {},
+      save: (_) async {},
+      isSaved: (_) async => false,
+    );
+    for (final type in ['repeater', 'repeater_l1', 'repeater_l2']) {
+      await map(type);
+    }
+    expect(link.sent, hasLength(3));
+    await expectLater(map('gateway'), throwsA(isA<MappingException>()));
   });
 
   test('a mapped or unknown device is not contacted', () async {

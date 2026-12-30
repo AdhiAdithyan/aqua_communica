@@ -22,12 +22,32 @@ class FlakyStaffApi extends FakeStaffApi {
       : super.customer(id);
 }
 
-/// The first transfer gets no answer.
+/// The first request and the first right code get no answer.
 class FlakyTransferApi extends FakeStaffApi {
-  final keys = <String>[];
+  final keys = <String>[], confirmKeys = <String>[];
 
   @override
-  Future<void> transferOwnership(
+  Future<void> confirmTransfer(
+    String customerId,
+    int transferId,
+    String code, {
+    required String idempotencyKey,
+  }) async {
+    await super.confirmTransfer(
+      customerId,
+      transferId,
+      code,
+      idempotencyKey: idempotencyKey,
+    );
+    confirmKeys.add(idempotencyKey);
+    // The transfer is done, but its answer is lost.
+    if (confirmKeys.length == 1) {
+      throw ApiError('No connection to the server.', offline: true);
+    }
+  }
+
+  @override
+  Future<TransferRequest> requestTransfer(
     String customerId,
     CustomerRegistration owner, {
     required String idempotencyKey,
@@ -36,7 +56,7 @@ class FlakyTransferApi extends FakeStaffApi {
     if (keys.length == 1) {
       throw ApiError('No connection to the server.', offline: true);
     }
-    return super.transferOwnership(
+    return super.requestTransfer(
       customerId,
       owner,
       idempotencyKey: idempotencyKey,
@@ -412,6 +432,25 @@ void main() {
       }
       expect(staff.keys, hasLength(2));
       expect(staff.keys.toSet(), hasLength(1));
+
+      // Nothing moves without the code.
+      final code = find.byKey(const Key('transferCode'));
+      final confirm = find.byKey(const Key('confirmTransferCode'));
+      expect(find.textContaining('6-digit code was sent'), findsOneWidget);
+      await tap(t, confirm);
+      expect(find.textContaining('Enter the 6-digit code'), findsOneWidget);
+      await t.enterText(code, '000000');
+      await tap(t, confirm);
+      expect(find.text('The code is not correct.'), findsOneWidget);
+      expect(staff.confirmKeys, isEmpty);
+
+      // A lost answer: the same code with the same key finishes it.
+      await t.enterText(code, FakeStaffApi.demoTransferCode);
+      await tap(t, confirm);
+      expect(find.text('Ownership transferred'), findsNothing);
+      await tap(t, confirm);
+      expect(staff.confirmKeys, hasLength(2));
+      expect(staff.confirmKeys.toSet(), hasLength(1));
       expect(find.text('Ownership transferred'), findsOneWidget);
       await tap(t, find.text('OK'));
       expect(find.text('0 sites'), findsOneWidget);

@@ -1084,7 +1084,7 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
               style: Aqua.monoSm,
             ),
           ),
-          Text('The server stops the pump after this long.', style: sub),
+          Text('The Receiver stops the pump after this long.', style: sub),
           Slider(
             key: const Key('runLimit'),
             // A stored value outside 5–60 (legacy row) must not break the
