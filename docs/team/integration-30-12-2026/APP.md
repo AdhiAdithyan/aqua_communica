@@ -6,12 +6,16 @@ Evidence for the Bluetooth and HTTP command rows is in `COMMAND_MATRIX.md`.
 
 ## Current test results
 
-- `flutter test`: 498 passed, 8 skipped, 0 failed.
+Updated 30-12-2026 for main e767aba.
+
+- `flutter test`: 501 passed, 8 skipped, 0 failed (after PR #199).
 - `flutter test test/live_server_test.dart` against a local server with a seeded parent_user: 6 passed, 2 skipped (pump tests need `LIVE_PUMP=true`). With `LIVE_PUMP=true`: 7 passed, 1 failed, `pump command: accepted with a command id, then a status`, with `409 receiver_offline` because no Receiver is online on that server. This is expected, not an app bug.
 
 ---
 
 ## APP-1. Server error codes with no app text (low)
+
+**Status (30-12-2026): done in PR #199.** Product owner approved the texts (D3). Server message still shown for the other codes.
 
 **What.** The app has its own text for pump and Bluetooth codes (`lib/core/api_error.dart`, `_codeTexts`). Five codes from the server have none: `secret_unreadable`, `device_not_cleared`, `bluetooth_names_used_up`, `already_reissued`, `device_in_use`.
 
@@ -32,6 +36,8 @@ Evidence for the Bluetooth and HTTP command rows is in `COMMAND_MATRIX.md`.
 ---
 
 ## APP-2. A4: the Receiver cannot be cleared when its check says blank (open, critical for production)
+
+**Status (30-12-2026): blocked by FIRMWARE-1.**
 
 **What.** The check and the set/clear commands read different parts of the Receiver record. A Receiver with an old factory record gets a check answer of "not configured", a set answer of "already configured", and no clear is allowed. The app is stuck.
 
@@ -87,7 +93,9 @@ Each check needs a physical device. Record the result in `docs/team/config-close
 
 ---
 
-## APP-4. Wi-Fi write (0x11) scope (decision)
+## APP-4. Wi-Fi write (0x11): in scope (decided)
+
+**Status (30-12-2026): decided yes (D1).** Not started. Blocked by FIRMWARE-3 (frame spec).
 
 **What.** Receiver firmware has a Wi-Fi write: `AM_CMD_WIFI_WRITE = 0x11`, characteristic 843c0007, 64-byte frame. The app and the server do not send it.
 
@@ -105,7 +113,9 @@ Each check needs a physical device. Record the result in `docs/team/config-close
 
 ---
 
-## APP-5. TX, FR2 and Gateway Bluetooth (decision)
+## APP-5. TX, FR2 and Gateway Bluetooth: in scope (decided)
+
+**Status (30-12-2026): decided yes (D2).** Not started. Blocked by FIRMWARE-6 (frame lists).
 
 **What.** The firmware has phone Bluetooth services the app does not use:
 - TX and FR2: service 843c504d (status 843c2001, command 843c2002, result 843c2003, config 843c2004).
@@ -128,6 +138,8 @@ The app talks to these devices only through the production service 843c5052 (ide
 ---
 
 ## APP-6. Live pump test on a test Receiver (open)
+
+**Status (30-12-2026): blocked by SERVER-10.** No test server with a Receiver yet (server Q12).
 
 **What.** The pump test (`LIVE_PUMP=true`) fails on a test server without a Receiver: `409 receiver_offline`. The server requires a fresh Receiver status before it queues a command.
 
@@ -155,6 +167,8 @@ The app talks to these devices only through the production service 843c5052 (ide
 
 ## APP-8. Live tests for staff customer write calls (open)
 
+**Status (30-12-2026): partly checked.** Paths and methods match the server. Body fields and live run not done: see APP-10.
+
 **What.** Write calls in `docs/STAFF_CUSTOMERS_API.md` (sites, devices, settings, users, transfer-ownership) are not verified against a live server. Reads are verified.
 
 **Example.** `PUT /api/v1/sites/{id}/settings` with an invalid value: the app must show the server's field error, not a generic one.
@@ -174,3 +188,19 @@ The app talks to these devices only through the production service 843c5052 (ide
 **Recommendation.** Keep, with the comment updated to say which devices send it.
 
 **Done when.** The comment matches the firmware; behaviour and tests are unchanged.
+
+---
+
+## APP-10. Customer write bodies not checked field by field (open)
+
+**What.** Paths and HTTP methods for the staff and customer writes match the server (checked 30-12-2026). The request body fields were not compared with the server serializers, and the writes have no live test.
+
+**Where.** `lib/data/customers.dart` (POST, PUT, PATCH, DELETE calls) against `apps/data_api/customer_views.py` on the server.
+
+**Example.** If the app sends a field name the server does not accept, the request fails with a validation error, and the app shows the generic text.
+
+**Options.** Compare each body with the server serializer and fix mismatches. Pros: quick, no hardware. Cons: a reading check only. Also run the live tests (APP-8).
+
+**Needed.** The server serializers (the zip is enough).
+
+**Done when.** Each write body is listed with its server fields, mismatches are fixed, and APP-8 live tests pass.

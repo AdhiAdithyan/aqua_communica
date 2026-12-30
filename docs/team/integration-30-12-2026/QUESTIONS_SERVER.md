@@ -65,3 +65,26 @@ Please put the server tree in git, excluding `.env`, `backups/` and dumps (add t
 ## Q14. JSON keys (from the close document, Q1 and Q2)
 
 Please confirm the details and create responses return exactly these keys: `enc_uid`, `proof`, `lic_start`, `lic_end`, `secret_code`, `bluetooth_name`, `uid`, `serial_number`. Confirm whether `apk/replace-device/` returns `proof`, `enc_uid` or the licence seconds. The app takes them from `apk/device-details/` for the new unit.
+
+---
+
+## Answers received 30-12-2026
+
+Source: `SERVER_ANSWERS_INTEGRATION_30-12-2026.md`, checked against `Backend.zip`.
+
+| Q   | Server answer                                                                                              | Status                       |
+| --- | ---------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 1   | Not confirmed. Fingerprint command ready (`ble_key_fingerprint`). `BLE_APP_KEY_HEX` not set on test server | Open                         |
+| 2   | Zip holds secrets. Product owner: did not leave the company                                                | Closed (no rotation)         |
+| 3   | Wording not available; asks for the text                                                                   | Open                         |
+| 4   | Limit 600 s or announced next report + 120 s. Product accepted (D4)                                        | Done                         |
+| 5   | Never reused; series stops at 9999                                                                         | Done                         |
+| 6   | Reset without clear refused (409 `device_not_cleared`)                                                     | Done                         |
+| 7   | Release with `cleared: true` accepted; refused without a stored clear                                      | Done, test to run            |
+| 8   | `enc_uid` made per answer; 409 `secret_unreadable` if not                                                  | Done                         |
+| 9   | Reviewed; replace `old_unit` fixed                                                                         | Done                         |
+| 10  | `device-delete/` kept and documented. Product confirmed keep                                               | Done (docs/API.md to update) |
+| 11  | Secrets only in three production calls                                                                     | Done                         |
+| 12  | Test server with Receiver not available                                                                    | Open                         |
+| 13  | In git, uncommitted newer changes; visibility conflict (SERVER-16)                                         | Open                         |
+| 14  | `sl_no` and `bt_name` differ from asked names; app already reads them                                      | Done                         |
