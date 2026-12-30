@@ -70,7 +70,7 @@ App: `lib/ble/config_link.dart`, `readIdentity` (around line 127) and `_held` (a
 
 ## APP-3. Bench checks not yet run (open, needs hardware)
 
-Each check needs a physical device. Record the result in `docs/team/config-close-30-12-2026/APP_OPEN_ITEMS_30-12-2026.md`.
+Each check needs a physical device. Record the result in `docs/team/integration-30-12-2026/APP_PENDING_30-12-2026.md`.
 
 ### A6: "Reset again" after a Gateway reset
 - **What.** After a Gateway reset the app re-checks the device. If the check still finds a number held, the app shows "Reset again".
