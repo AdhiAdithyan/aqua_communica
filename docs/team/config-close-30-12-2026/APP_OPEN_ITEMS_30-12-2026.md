@@ -1,6 +1,12 @@
 # App open items: configuration close, 30-12-2026
 
-Checked against app `main` e0a5793 (PRs #187 and #188 merged).
+Checked against app `main` deb837c (PRs #187, #188, #192 and #193 merged).
+
+## Done since the first check (30-12-2026)
+- Replace asks about the old unit before the number is written, sends `old_unit`, and reads `can_replace` and `replace_problem` first (PR #192; `device_service_screen.dart:565-593`).
+- Release and reset send `cleared: true` (PR #192; `auth_repository.dart:503`, `device_service_screen.dart:467`).
+- "No data" comes from the server's `state` (`COMM_LOSS`, `WAIT_FRESH`), not a fixed 600 s age (PR #193; `level_rules.dart`).
+- Server answers: `SERVER_TEAM_ANSWERS_30-12-2026.md`.
 
 ## A4 full fix: record the check reads blank
 - Problem: the Receiver answers `$1,already_configured#`, then the check says `$0,not_configured#`. The app cannot clear the record.
@@ -23,8 +29,9 @@ Checked against app `main` e0a5793 (PRs #187 and #188 merged).
 - Fix: raise `configReplyMtu` if the Gateway reply is over 159 bytes.
 - Needs: bench test.
 
-## A9 / D1: release sends `cleared: true`
-- Code: `device_service_screen.dart:456` always sends `releaseDevice(_cleared!, cleared: true)`.
+## A9 / D1: release sends `cleared: true` (done, PR #192)
+- Was: `device_service_screen.dart:456` always sent `releaseDevice(_cleared!, cleared: true)`.
+- Now: server answer 3 (option B): release is sent only after the clear reply; dead or lost units send `old_unit: "released"`.
 - Pro of keeping: one fewer wait. No need to wait for the device's `$2,cleared` reply to be stored.
 - Con: a number is freed while the unit may still hold it.
 - Pro of option B (release only after `$2,cleared` is stored on the server): safe.

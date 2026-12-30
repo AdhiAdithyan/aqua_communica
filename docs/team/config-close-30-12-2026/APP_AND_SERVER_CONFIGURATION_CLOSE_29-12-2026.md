@@ -7,7 +7,7 @@ The firmware for the transmitter, repeater FR#1, repeater FR#2, Gateway and Rece
 
 Nothing in this document is for settings. No other mismatches will be added.
 
-Status updated 30-12-2026 against app `main` eaf91b2 (PRs #184, #187, #188 and #189 merged). Sections 3a and 3b hold the firmware and BLE checks. Server items are not verified here: the server copy available to the app team is older than the line numbers below.
+Status updated 30-12-2026 against app `main` deb837c (PRs #184, #187, #188, #189, #190, #191, #192 and #193 merged). Sections 3a and 3b hold the firmware and BLE checks. Server items are not verified here: the server copy available to the app team is older than the line numbers below.
 
 ---
 
@@ -97,7 +97,9 @@ Fix: measure the real reply length on the bench (after the firmware build) and s
 
 ### A9. Release before reset of a customer unit (must confirm and fix)
 
-Status: to confirm. Where: auth_repository.dart (release-device call) and device_service_screen.dart:456, which always sends `cleared: true`. This depends on D1.
+Status: done (PR #192). Release is sent after the clear reply; dead or lost units send `old_unit: "released"` (server answer 3). Where: auth_repository.dart:503, device_service_screen.dart:467. Server-side check still to confirm on the live server.
+
+Server team answers of 30-12-2026: `SERVER_TEAM_ANSWERS_30-12-2026.md`. "No data" now follows the server state (PR #193, server answer 4).
 
 Real example: a customer's Gateway is reset. The server refuses reset because the unit is still assigned (409 device_assigned). The app must call release first. If the app skips the release step, the technician sees "cannot be reset" with no next step.
 
