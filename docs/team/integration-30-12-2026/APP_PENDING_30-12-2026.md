@@ -70,3 +70,41 @@ Checked against app `main` `eaee201` and server `master` `0939c56`. Static reads
 1. `replace_problem` not read. App gates replace on `can_replace` only and shows a fixed transmitter text (`device_service_screen.dart`, `_runReplace`). Server's only current reason is `transmitter_needs_new_number`, so the text is right today. A new server reason would show the wrong text. Fix: read `replace_problem` and map each code to text.
 2. `recreate_problem`: server sends only `device_assigned` and `device_on_tank`. App has text for both (`device_activation.dart`, `recreateRefusal`). Any other value falls to a generic message.
 3. `configure_problem` (`needs_reissue`) not read. App uses `configurable` and `configure_message`, which cover it.
+
+## Production comm comparison, refresh (30-12-2026)
+
+Checked: app `main` `87ba2c8`; server GitHub `master` `0939c56`; firmware `Firmware codes.zip` (18:03, 30-12-2026). Regex and diff checks; verify before acting.
+
+**Firmware: identity write (Give Life, Replace, Reset)**
+1. Factory-record bug (FIRMWARE-1, critical): 29-12 `aqua_config.c` check returns `$0,not_configured#` when not configured (line 310); set returns `$1,already_configured#` when configured or factory record present (348); clear returns `$2,not_configured#` (429). Not fixed. 30-12 source has no `aqua_config.c`.
+2. Config service `843c5052` / write `843c3001` / reply `843c3002`: in 29-12 build. Not in 30-12 Receiver source (0 hits). App identity path depends on it.
+3. Restart `0x30` (AQRC 48): not in 30-12 source (`AM_CMD_RESTART`: 0 hits). App sends it (`rx_profile.dart`). Server `ble-command` accepts 48.
+4. Receiver build to ship: unresolved. 29-12: config service, `SILRX` name, restart. 30-12: `AQRX-` name, no config service, no restart. 30-12 source partial (78 vs 193 files).
+5. Key: 30-12 header says "key ships inside the app" (contradicts the rule). App uses server `secret_code` only (`config_frames.dart`).
+6. Key fingerprint match (SERVER-5, Q1/Q7): not confirmed. Critical.
+7. `enc_uid` byte order server → firmware → app: not verified end to end.
+8. `$0,mismatch#` devices (Q8): open.
+
+**App: reply handling**
+9. Config reply parser covers every reply code in 29-12 `aqua_config.c`.
+10. Reset: `$2,not_configured#` treated as success (`config_link.dart`, clear switch). `$0,not_configured#` at check skips the clear. Read-back in `device_service_screen.dart`. Hardware not run.
+11. Blank name `AQRX-<uid>` accepted for blank scan (PR #215). Hardware not run.
+
+**Server vs app: production endpoints**
+12. Routes exist for all production endpoints; app uses the same paths.
+13. `device-details`: every key the app reads is in the server response. Not configurable: server nulls `secret_code`, `enc_uid`, `proof`; app builds only when `configurable`.
+14. Create reply: app `CreatedDevice.fromJson` keys all in server `device_data`.
+15. `replace_problem` not read by app (0 hits). Replace gate uses `can_replace` and a fixed transmitter text. Only reason today: `transmitter_needs_new_number`. Fragile.
+16. `recreate_problem`: server sends only `device_assigned` and `device_on_tank`. App has text for both; others fall to generic.
+17. `configure_problem` not read. `configurable` and `configure_message` cover it.
+18. Local `scratchpad/backend2/Backend` differs from GitHub `master` in 40 files. Deployed version unknown.
+
+**Server: security and repo**
+19. `itsoftland/AquaCommunica` PUBLIC (`gh`). Server team said private (SERVER-16).
+20. Desktop `Backend.zip` still has `.env` and 4 `.dump` files. Rebuild without them.
+21. Legacy `apk/transfer-ownership/<pk>/` and `/verify/` still routed; they delete holder login. App does not use them. Disable.
+
+**Decisions needed**
+- Which Receiver firmware ships (items 2, 3, 4).
+- Restart: firmware restores `0x30`, or app uses server cmd 48 only.
+- Key fingerprint and factory-record fix: firmware and server owners.
