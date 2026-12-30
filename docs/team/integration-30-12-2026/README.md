@@ -1,6 +1,6 @@
 # Integration check: app, server, firmware (30-12-2026)
 
-Checked: app `main` e767aba (PRs #194 to #200 merged, 30-12-2026); server code from `Backend.zip` (12:18, 30-12-2026; no git history in the zip); server answers `SERVER_ANSWERS_INTEGRATION_30-12-2026.md`; firmware from `Firmware codes.zip` (29-12-2026). Firmware answers: none received.
+Checked: app `main` bd16d50 (PRs #194 to #201 merged, 30-12-2026); server code from `Backend.zip` (12:18, 30-12-2026; no git history in the zip); server answers `SERVER_ANSWERS_INTEGRATION_30-12-2026.md`; firmware from `Firmware codes.zip` (29-12-2026). Firmware answers: none received.
 
 ## Files, by owner
 
@@ -24,7 +24,7 @@ Questions to answer, one file per team: `QUESTIONS_FIRMWARE.md` (8), `QUESTIONS_
 | App to server, Bluetooth signing        | Pass: `ble-command` returns a 32-byte signed frame                                                                          | Same live run                                                                        |
 | App to server, pump command             | Not verified. Local test gets `409 receiver_offline` (no live Receiver). Expected by design.                                | Same live run with `LIVE_PUMP=true`                                                  |
 | Server unit tests                       | 636 pass on PostgreSQL 16 (older zip). Server answers say 691 pass on its test server.                                      | `manage.py test apps`                                                                |
-| App unit tests                          | 501 passed, 8 skipped (main e767aba)                                                                                        | `flutter test`                                                                       |
+| App unit tests                          | 501 passed, 8 skipped (main bd16d50)                                                                                        | `flutter test`                                                                       |
 | Server answers 30-12-2026               | Received. Status per question in QUESTIONS_SERVER.md                                                                        | Open: Q1 key fingerprint, Q3 I13/I14/I19 text, Q12 test server, Q13 repo visibility. |
 | App to Receiver, Bluetooth              | Match: UUIDs, frame sizes, command codes 0x01, 0x02, 0x03, 0x10, 0x30, state list (9 states), result codes                  | Firmware `RECEIVER/components/aqua_mgmt/include/aqua_mgmt.h`, `aqua_control.h`       |
 | App to Receiver, signing layout         | Match: AQRC 32 bytes, AQRP 64 bytes, HMAC over the same bytes                                                               | `apps/data_api/ble.py` against `aqua_mgmt.h`                                         |
