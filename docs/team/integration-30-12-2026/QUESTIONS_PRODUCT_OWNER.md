@@ -24,7 +24,7 @@ Blocks: APP-5. Firmware answer needed first: FIRMWARE Q6.
 
 ## D3. Error text for server codes
 
-**Decision (product owner): approved.** Implemented in PR #199 (`api_error.dart`).
+**Decision (product owner): approved.** Implemented in PR #199, #214 and #216 (`api_error.dart`). All production and pump codes now have text.
 
 Five server codes have no app text: `secret_unreadable`, `device_not_cleared`, `bluetooth_names_used_up`, `already_reissued`, `device_in_use`. Options:
 - Show the server message as it is (no app change).
