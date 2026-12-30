@@ -6,7 +6,7 @@ Evidence for the Bluetooth and HTTP command rows is in `COMMAND_MATRIX.md`.
 
 ## Current test results
 
-Updated 30-12-2026 for main bd16d50.
+Updated 30-12-2026 for main d611645.
 
 - `flutter test`: 501 passed, 8 skipped, 0 failed (after PR #199).
 - `flutter test test/live_server_test.dart` against a local server with a seeded parent_user: 6 passed, 2 skipped (pump tests need `LIVE_PUMP=true`). With `LIVE_PUMP=true`: 7 passed, 1 failed, `pump command: accepted with a command id, then a status`, with `409 receiver_offline` because no Receiver is online on that server. This is expected, not an app bug.

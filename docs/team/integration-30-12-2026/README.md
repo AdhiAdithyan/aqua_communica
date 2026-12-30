@@ -1,6 +1,6 @@
 # Integration check: app, server, firmware (30-12-2026)
 
-Checked: app `main` bd16d50 (PRs #194 to #201 merged, 30-12-2026); server code from `Backend.zip` (12:18, 30-12-2026; no git history in the zip); server answers `SERVER_ANSWERS_INTEGRATION_30-12-2026.md`; firmware from `Firmware codes.zip` (29-12-2026). Firmware answers: none received.
+Checked: app `main` d611645 (PRs #194 to #222 merged, 30-12-2026); server code from `Backend.zip` (12:18, 30-12-2026; no git history in the zip); server answers `SERVER_ANSWERS_INTEGRATION_30-12-2026.md`; firmware from `Firmware codes.zip` (29-12-2026 builds; 30-12-2026 source zips, 18:03). Firmware answers: none received.
 
 ## Files, by owner
 
@@ -10,6 +10,10 @@ Checked: app `main` bd16d50 (PRs #194 to #201 merged, 30-12-2026); server code f
 | [APP_PENDING_30-12-2026.md](APP_PENDING_30-12-2026.md) | App developers | Summary of pending app items, by blocker, with refs to APP.md |
 | [SERVER.md](SERVER.md)                 | Server developers   | Server tasks, security items, test fixes                          |
 | [FIRMWARE.md](FIRMWARE.md)             | Firmware developers | Firmware questions and gaps against the app                       |
+| [SERVER_PENDING_REPORT.md](SERVER_PENDING_REPORT.md) | Server developers | Nine server items the app waits on, with options and pros and cons |
+| [FIRMWARE_REQUEST_30-12-2026.md](FIRMWARE_REQUEST_30-12-2026.md) | Firmware developers | Request for firmware answers Q1 to Q8, with pros and cons |
+| [PRODUCTION_COMM_REPORT_30-12-2026.md](PRODUCTION_COMM_REPORT_30-12-2026.md) | Everyone | Production comm issues by developer: where, example, pros and cons, action |
+| [TESTING_PLAN_30-12-2026.md](TESTING_PLAN_30-12-2026.md) | QA, developers | Combined test levels L1 to L5 and areas A to J |
 | [COMMAND_MATRIX.md](COMMAND_MATRIX.md) | Everyone            | Every command, code and frame: app, server, firmware side by side |
 
 Each task has an ID, an owner, and a done-when line.
