@@ -87,7 +87,7 @@ class ConfigLink implements ActivationLink {
       for (final r in list) {
         final adv = r.advertisementData.advName;
         final name = adv.isNotEmpty ? adv : r.device.platformName;
-        if (!name.startsWith(bluetoothName)) continue;
+        if (!bleNameMatches(name, bluetoothName)) continue;
         final address = r.device.remoteId.str;
         final old = seen[address];
         if (old == null || r.rssi > old.rssi) {

@@ -5,6 +5,13 @@ import '../core/api_error.dart';
 import '../data/auth_repository.dart' show deviceTypes;
 import 'device_mapping.dart' show MappingException;
 
+/// True when an advertised [name] belongs to a device of the type named
+/// [bluetoothName] (SILRX, SILGW, ...). Receivers from firmware 30-12-2026
+/// advertise `AQRX-<uid>` instead of `SILRX`, so that prefix is accepted too.
+bool bleNameMatches(String name, String bluetoothName) =>
+    name.startsWith(bluetoothName) ||
+    (bluetoothName == 'SILRX' && name.startsWith('AQRX-'));
+
 /// A product type that can be given life, with the Bluetooth name its blank
 /// devices show. The name filters the scan.
 class ActivationType {
@@ -382,7 +389,7 @@ class DummyActivationLink implements ActivationLink {
       for (final MapEntry(key: address, value: rssi) in _rssi.entries)
         if (_held[address]?.bluetoothName ??
                 (address.contains(':$tag:') ? bluetoothName : null)
-            case final name? when name.startsWith(bluetoothName))
+            case final name? when bleNameMatches(name, bluetoothName))
           NearbyDevice(address: address, name: name, rssi: rssi),
     ];
   }
