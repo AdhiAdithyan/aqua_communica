@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import '../core/api_error.dart';
-import '../data/auth_repository.dart' show deviceTypes;
+import '../data/auth_repository.dart' show deviceTypes, serverDeviceType;
 import '../data/customers.dart';
 import '../data/models.dart';
 
@@ -167,7 +167,9 @@ class DeviceMapping {
     if (!isConfirmed(serial, type)) {
       onStep(MappingStep.check);
       final d = await _api.checkDevice(serial);
-      if (d.deviceType != null && d.deviceType != type) {
+      // The server knows one repeater type; FR#1 and FR#2 are the app's.
+      if (d.deviceType != null &&
+          serverDeviceType(d.deviceType!) != serverDeviceType(type)) {
         throw MappingException(
           'This serial number is registered as '
           '${deviceTypes[d.deviceType] ?? d.deviceType}.',

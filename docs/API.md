@@ -47,7 +47,7 @@ The server origin is `API_ORIGIN` (`--dart-define=API_ORIGIN=https://<server>`).
 ### Idempotency
 Calls that change something on the server and can be sent twice carry `Idempotency-Key: <uuid>`:
 - `POST /devices/{rxUid}/commands` and `POST /devices/{rxUid}/ble-command`: one key per button press. An HTTP retry reuses it. A moved Bluetooth challenge (result 4 or 5) sends a new request with a new key.
-- `POST /customers/{id}/transfer-ownership`: one key per set of details. The app resends the same key after a lost answer.
+- `POST /customers/{id}/transfer-ownership/request`: one key per set of details. `.../confirm`: one key per `transfer_id`. The app resends the same key after a lost answer.
 
 Calls without a key that the app repeats by hand must be safe to repeat: `reset-device/` and `replace-device/` are (see section 3).
 
@@ -611,8 +611,8 @@ The app runs the check first (`check-device-serial/`, then the Bluetooth step) b
 
 **204.** **403:** the account holder cannot be removed.
 
-### `POST /customers/{id}/transfer-ownership`
-**Use:** Transfer ownership (account holder, Home tab). All sites with their devices, settings and history move to a new owner. The server creates the new owner's account and emails the username and password. The previous owner keeps an account with no sites; their family members lose access. Only the account holder, for their own account.
+### `POST /customers/{id}/transfer-ownership/request`
+**Use:** Transfer ownership, step 1 (account holder, Home tab). Nothing moves yet: the server emails a 6-digit code (valid 5 minutes) to the account holder. After step 2 all sites with their devices, settings and history move to a new owner. The server creates the new owner's account and emails the username and password. The previous owner keeps an account with no sites; their family members lose access. Only the account holder, for their own account.
 
 | Parameter         | In     | Type   | Required | Notes                                                               |
 | ----------------- | ------ | ------ | -------- | ------------------------------------------------------------------- |
@@ -630,7 +630,18 @@ The app runs the check first (`check-device-serial/`, then the Bluetooth step) b
 
 No password is sent: the server creates one and emails it. The server should make it temporary, so the new owner must choose a new one at first sign-in, because email is not private. Customers sign in with email and OTP only (the app sends no password, PR #109), so the app does not use this password until D-12 is decided.
 
-**204.** **400:** the email already has an account (field error on `email`), or the customer has no sites. Nothing moves on any error.
+**202:** `{"transfer_id": 7, "status": "pending", "otp_expires_at": "…", "expires_in_seconds": 300, "otp_sent_to": "a***@example.in"}`. `status` is `completed` when the same key belongs to a transfer that is already done. **400:** the email already has an account (field error on `email`), or the customer has no sites. **429** `too_many_requests`: at most 5 requests per hour. A new request cancels an open one.
+
+### `POST /customers/{id}/transfer-ownership/confirm`
+**Use:** Transfer ownership, step 2: the code from the email. The sites move in one transaction.
+
+| Parameter         | In     | Type   | Required | Notes                                                                 |
+| ----------------- | ------ | ------ | -------- | --------------------------------------------------------------------- |
+| `Idempotency-Key` | header | uuid   | yes      | One per `transfer_id`; the same key again returns the finished result |
+| `transfer_id`     | body   | int    | yes      | From step 1                                                           |
+| `otp`             | body   | string | yes      | 6 digits, as text (it may start with 0)                               |
+
+**200:** `{"transfer_id", "status": "completed", "completed_at", "new_owner", "removed_users"}`. **400** `invalid_otp` or `otp_expired`, **404** `transfer_not_found`, **409** `transfer_not_pending`: nothing moves.
 
 ### Customer and site shapes
 
