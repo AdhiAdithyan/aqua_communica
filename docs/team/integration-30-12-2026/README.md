@@ -7,6 +7,7 @@ Checked: app `main` bd16d50 (PRs #194 to #201 merged, 30-12-2026); server code f
 | File                                   | For                 | What it holds                                                     |
 | -------------------------------------- | ------------------- | ----------------------------------------------------------------- |
 | [APP.md](APP.md)                       | App developers      | Mobile tasks, each with evidence and done-when                    |
+| [APP_PENDING_30-12-2026.md](APP_PENDING_30-12-2026.md) | App developers | Summary of pending app items, by blocker, with refs to APP.md |
 | [SERVER.md](SERVER.md)                 | Server developers   | Server tasks, security items, test fixes                          |
 | [FIRMWARE.md](FIRMWARE.md)             | Firmware developers | Firmware questions and gaps against the app                       |
 | [COMMAND_MATRIX.md](COMMAND_MATRIX.md) | Everyone            | Every command, code and frame: app, server, firmware side by side |
