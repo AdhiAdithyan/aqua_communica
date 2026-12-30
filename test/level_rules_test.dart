@@ -27,7 +27,7 @@ LevelView v({
 void main() {
   group('a failed poll keeps the last reading', () {
     // The server said 5 s old when the reading was taken, 700 s ago by now.
-    LevelView old({String phase = 'RUNNING'}) => LevelView(
+    LevelView old({String phase = 'RUNNING', String state = 'OK'}) => LevelView(
       TankLevel.fromJson({
         'tx': '10000001',
         'lvl': 50,
@@ -37,19 +37,20 @@ void main() {
         'at': DateTime.now()
             .subtract(const Duration(seconds: 700))
             .toIso8601String(),
-        'state': 'OK',
+        'state': state,
         'pump': {'phase': phase, 'leftS': 300},
       }),
     );
 
-    test('the age keeps growing on this phone: stale, not fresh', () {
+    test('an old age with server state OK is still fresh (server decides)', () {
       expect(old().ageS, greaterThan(600));
-      expect(old().fresh, isFalse);
-      expect(old().shownLevel, isNull);
+      expect(old().fresh, isTrue);
+      expect(old().shownLevel, 50);
     });
 
-    test('a stale pump is not shown as running', () {
-      expect(old().pumpRunningShown, isFalse);
+    test('a pump with no-data state is not shown as running', () {
+      expect(old(state: 'COMM_LOSS').pumpRunningShown, isFalse);
+      expect(old().pumpRunningShown, isTrue);
     });
   });
 
@@ -58,10 +59,10 @@ void main() {
       expect(v().levelText, '50 %');
       expect(v().shownLevel, 50);
     });
-    test('older than 600 s is grey No data', () {
-      expect(v(ageS: 600).fresh, isTrue);
-      expect(v(ageS: 601).levelText, 'No data');
-      expect(v(ageS: 601).shownLevel, isNull);
+    test('a long age alone does not make it No data (state decides)', () {
+      expect(v(ageS: 601).fresh, isTrue);
+      expect(v(ageS: 601).levelText, '50 %');
+      expect(v(ageS: 3600).shownLevel, 50);
     });
     test('COMM_LOSS and WAIT_FRESH are No data', () {
       expect(v(state: 'COMM_LOSS').levelText, 'No data');
@@ -73,7 +74,7 @@ void main() {
     });
     test('flow only while fresh', () {
       expect(v().flowShown, isTrue);
-      expect(v(ageS: 900).flowShown, isNull);
+      expect(v(state: 'COMM_LOSS').flowShown, isNull);
     });
   });
 
@@ -90,7 +91,7 @@ void main() {
     test('disabled at 100 %, stale, stopping', () {
       expect(v().canStart, isTrue);
       expect(v(lvl: 100).canStart, isFalse);
-      expect(v(ageS: 700).canStart, isFalse);
+      expect(v(state: 'COMM_LOSS').canStart, isFalse);
       expect(v(phase: 'STOPPING').canStart, isFalse);
     });
   });

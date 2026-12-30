@@ -36,16 +36,16 @@ void main() {
       ],
     );
     expect(v().band, '50% to <75%');
-    expect(v(ageS: 900).band, isNull);
+    expect(v(state: 'COMM_LOSS').band, isNull);
   });
 
   test(
     'stale only when data is old, not for missing level or sensor fault',
     () {
-      expect(v(ageS: 900).isStale, isTrue);
       expect(v(state: 'COMM_LOSS').isStale, isTrue);
+      expect(v(state: 'WAIT_FRESH').isStale, isTrue);
       expect(v(lvl: null).isStale, isFalse); // fresh, no level
-      expect(v(ageS: 900, pat: true).isStale, isFalse); // sensor fault
+      expect(v(state: 'COMM_LOSS', pat: true).isStale, isFalse); // sensor fault
     },
   );
 

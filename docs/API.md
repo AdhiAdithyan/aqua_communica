@@ -317,7 +317,7 @@ Base `DATA_API_PATH`, default `/api/v1`. Spec v1.1 section 12. Customers see the
 | --------- | ---- | ------------------ |
 | `siteId`  | path | From `Site.siteId` |
 
-**Answer:** `TankLevel`. A level is shown only when `ageS` ≤ 600 and `state` is not a no-data state (spec section 15, `lib/data/level_rules.dart`).
+**Answer:** `TankLevel`. A level is shown only when `state` is not a no-data state (`COMM_LOSS`, `WAIT_FRESH`); the server decides freshness, not a fixed age (server answer 4, 30-12-2026) (spec section 15, `lib/data/level_rules.dart`).
 
 ### `GET /devices/{uid}`
 **Use:** live tank device strip; device details (firmware, online state).

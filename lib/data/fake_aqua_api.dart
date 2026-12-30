@@ -410,7 +410,8 @@ class _FakeTank {
         ? now.subtract(Duration(seconds: ageS)).toIso8601String()
         : null,
     'ageS': hasTx ? ageS : null,
-    'state': state,
+    // No Transmitter: no reading, so the server's no-data state.
+    'state': hasTx ? state : 'WAIT_FRESH',
     'pump': {
       'phase': phase,
       'leftS': runUntil == null ? 0 : runUntil!.difference(now).inSeconds,
