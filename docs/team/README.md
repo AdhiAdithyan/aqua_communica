@@ -1,5 +1,7 @@
 # Team documents: open items, 29-12-2026
 
+**Current (30-12-2026):** see [integration-30-12-2026/README.md](integration-30-12-2026/README.md) for app, server and firmware status and tasks per owner. The open-item files below are older; the integration folder supersedes their status.
+
 One document per development team. Read your team's file. Read [DECISIONS.md](DECISIONS.md) for every decision that blocks a fix.
 
 | Team | File | Scope |
