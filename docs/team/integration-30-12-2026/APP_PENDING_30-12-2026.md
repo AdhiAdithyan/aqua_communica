@@ -49,3 +49,24 @@ Detail per item: [APP.md](APP.md). Server items: [SERVER_PENDING_REPORT.md](SERV
 
 - Open PRs: none. Local and remote branches: `main` only (before this doc branch).
 - Working tree: clean before this doc.
+
+## Code check: production reset and response fields (30-12-2026)
+
+Checked against app `main` `eaee201` and server `master` `0939c56`. Static reads only; no live run.
+
+**Reset, `$2,not_configured#`**
+- Check step: `$0,not_configured#` makes `clearIdentity` return without a clear (`lib/ble/config_link.dart`, `clearIdentity`, case `not_configured`). Blank unit: no error.
+- Clear step: `$2,not_configured#` is treated as success (same function, clear switch, case `not_configured`). Meaning: the device was configured at the check, so an earlier clear went through and its `cleared` reply was lost.
+- `_clear` in `lib/features/devices/device_service_screen.dart` reads back to confirm the unit is blank. Logic is right on paper.
+- Not verified on hardware: needs APP-3 bench run.
+
+**Production response fields (`apk/device-details/`)**
+- Server response = `device_data` + `bt_address` + `_device_state` (`apps/apk/views/apk/production/device.py`, `device_details` view).
+- Every key the app reads exists in the response: `assigned`, `tank_linked`, `can_reset`, `can_recreate`, `recreate_problem`, `can_release`, `cleared`, `unit_holds_number`, `can_replace`, `configurable`, `configure_message`, `bt_address`.
+- Not configurable: server sets `secret_code`, `enc_uid` and `proof` to null. App builds `CreatedDevice` only when `configurable` is true. Match.
+- Create reply: app `CreatedDevice.fromJson` reads `id`, `device_type`, `sl_no`, `uid`, `secret_code`, `bt_name`, `validity_from`, `validity_to`, `licence_check_enable`, `lic_start`, `lic_end`, `enc_uid`, `proof`. All are in the server `device_data`. App reads `replaces` from the create reply; server create does not send it; app treats missing as null.
+
+**Gaps**
+1. `replace_problem` not read. App gates replace on `can_replace` only and shows a fixed transmitter text (`device_service_screen.dart`, `_runReplace`). Server's only current reason is `transmitter_needs_new_number`, so the text is right today. A new server reason would show the wrong text. Fix: read `replace_problem` and map each code to text.
+2. `recreate_problem`: server sends only `device_assigned` and `device_on_tank`. App has text for both (`device_activation.dart`, `recreateRefusal`). Any other value falls to a generic message.
+3. `configure_problem` (`needs_reissue`) not read. App uses `configurable` and `configure_message`, which cover it.
