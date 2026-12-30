@@ -1,6 +1,6 @@
 # Firmware and server open items: check, 30-12-2026
 
-Checked against: app `main` e0a5793; firmware sources in `Firmware codes.zip`.
+Checked against: app `main` 98da793; firmware sources in `Firmware codes.zip`.
 
 ## Firmware
 

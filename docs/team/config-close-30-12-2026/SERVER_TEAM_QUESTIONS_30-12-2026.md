@@ -2,7 +2,7 @@
 
 Subject: Server answers needed for the configuration close (29-12-2026)
 
-Status updated 30-12-2026. App `main` e0a5793. Firmware checks done; see `Firmware and server open items check 30-12-2026.md`. Answered 30-12-2026 in `SERVER_TEAM_ANSWERS_30-12-2026.md`. Still open: question 9 (I13, I14, I19 text) and question 13 (the server tree is not committed). Question 2 is partly checked on the app side (`deviceReplaced` sends no proof). Question 12 cannot be checked: `REPLY_TO_FIRMWARE_DEVELOPERS` is not in the firmware zip or the repo.
+Status updated 30-12-2026. App `main` 98da793. Firmware checks done; see `Firmware and server open items check 30-12-2026.md`. Answered 30-12-2026 in `SERVER_TEAM_ANSWERS_30-12-2026.md`. Still open: question 9 (I13, I14, I19 text) and question 13 (server tree committed to `itsoftland/AquaCommunica` `master`, HEAD `0939c56`; repo still PUBLIC, SERVER-16). Question 2 is partly checked on the app side (`deviceReplaced` sends no proof). Question 12 cannot be checked: `REPLY_TO_FIRMWARE_DEVELOPERS` is not in the firmware zip or the repo.
 
 1. **Details and create responses (A12).** Do `apk/create-device/`, `apk/recreate-device/` and `apk/device-details/` return these JSON keys exactly: `enc_uid`, `proof`, `lic_start`, `lic_end`, `secret_code`, `bluetooth_name`, `uid`, `serial_number`? If any name differs, which one?
 

@@ -1,6 +1,6 @@
 # App open items: configuration close, 30-12-2026
 
-Checked against app `main` deb837c (PRs #187, #188, #192 and #193 merged).
+Checked against app `main` 98da793 (30-12-2026). Items closed since: AQRX- receiver name (PR #215), error texts (PRs #214, #216).
 
 ## Done since the first check (30-12-2026)
 - Replace asks about the old unit before the number is written, sends `old_unit`, and reads `can_replace` and `replace_problem` first (PR #192; `device_service_screen.dart:565-593`).
