@@ -9,22 +9,27 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 - `manage.py test apps` on PostgreSQL 16: 636 tests, 0 failures, 0 errors.
 - `manage.py test apps --settings=backend.test_settings` (SQLite): fails at migration `0050_issued_name_unique` (see SERVER-1).
 
-## Status of the configuration items (from the close document)
+## Status of the configuration items
 
-| Item                                       | Status now                                  | Detail                                                            |
-| ------------------------------------------ | ------------------------------------------- | ----------------------------------------------------------------- |
-| S1 replace checks old unit                 | Done in code                                | `production/device.py` replace returns 409 `old_unit_not_cleared` |
-| S4 unreadable secret                       | Done in code                                | `_unreadable()` (line 35 to 42) returns 409 `secret_unreadable`   |
-| S2 release trusts `cleared`                | Answered (answer 3, option B); test not run | SERVER-12                                                         |
-| S3 reset on never-cleared unit             | Open decision                               | SERVER-11                                                         |
-| S5 wrong `enc_uid`                         | Open confirm                                | SERVER-13                                                         |
-| S6 name reuse after 9999                   | Open confirm                                | SERVER-9                                                          |
-| S10 registration, recreate, replace review | Open                                        | SERVER-14                                                         |
-| S11 I13, I14, I19                          | Open (answer 9)                             | SERVER-4                                                          |
+Updated 30-12-2026 from `SERVER_ANSWERS_INTEGRATION_30-12-2026.md`, checked against `Backend.zip`.
+
+| Item                                | Status now                                           | Detail                                                            |
+| ----------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
+| S1 replace checks old unit          | Done                                                 | `production/device.py` replace returns 409 `old_unit_not_cleared` |
+| S2 release trusts `cleared`         | Answered (Q7): accepted, stored with user and time   | SERVER-12                                                         |
+| S3 reset on never-cleared unit      | Answered (Q6): refused, done 30-12-2026              | SERVER-11                                                         |
+| S4 unreadable secret                | Done                                                 | `_unreadable()` returns 409 `secret_unreadable`                   |
+| S5 wrong `enc_uid`                  | Answered (Q8): `enc_uid` not stored, made per answer | SERVER-13                                                         |
+| S6 name reuse after 9999            | Answered (Q5): never reused, series stops            | SERVER-9                                                          |
+| S7 secret in responses              | Answered (Q11): three production calls only          | SERVER-15                                                         |
+| S10 registration, recreate, replace | Reviewed (Q9); replace `old_unit` mismatch fixed     | SERVER-14                                                         |
+| S11 I13, I14, I19                   | Open: wording not available (Q3)                     | SERVER-4                                                          |
 
 ---
 
 ## SERVER-1. Test settings do not run without PostgreSQL (fix)
+
+**Status (30-12-2026): done.** Server answers: `backend.test_settings` now runs on PostgreSQL; SQLite not supported.
 
 **What.** `backend/test_settings.py` says it runs "without PostgreSQL". It does not: migrations `apps/core/migrations/0050_issued_name_unique.py` and `0057_device_name_unique.py` run `DO $$` blocks.
 
@@ -42,6 +47,8 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 
 ## SERVER-2. Stale comment on reset (fix)
 
+**Status (30-12-2026): done.** Comment and tests match what the app sends.
+
 **What.** `apps/apk/views/apk/production/device.py`, `ResetDeviceView` docstring (around lines 704 to 709), says the app sends neither `cleared` nor `old_unit`. Since PR #192 the app sends `cleared: true` after a clear reply.
 
 **Example.** A developer reads the docstring, decides the app never sends `cleared`, and removes the `cleared` check. Release and reset then accept units that were never cleared.
@@ -53,6 +60,8 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 ---
 
 ## SERVER-3. Secrets in `Backend.zip` (security, now)
+
+**Status (30-12-2026): no rotation.** Product owner: the zip did not leave the company (Q2). Zip hygiene still applies: rebuild with `deploy/make_source_zip.sh`.
 
 **What.** `Backend.zip` contains `.env`, `DEVICE_SECRET_KEY.md`, and two database dumps in `backups/` (`aqua_20261222_121930.dump`, `aqua_20261223_034227.dump`). The file contents were not read for this document. Do not paste them anywhere.
 
@@ -70,6 +79,8 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 
 ## SERVER-4. Open configuration rules I13, I14, I19 (answer 9)
 
+**Status (30-12-2026): open.** Server has no wording for I13, I14, I19. Needs the text from product or the app team (Q3).
+
 **What.** The server-only identity rules are not yet written in the server text or docs. Answer 9 in `SERVER_TEAM_ANSWERS_30-12-2026.md` is partly done.
 
 **Example.** The app shows a rule message the server does not document. Nobody can tell whether the message or the rule is wrong.
@@ -79,6 +90,8 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 ---
 
 ## SERVER-5. The Receiver app key must match (critical)
+
+**Status (30-12-2026): open, critical.** Not confirmed. Fingerprint steps in Q1: `ble_key_fingerprint` exists in the zip. Waiting for key owner and firmware fingerprint.
 
 **What.** The server signs Bluetooth frames with `BLE_APP_KEY_HEX` (32 bytes, `apps/data_api/ble.py`). The Receiver checks them with its own 32-byte key (`AM_KEY_LEN` 32). If the two differ, every signed command is refused with `BAD_AUTH`.
 
@@ -98,6 +111,8 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 
 ## SERVER-6. Commit the server tree (answer 13)
 
+**Status (30-12-2026): conflict to resolve.** Server answer: in git, newer changes not committed since `bcb4ddf`, repo private. `gh` reports the repo as PUBLIC. See SERVER-16.
+
 **What.** The server tree is not in git. Changes cannot be reviewed or reverted, and the repo does not show the server state.
 
 **Example.** A bug is found in a server view. No commit shows when it was added or who changed it.
@@ -109,6 +124,8 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 ---
 
 ## SERVER-7. `device-delete/` route not used by the app (decision)
+
+**Status (30-12-2026): keep (product, Q10).** Server answer: kept and documented. `docs/API.md` update still to do.
 
 **What.** `apps/apk/urls.py` has `device-delete/`. The app does not call it. `docs/API.md` does not describe it.
 
@@ -126,6 +143,8 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 
 ## SERVER-8. Freshness states for "No data" (confirm)
 
+**Status (30-12-2026): answered (Q4).** Limit: 600 s or announced next report + 120 s, whichever is longer. Product accepted this rule (D4).
+
 **What.** The app shows "No data" only when the server state is `COMM_LOSS` or `WAIT_FRESH` (PR #193). The app no longer checks data age, so if the server keeps `OK` while data is old, the app shows a stale level as live.
 
 **Example.** A transmitter stops reporting. The server keeps state `OK` and the last level. The app shows the level and a running pump as live.
@@ -140,6 +159,8 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 
 ## SERVER-9. Bluetooth name reuse after 9999 (confirm, S6)
 
+**Status (30-12-2026): answered (Q5).** Names are never reused; series stops at 9999 with `bluetooth_names_used_up`.
+
 **What.** Bluetooth names are `SILTX` or `SILRX` plus four digits. Migrations `0050_issued_name_unique` and `0057_device_name_unique` add uniqueness. Confirm what happens after 9999.
 
 **Example.** The 9999th Receiver is set up. A new allocation wraps to `SILRX0000`. The app finds the old unit in a scan and reads the wrong one.
@@ -152,6 +173,8 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 
 ## SERVER-10. Test Receiver for live pump tests (support)
 
+**Status (30-12-2026): open.** Not available yet (Q12): needs a Receiver on the bench, MQTT reachable, `PUMP_COMMANDS_ENABLED` on.
+
 **What.** The live pump test needs a Receiver online on the test server. Without one, the command gets `409 receiver_offline`.
 
 **Example.** `POST /api/v1/devices/{uid}/commands` returns `409 receiver_offline`, message "Use Bluetooth next to the Receiver."
@@ -163,6 +186,8 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 ---
 
 ## SERVER-11. Reset of a never-cleared unit (S3, decision)
+
+**Status (30-12-2026): done (Q6).** Reset without a clear is refused with 409 `device_not_cleared`.
 
 **What.** `ResetDeviceView` (around lines 742 to 744): when the app sends neither `cleared` nor `old_unit`, the server records `cleared (not stated by the app)` and resets. A unit that was never cleared can be reset.
 
@@ -182,6 +207,8 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 
 ## SERVER-12. Release trusts `cleared` (S2, answered, test needed)
 
+**Status (30-12-2026): answered (Q7).** Accepted when the clear is stored; refused otherwise. Differs from the proposal. Test still to run.
+
 **What.** Answer 3 chose option B: release accepts `cleared` only after the clear reply is stored. The code path is in `ReleaseDeviceView` (around line 891, `device_not_cleared`). No test was run for the case `cleared: true` with no stored clear.
 
 **Example.** The app sends `cleared: true` after a lost clear reply. Without the check, the server returns the number to stock while the unit still holds it.
@@ -191,6 +218,8 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 ---
 
 ## SERVER-13. Wrong `enc_uid` answer (S5, confirm)
+
+**Status (30-12-2026): answered (Q8).** `enc_uid` is made per answer. If the secret cannot be read: 409 `secret_unreadable`.
 
 **What.** After a key change, the server may create details with a wrong `enc_uid`. The Receiver refuses them with `$1,format_error#`, and the app shows "the device did not accept the details" with no reason.
 
@@ -202,6 +231,8 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 
 ## SERVER-14. Registration, recreate and replace flow not reviewed (S10)
 
+**Status (30-12-2026): reviewed (Q9).** One mismatch found (replace did not send `old_unit`), fixed in the new app.
+
 **What.** The flow in `production/device.py` (registration around lines 203 to 327, recreate around 508 to 606, replace around 662 to 704) was not reviewed against the firmware replies `already_configured` and `busy`.
 
 **Example.** A unit is recreated after a failed registration. The firmware answers `already_configured`; the server may not handle it the same way.
@@ -212,8 +243,24 @@ Decision IDs CD1 to CD6 are in `docs/team/config-close-30-12-2026/APP_AND_SERVER
 
 ## SERVER-15. Secret in device responses (S7, confirm)
 
+**Status (30-12-2026): answered (Q11).** `secret_code`, `enc_uid`, `proof` only from `create-device/`, `recreate-device/`, `device-details/`.
+
 **What.** `device_data` returns `secret_code` and `proof` to the app (`production/device.py`, `device_data`). The app needs them to configure a device by design. Confirm no other endpoint returns them.
 
 **Options.** Keep by design and document it in `docs/API.md`. Pros: the app works. Cons: any client with the token sees the secret.
 
 **Done when.** The secret-returning endpoints are listed in `docs/API.md`, and no other endpoint returns them.
+
+---
+
+## SERVER-16. Server repo visibility and history (security, high)
+
+**What.** The server answer (Q13) says the repo is private. `gh repo view itsoftland/AquaCommunica` reports PUBLIC (30-12-2026).
+
+**Why it matters.** The zip holds `.env` and database dumps. If any were ever committed, anyone can read them.
+
+**Do now.** Confirm the visibility. Check git history for `.env`, `backups/` and `*.dump`. Make the repo private if it is public and should not be.
+
+**Warning.** Do not rotate secrets before the history check. Do not put secret values in any doc.
+
+**Done when.** Visibility is confirmed in writing, and the history check result is recorded.
