@@ -324,6 +324,8 @@ class _ReceiverConfigScreenState extends ConsumerState<ReceiverConfigScreen> {
             'Receiver settings',
             subtitle: _rxUid == null
                 ? widget.device.platformName
+                : _rxUid == '00000000'
+                ? '${widget.device.platformName} - not configured'
                 : 'RX-$_rxUid',
             mark: false,
           ),

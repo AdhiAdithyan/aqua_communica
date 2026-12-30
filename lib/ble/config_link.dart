@@ -406,7 +406,14 @@ class ConfigLink implements ActivationLink {
         text = await answer;
       } on TimeoutException {
         if (attempt == 0) continue;
-        throw const MappingException('No answer from the device. Send again.');
+        // A configured repeater answers only for 3 minutes after power-on
+        // (FR2_PC_CONFIG_WINDOW_MS); a blank one always answers.
+        throw MappingException(
+          RegExp(r'^SILRP').hasMatch(device.name)
+              ? 'The repeater answers configuration only for 3 minutes after it is '
+                    'switched on. Switch it off and on, then try again within 3 minutes.'
+              : 'No answer from the device. Send again.',
+        );
       }
       final ConfigReply reply;
       try {
