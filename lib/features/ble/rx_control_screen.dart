@@ -153,7 +153,11 @@ class _RxControlScreenState extends ConsumerState<RxControlScreen> {
                       children: [
                         ListTile(
                           title: const Text('Receiver'),
-                          trailing: Text(st.rxUid),
+                          trailing: Text(
+                            st.rxUid == '00000000'
+                                ? 'not configured'
+                                : st.rxUid,
+                          ),
                         ),
                         ListTile(
                           title: const Text('State'),
