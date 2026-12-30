@@ -224,6 +224,12 @@ void main() {
     await t.tap(find.byType(BackButton));
     await settle(t);
     await tapText(t, 'Account');
+    // Account is a lazy ListView: Log out is built only once scrolled to.
+    await t.scrollUntilVisible(
+      find.text('Log out'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tapText(t, 'Log out');
     await tapText(t, 'Log out'); // dialog button
     expect(find.byKey(const Key('login')), findsOneWidget);
