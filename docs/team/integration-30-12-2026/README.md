@@ -1,0 +1,38 @@
+# Integration check: app, server, firmware (30-12-2026)
+
+Checked: app `main` 15a43a5 (PR #194 merged); server code from `Backend.zip` as received 30-12-2026 (no git history, tree not committed); firmware from `Firmware codes.zip` (29-12-2026 builds).
+
+## Files, by owner
+
+| File | For | What it holds |
+|---|---|---|
+| [APP.md](APP.md) | App developers | Mobile tasks, each with evidence and done-when |
+| [SERVER.md](SERVER.md) | Server developers | Server tasks, security items, test fixes |
+| [FIRMWARE.md](FIRMWARE.md) | Firmware developers | Firmware questions and gaps against the app |
+| [COMMAND_MATRIX.md](COMMAND_MATRIX.md) | Everyone | Every command, code and frame: app, server, firmware side by side |
+
+Each task has an ID, an owner, and a done-when line. IDs stay the same when a task moves between files.
+
+## Status
+
+| Link | Result | Evidence |
+|---|---|---|
+| App to server, HTTP paths | Match. Every path the app calls has a server route. | Route files `apps/apk/urls.py`, `apps/core/urls.py`, `apps/data_api/urls.py` |
+| App to server, read calls (live) | 6 of 6 pass | `flutter test test/live_server_test.dart` against local server, parent_user seeded |
+| App to server, Bluetooth signing | Pass: `ble-command` returns a 32-byte signed frame | Same live run |
+| App to server, pump command | Not verified. Local test gets `409 receiver_offline` (no live Receiver). Expected by design. | Same live run with `LIVE_PUMP=true` |
+| Server unit tests | 636 pass on PostgreSQL 16 | `manage.py test apps` |
+| App unit tests | See app run result in APP.md | `flutter test` |
+| App to Receiver, Bluetooth | Match: UUIDs, frame sizes, command codes 0x01, 0x02, 0x03, 0x10, 0x30, state list (9 states), result codes | Firmware `RECEIVER/components/aqua_mgmt/include/aqua_mgmt.h`, `aqua_control.h` |
+| App to Receiver, signing layout | Match: AQRC 32 bytes, AQRP 64 bytes, HMAC over the same bytes | `apps/data_api/ble.py` against `aqua_mgmt.h` |
+| App to Receiver, signing key | NOT verified. Server `BLE_APP_KEY_HEX` must equal the Receiver key. The key is not in either tree and is not recorded here. | Owner of the key must confirm (SERVER-5) |
+| App to Gateway, TX, FR2 Bluetooth | Not built in the app | COMMAND_MATRIX rows G-1 to G-3 |
+| Wi-Fi (0x11) and OTA (0x20) on Receiver | Firmware only. The app and server do not send them. | COMMAND_MATRIX rows R-7, R-8 |
+
+## Older documents
+
+These are superseded by this folder for status. They are kept for history; do not use them for open items.
+
+- `docs/team/APP.md`, `docs/team/SERVER.md`: old open-item lists (statuses out of date).
+- `docs/team/FIRMWARE_*.md`, `docs/team/FIRMWARE_REVIEW_29-12-2026.md`: firmware review, still valid for firmware detail.
+- `docs/team/config-close-30-12-2026/`: configuration close, answers and questions. Status is as of PR #194.
