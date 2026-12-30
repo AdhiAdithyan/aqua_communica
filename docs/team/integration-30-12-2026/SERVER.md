@@ -264,3 +264,33 @@ Updated 30-12-2026 from `SERVER_ANSWERS_INTEGRATION_30-12-2026.md`, checked agai
 **Warning.** Do not rotate secrets before the history check. Do not put secret values in any doc.
 
 **Done when.** Visibility is confirmed in writing, and the history check result is recorded.
+
+---
+
+## SERVER-17. Customer transfer needs an OTP step (decided 30-12-2026, critical)
+
+**What.** Product decision: every customer account transfer needs an OTP sent to the account holder. Today the one-call route `POST /api/v1/customers/{id}/transfer-ownership` (`customer_views.py`, `ownership.transfer_now`) completes with no code. A parent_user session alone is enough.
+
+**Why it matters.** Anyone who holds a session can move all sites, devices and family away without a second check. The OTP flow on the apk and web routes exists, but it deletes the holder's login, which the one-call semantics must not do.
+
+**Request.** Replace the one-call route with two steps. Keep the one-call semantics of `transfer_now`: holder keeps login, every site and device with settings, history and alerts moves to the new owner, family (child users) removed, new owner emailed the sign-in.
+
+1. `POST /api/v1/customers/{id}/transfer-ownership/request` with the new owner body (same fields as `NewOwnerSerializer`, no password). Send a 6-digit code to the holder's email. Reply 202: `transfer_id`, `otp_expires_at`, `expires_in_seconds`, `otp_sent_to` (masked). Same rules as the apk flow: 5 minutes, 5 wrong codes cancel, 5 requests per hour.
+2. `POST /api/v1/customers/{id}/transfer-ownership/confirm` with `{transfer_id, otp}`. A right code runs the `transfer_now` steps in one transaction. Reply 200 with the same fields as the apk verify reply (`transfer_id`, `status`, `completed_at`, `new_owner`, `removed_users`).
+3. Both steps accept `Idempotency-Key`. Same key again changes nothing.
+4. Remove the one-call `POST` route after the new steps are live. Do not leave it callable without a code.
+5. Holder's own session is not ended by the confirm step.
+
+**Questions for the server team.**
+- Keep or change the apk and web OTP routes? They delete the holder's login. Product has not decided those for the web.
+- Reuse `request_transfer` for step 1 and split `transfer_now` for step 2, or write new code?
+
+**Options.**
+- A. Two new routes as above, one-call route removed. Pros: one contract for the app. Cons: server work and app code-entry step.
+- B. Add `otp` to the existing one-call body in two calls on the same route. Pros: no new URL. Cons: unclear contract; easy to misuse.
+
+**Recommendation.** A.
+
+**Needed.** Server team builds the routes. App team adds the code-entry step after the contract exists (APP-11).
+
+**Done when.** The one-call POST returns 404 or 405. A transfer needs a valid code. Wrong, expired and reused codes are refused. Holder keeps login after a completed transfer. Tests cover each refusal and idempotent retry.
