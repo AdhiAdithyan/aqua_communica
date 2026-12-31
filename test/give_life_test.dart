@@ -136,7 +136,7 @@ class _Repo extends FakeAuthRepository {
   }
 
   @override
-  Future<void> resetDevice(CreatedDevice identity) {
+  Future<void> resetDevice(CreatedDevice identity, {bool deadOrLost = false}) {
     if (resetError != null) throw resetError!;
     reset.add(identity.serialNumber);
     return super.resetDevice(identity);
@@ -387,6 +387,40 @@ void main() {
   final create = find.byKey(const Key('createDevice'));
   bool enabled(WidgetTester t) =>
       t.widget<FilledButton>(create).onPressed != null;
+
+  testWidgets('A-16: a reset forgets the unfinished number kept on the phone', (t) async {
+    final repo = _Repo(); final link = DummyActivationLink(); final kept = _PendingCreate();
+    final gw = (await t.runAsync(() async { final d = await repo.createDevice('gateway');
+      await link.writeIdentity((await link.scan('SILGW')).first, d); return d; }))!;
+    kept.value = gw;
+    await _open(t, repo, link, pendingCreate: kept);
+    await _tap(t, find.byType(BackButton));
+    await _tap(t, find.byKey(const Key('resetDevice')));
+    await t.enterText(find.byKey(const Key('serialNumber')), gw.serialNumber);
+    await _tap(t, find.byKey(const Key('findDevice')));
+    await _pickNumbered(t);
+    await _tap(t, find.byKey(const Key('runAction')));
+    await _tap(t, find.byKey(const Key('confirm')));
+    expect(repo.reset, [gw.serialNumber]);
+    expect(kept.value, isNull);
+  });
+
+  testWidgets('A-2: a dead or lost unit is ended without Bluetooth', (t) async {
+    final repo = _Repo(); final kept = _PendingCreate();
+    final gw = (await t.runAsync(() => repo.createDevice('gateway')))!;
+    kept.value = gw;
+    await _open(t, repo, DummyActivationLink(), pendingCreate: kept);
+    await _tap(t, find.byType(BackButton));
+    await _tap(t, find.byKey(const Key('resetDevice')));
+    await t.enterText(find.byKey(const Key('serialNumber')), gw.serialNumber);
+    await _tap(t, find.byKey(const Key('findDevice')));
+    await _tap(t, find.byKey(const Key('deadOrLost')));
+    expect(repo.reset, isEmpty);
+    await _tap(t, find.byKey(const Key('confirm')));
+    expect(repo.reset, [gw.serialNumber]);
+    expect(kept.value, isNull);
+    expect(find.textContaining('was not cleared'), findsOneWidget);
+  });
 
   testWidgets('type, device, create: the device gets the new serial', (
     t,

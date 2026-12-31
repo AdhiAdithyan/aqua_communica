@@ -80,6 +80,8 @@ final staffApiProvider = Provider<StaffApi>(
 final deviceLinkProvider = Provider<DeviceLink>(
   (ref) => AppConfig.useFakeData && AppConfig.useFakeAuth
       ? const DummyDeviceLink()
+      : AppConfig.bleConfig
+      ? SiteDeviceLink(ref.watch(activationLinkProvider))
       : const UnavailableDeviceLink(),
 );
 

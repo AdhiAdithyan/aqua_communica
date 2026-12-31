@@ -34,12 +34,9 @@ void main() {
         'flow': true,
         'patFault': false,
         'ageS': 5,
-        'at': DateTime.now()
-            .subtract(const Duration(seconds: 700))
-            .toIso8601String(),
         'state': state,
         'pump': {'phase': phase, 'leftS': 300},
-      }),
+      }, receivedAt: DateTime.now().subtract(const Duration(seconds: 700))),
     );
 
     test('an old age with server state OK is still fresh (server decides)', () {
@@ -48,8 +45,8 @@ void main() {
       expect(old().shownLevel, 50);
     });
 
-    test('a pump with no-data state is not shown as running', () {
-      expect(old(state: 'COMM_LOSS').pumpRunningShown, isFalse);
+    test('a running pump is shown with an old tank reading too (A-9)', () {
+      expect(old(state: 'COMM_LOSS').pumpRunningShown, isTrue);
       expect(old().pumpRunningShown, isTrue);
     });
   });

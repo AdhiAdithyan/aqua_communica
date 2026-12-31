@@ -131,7 +131,9 @@ class ConfigLink implements ActivationLink {
     } finally {
       await sub.cancel();
     }
-    if (oldReceiver) {
+    // Only when nothing else was found: an old Receiver nearby must not stop
+    // the set-up of a good one (A-15).
+    if (oldReceiver && seen.isEmpty) {
       throw const MappingException(
         'This Receiver has old firmware. Update it first.',
       );
@@ -171,7 +173,8 @@ class ConfigLink implements ActivationLink {
   ) async {
     // A-12: a retry reuses the set time of the first try for this serial.
     final now = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
-    final setTime = _setTimes[identity.serialNumber] ?? now;
+    final firstTime = _setTimes[identity.serialNumber];
+    final setTime = firstTime ?? now;
     final frame = _setFrame(identity, setTime);
     _setTimes[identity.serialNumber] = setTime;
     // A set that got no clear answer may have been saved. The next try reads
@@ -184,7 +187,14 @@ class ConfigLink implements ActivationLink {
           'check the device before sending again.',
       (p) async {
         if (unsure) {
-          final now = await _held(p, device);
+          CreatedDevice? now;
+          try {
+            now = await _held(p, device);
+          } on DeviceMismatch {
+            // Only one chip of a Gateway stored the first try (power cut):
+            // the same set with the same time repairs it (A-12).
+            if (firstTime == null) rethrow;
+          }
           if (now != null) {
             if (!now.matches(identity)) {
               throw const MappingException(

@@ -82,12 +82,17 @@ abstract class AuthRepository {
   /// leaves its mapping and becomes unregistered (dead). Safe to repeat.
   /// Only after the unit answered the clear, or its check showed it is blank:
   /// the call tells the server so (`cleared`: true).
-  Future<void> resetDevice(CreatedDevice identity);
+  /// [deadOrLost]: the user confirmed that the unit cannot be cleared.
+  Future<void> resetDevice(CreatedDevice identity, {bool deadOrLost = false});
 
   /// Releases a device that belongs to a customer or dealer, so that it can be
-  /// reset. [cleared]: the unit answered the clear over Bluetooth, or is dead
-  /// or lost (then false). Safe to repeat.
-  Future<void> releaseDevice(CreatedDevice identity, {required bool cleared});
+  /// reset. [cleared]: the unit answered the clear over Bluetooth.
+  /// [deadOrLost]: the user confirmed that it cannot be cleared. Safe to repeat.
+  Future<void> releaseDevice(
+    CreatedDevice identity, {
+    required bool cleared,
+    bool deadOrLost = false,
+  });
 
   /// Reports the result of giving [serialNumber] its details. success keeps
   /// the device registered. fail deletes the device row on the server: only
@@ -487,30 +492,33 @@ class HttpAuthRepository implements AuthRepository {
     String address, {
     String? oldUnit,
   }) => _post('${AppConfig.apkPrefix}/replace-device/', {
-        'date_time': _now(),
-        'device': {'sl_no': identity.serialNumber},
-        'device_type': serverDeviceType(identity.deviceType),
-        'bt_address': address,
-        'old_unit': ?oldUnit,
-      }, noReply: true);
+    'date_time': _now(),
+    'device': {'sl_no': identity.serialNumber},
+    'device_type': serverDeviceType(identity.deviceType),
+    'bt_address': address,
+    'old_unit': ?oldUnit,
+  }, noReply: true);
 
   @override
-  Future<void> resetDevice(CreatedDevice identity) =>
+  Future<void> resetDevice(CreatedDevice identity, {bool deadOrLost = false}) =>
       _post('${AppConfig.apkPrefix}/reset-device/', {
         'date_time': _now(),
         'device': {'sl_no': identity.serialNumber},
         'device_type': serverDeviceType(identity.deviceType),
-        'cleared': true,
+        if (deadOrLost) 'old_unit': 'released' else 'cleared': true,
       }, noReply: true);
 
   @override
-  Future<void> releaseDevice(CreatedDevice identity, {required bool cleared}) =>
-      _post('${AppConfig.apkPrefix}/release-device/', {
-        'date_time': _now(),
-        'device': {'sl_no': identity.serialNumber},
-        'device_type': serverDeviceType(identity.deviceType),
-        'cleared': cleared,
-      }, noReply: true);
+  Future<void> releaseDevice(
+    CreatedDevice identity, {
+    required bool cleared,
+    bool deadOrLost = false,
+  }) => _post('${AppConfig.apkPrefix}/release-device/', {
+    'date_time': _now(),
+    'device': {'sl_no': identity.serialNumber},
+    'device_type': serverDeviceType(identity.deviceType),
+    if (deadOrLost) 'old_unit': 'released' else 'cleared': cleared,
+  }, noReply: true);
 
   @override
   Future<RegistrationReply> reportRegistration({
@@ -818,13 +826,17 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> releaseDevice(
     CreatedDevice identity, {
     required bool cleared,
+    bool deadOrLost = false,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     _released.add(identity.serialNumber);
   }
 
   @override
-  Future<void> resetDevice(CreatedDevice identity) async {
+  Future<void> resetDevice(
+    CreatedDevice identity, {
+    bool deadOrLost = false,
+  }) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     _devices.remove(identity.serialNumber);
     _resetSerials.add(identity.serialNumber.toUpperCase());

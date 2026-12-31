@@ -171,7 +171,13 @@ class _LevelCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (v.flowShown != null)
+              if (v.overflowing)
+                const StatusPill(
+                  'Full, water still flowing in',
+                  tone: Tone.warning,
+                  icon: Icons.warning_amber,
+                )
+              else if (v.flowShown != null)
                 StatusPill(
                   v.flowShown! ? 'Water flowing in' : 'No inflow',
                   tone: v.flowShown! ? Tone.primary : Tone.neutral,
@@ -362,7 +368,7 @@ class _InfoCard extends ConsumerWidget {
             row(
               Icons.memory,
               v.l.state == 'OK' ? Tone.primary : Tone.warning,
-              const Text('Receiver state'),
+              const Text('Level data'),
               trailing: Text(v.l.state),
             ),
           ],
@@ -412,8 +418,9 @@ class _PumpCardState extends ConsumerState<_PumpCard> {
     final t = Theme.of(context).textTheme;
     final ps = ref.watch(pumpProvider(widget.rxUid));
     final ctl = ref.read(pumpProvider(widget.rxUid).notifier);
-    // Stale or faulty data says nothing about the pump: show it unknown.
-    final phase = widget.v.fresh ? widget.v.l.pump.phase : PumpPhase.unknown;
+    // The Receiver reports the pump itself, so an old tank reading does not
+    // hide it. The server sends UNKNOWN when the Receiver is silent (A-9).
+    final phase = widget.v.l.pump.phase;
     final (label, tone) = switch (phase) {
       PumpPhase.running => ('RUNNING  ${mmss(_left)}', Tone.success),
       PumpPhase.stopping => ('STOPPING (stop hold)', Tone.warning),

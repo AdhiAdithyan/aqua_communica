@@ -67,6 +67,14 @@ class SiteConfigScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
               ],
+              if (!s.active) ...[
+                const NoteBox(
+                  'This site is switched off. Its live level is not available.',
+                  icon: Icons.power_settings_new,
+                  tone: Tone.warning,
+                ),
+                const SizedBox(height: 12),
+              ],
               _DetailsCard(customerId: customerId, site: s, edit: edit),
               const SizedBox(height: 12),
               _DevicesCard(customerId: customerId, site: s, edit: edit),
@@ -81,7 +89,7 @@ class SiteConfigScreen extends ConsumerWidget {
               if (edit) ...[_ReceiverCard(site: s), const SizedBox(height: 12)],
               OutlinedButton.icon(
                 key: const Key('openTank'),
-                onPressed: s.missing.isNotEmpty
+                onPressed: s.missing.isNotEmpty || !s.active
                     ? null
                     : () => Navigator.of(context).push(
                         MaterialPageRoute<void>(

@@ -369,29 +369,36 @@ class TankLevel {
     this.flow = false,
     this.patFault = false,
     this.lowAlarm = false,
+    this.fullFlow = false,
     this.batt,
     this.battMv,
     this.at,
     required this.ageS,
     required this.state,
     required this.pump,
-  });
+    DateTime? receivedAt,
+  }) : receivedAt = receivedAt ?? DateTime.now();
+
+  /// When this phone got the answer: the age grows from here.
+  final DateTime receivedAt;
 
   final String tx;
   final int? lvl;
-  final bool flow, patFault, lowAlarm;
+  final bool flow, patFault, lowAlarm, fullFlow;
   final int? batt, battMv;
   final DateTime? at;
   final int ageS;
   final String state;
   final PumpState pump;
 
-  factory TankLevel.fromJson(Map j) => TankLevel(
+  factory TankLevel.fromJson(Map j, {DateTime? receivedAt}) => TankLevel(
+    receivedAt: receivedAt,
     tx: '${j['tx'] ?? ''}',
     lvl: _int(j['lvl']),
     flow: j['flow'] == true,
     patFault: j['patFault'] == true,
     lowAlarm: j['lowAlarm'] == true,
+    fullFlow: j['fullFlow'] == true,
     batt: _int(j['batt']),
     battMv: _int(j['battMv']),
     at: j['at'] == null ? null : DateTime.tryParse('${j['at']}'),

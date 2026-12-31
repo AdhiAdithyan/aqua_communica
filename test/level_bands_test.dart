@@ -49,8 +49,8 @@ void main() {
     },
   );
 
-  test('pump shown running only on fresh data', () {
+  test('a running pump is shown with old tank data too (A-9)', () {
     expect(v(phase: 'RUNNING').pumpRunningShown, isTrue);
-    expect(v(phase: 'RUNNING', state: 'COMM_LOSS').pumpRunningShown, isFalse);
+    expect(v(phase: 'RUNNING', state: 'COMM_LOSS').pumpRunningShown, isTrue);
   });
 }
