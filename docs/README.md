@@ -1,37 +1,60 @@
-# AQUA COMMUNICA app documents
+# AQUA COMMUNICA app: documentation index
 
-Documents for the AQUA COMMUNICA mobile app (Flutter, Android and iOS). They describe the app as built on `main`. When the code and a document differ, the code is right: fix the document.
+## What the app is
 
-| Document                                                                                       | For                      | What it holds                                                                         |
-| ---------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------- |
-| [SRS.md](SRS.md)                                                                               | Everyone                 | Software requirements: scope, roles, functions, rules, non-functional needs           |
-| [WIREFRAMES.md](WIREFRAMES.md)                                                                 | Design, test             | Screen layouts per flavor and role                                                    |
-| [UI.md](UI.md)                                                                                 | Design, developers, test | Look and feel, tokens, tabs per role, screen inventory, shared components, states     |
-| [FLOWCHARTS.md](FLOWCHARTS.md)                                                                 | Developers, test         | Sign-in, navigation, pump commands, Bluetooth, polling, token refresh                 |
-| [team/](team/README.md)                                                                                 | Each development team    | Open items per team (app, server, each firmware board) and the decisions that block them |
-| [CODE_TREE.md](CODE_TREE.md)                                                                   | Developers               | Source layout, what each file does, how the layers connect                            |
-| [API.md](API.md)                                                                               | Developers, server team  | Every server call the app makes, with request and response shapes                     |
-| [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md)                                               | Server team              | Contract for the customers API that the server still has to build                     |
-| [ROLE_TEST_RESULTS_30-12-2026.md](ROLE_TEST_RESULTS_30-12-2026.md) | Developers, test | Role test results, main 0a3c381 |
-| [EMULATOR_TEST_RESULTS_30-12-2026_main_1f56cd5.md](EMULATOR_TEST_RESULTS_30-12-2026_main_1f56cd5.md) | Developers, test | Android emulator results, main 1f56cd5 (demo) |
-| [TESTING.md](TESTING.md)                                                                       | Developers, test         | Automated tests, demo accounts, manual test checklist                                 |
-| [BUILD_AND_RELEASE.md](BUILD_AND_RELEASE.md)                                                   | Developers               | Flavors, build commands, settings, release steps                                      |
-| [user-guides/](user-guides/)                                                                   | End users, support       | How each kind of user works with the app                                              |
+AQUA COMMUNICA is a Flutter app for Android and iOS. It shows water tank levels and alerts from AQUA devices, lets users start and stop pumps over the internet or over Bluetooth, and gives staff tools to register devices and manage customers.
 
-## User guides
+The same code base builds two apps, called flavors. Each flavor allows a different set of user roles (see `lib/core/config.dart`, `AppFlavor.allows`).
 
-| Guide                                                   | Role                                | App            |
-| ------------------------------------------------------- | ----------------------------------- | -------------- |
-| [Account holder](user-guides/ACCOUNT_HOLDER.md)         | parent_user                         | AQUA COMMUNICA |
-| [Family member](user-guides/FAMILY_MEMBER.md)           | child_user                          | AQUA COMMUNICA |
-| [Dealer and executive](user-guides/DEALER_EXECUTIVE.md) | dealer, executive, dealer_executive | AQUA Staff     |
-| [Production](user-guides/PRODUCTION.md)                 | production                          | AQUA Staff     |
+| Flavor | App name on the phone | Android application id | iOS bundle id | Who signs in |
+|---|---|---|---|---|
+| `customer` | AQUA COMMUNICA | `in.co.softland.aquacommunica` | `in.co.softland.aquacommunica` (per `CLAUDE.md`; not checked in the iOS project files) | parent_user and child_user (customers) |
+| `staff` | AQUA Staff | `in.co.softland.aquacommunica.staff` | `in.co.softland.aquacommunica.staff` | executive, dealer, dealer_executive, production |
 
-Earlier review documents (28–29-12-2026, mismatches, fix requests, audits, 23-12 handoff) were replaced by `team/` and removed; they remain in git history.
+The Android ids come from `android/app/build.gradle.kts` (`applicationId`, and `applicationIdSuffix = ".staff"` on the staff flavor). The iOS staff bundle id and display name are set in the iOS build configurations (see `CLAUDE.md`, section Flavors).
 
-## Sources
+The app version in `pubspec.yaml` is `1.0.0+1`. The Dart SDK constraint is `^3.14.0`.
 
-- AQUA API specification v1.1 (`../aqua_kit/specs/`): data API (section 12), screen rules (section 15), Receiver Bluetooth (section 16).
-- AQUA phone–device interface v0.9 (`../aqua_kit/specs/AQUA_PHONE_DEVICE_INTERFACE_v0.9.md`): Bluetooth frames and result codes.
-- Briefs in `../aqua_kit/briefs/`.
-- The live server's APK API (`/AQUACOMMUNICA/apk/...`) for sign-in and device registration.
+## How to run
+
+The flavor is chosen with `--flavor` on Android. The app reads its server and demo settings from `--dart-define` values (`lib/core/config.dart`).
+
+```
+# Customer app, real login and live data
+flutter run --flavor customer --dart-define=API_ORIGIN=https://<server>
+
+# Customer app, offline demo (any password, OTP 1234)
+flutter run --flavor customer --dart-define=USE_FAKE_AUTH=true
+
+# Staff app, offline demo (any password, no OTP; demo accounts for the production, dealer and executive roles)
+flutter run --flavor staff --dart-define=USE_FAKE_AUTH=true
+
+# Unit and widget tests
+flutter test
+```
+
+A release build without `API_ORIGIN` fails with an error when the HTTP client is built (`lib/core/api_client.dart`, `AppConfig.originMissingInRelease`).
+
+On iOS the flavor comes from the Xcode scheme or configuration, not from `--dart-define=APP_FLAVOR` (see `CLAUDE.md`).
+
+Other `--dart-define` settings are listed in `docs/ARCHITECTURE.md`.
+
+## Documents in this folder
+
+| Document | What it covers |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Flavors, sign-in flows, roles and permissions, screens per role, state management, HTTP and token handling, data sources, weak-signal behaviour, staff license |
+| [CODE_TREE.md](CODE_TREE.md) | Directory tree of `lib/`, `test/` and `integration_test/` with one line per file |
+| [API.md](API.md) | Server endpoints used by the app |
+| [STAFF_CUSTOMERS_API.md](STAFF_CUSTOMERS_API.md) | Customers API used by the staff app |
+| [BLUETOOTH.md](BLUETOOTH.md) | Receiver and device Bluetooth protocol as used by the app |
+| [TESTING.md](TESTING.md) | Test suites, live server tests and device tests |
+| [BUILD_AND_RELEASE.md](BUILD_AND_RELEASE.md) | Building, signing and releasing both flavors |
+| [user-guides/ACCOUNT_HOLDER.md](user-guides/ACCOUNT_HOLDER.md) | User guide for customers (parent and child accounts) |
+| [user-guides/STAFF.md](user-guides/STAFF.md) | User guide for staff roles |
+
+## Related files outside this folder
+
+- `CLAUDE.md` (repository root): working rules, flavor and role summary, run commands.
+- `pubspec.yaml`: package list. `aqua_codec` is a path dependency on `../aqua_kit/dart`, and `sil_license` is a path dependency on `packages/sil_license`.
+- `analysis_options.yaml`: includes `package:flutter_lints/flutter.yaml`.
