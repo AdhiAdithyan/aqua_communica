@@ -21,7 +21,8 @@ const _codeTexts = <String, String>{
   'secret_unreadable':
       'The record of this device cannot be read. Contact support.',
   'device_not_cleared':
-      'Clear the unit over Bluetooth first. Nothing was changed.',
+      'Clear the unit over Bluetooth first, or confirm that it is dead or lost. '
+      'Nothing was changed.',
   'bluetooth_names_used_up':
       'No Bluetooth names are left for this device type. Contact support. '
       'Nothing was issued.',

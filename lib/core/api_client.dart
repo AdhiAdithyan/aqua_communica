@@ -54,7 +54,11 @@ class RetryInterceptor extends Interceptor {
   static bool isTransient(DioException e) =>
       ApiError.unreachable(e) ||
       (e.type == DioExceptionType.badResponse &&
-          const {502, 503, 504}.contains(e.response?.statusCode));
+          const {502, 503, 504}.contains(e.response?.statusCode) &&
+          !_switchedOff.contains(ApiError.fromDio(e).code));
+
+  /// Switched off on the server on purpose: sending again cannot help (A-7).
+  static const _switchedOff = {'pump_control_disabled', 'ble_signing_disabled'};
 
   static bool _safe(RequestOptions o) =>
       o.method == 'GET' ||

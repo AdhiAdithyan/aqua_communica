@@ -99,7 +99,12 @@ class CustomerSite {
     this.devices = const [],
     this.settings = const SiteSettings(),
     this.tank = const TankInfo(),
+    this.active = true,
   });
+
+  /// False when the site was switched off on the server's website: its live
+  /// level answers 404 site_inactive (A-5).
+  final bool active;
   final String siteId, name;
   final String? location;
   final List<SiteDevice> devices;
@@ -140,6 +145,7 @@ class CustomerSite {
       ],
       settings: SiteSettings.fromJson(j['settings'] as Map?),
       tank: TankInfo.fromJson(j['tank'] as Map?),
+      active: j['active'] != false,
     );
   }
 }
@@ -337,7 +343,8 @@ abstract class StaffApi {
 
   Future<SiteSettings> saveSettings(String siteId, SiteSettings s);
 
-  /// Adds a family member (child_user); the server emails them a set-password link.
+  /// Adds a family member (child_user); the server emails them their login
+  /// email and a password.
   Future<CustomerUser> addUser(
     String customerId, {
     required String email,

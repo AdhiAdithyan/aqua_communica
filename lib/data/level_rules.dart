@@ -9,14 +9,12 @@ class LevelView {
 
   bool get sensorFault => l.patFault || l.state == 'SENSOR_FAULT';
 
-  /// Age in seconds: the server's figure, or more when this phone has seen no
-  /// newer reading since (a failed poll keeps the last one, so the server's
-  /// figure would stop growing).
+  /// Age in seconds: the server's figure plus the time since its answer came
+  /// (a failed poll keeps the last answer). `at` is not compared with the
+  /// clock of this phone, which may be wrong (A-4).
   int get ageS {
-    final at = l.at;
-    if (at == null) return l.ageS;
-    final since = DateTime.now().difference(at).inSeconds;
-    return since > l.ageS ? since : l.ageS;
+    final since = DateTime.now().difference(l.receivedAt).inSeconds;
+    return since > 0 ? l.ageS + since : l.ageS;
   }
 
   /// Fresh = the server's state is not a no-data state. The server decides
@@ -107,6 +105,10 @@ extension LevelBandView on LevelView {
   /// Too old (or in a no-data state) to show; a sensor fault is not "stale".
   bool get isStale => !fresh && !sensorFault;
 
-  /// The pump is shown as running only while the data is fresh.
-  bool get pumpRunningShown => fresh && l.pump.phase == PumpPhase.running;
+  /// The Receiver reports the pump itself: an old tank reading does not hide
+  /// it. The server sends UNKNOWN when the Receiver is silent (A-9).
+  bool get pumpRunningShown => l.pump.phase == PumpPhase.running;
+
+  /// Full, and water still flows in (A-6).
+  bool get overflowing => fresh && !sensorFault && l.fullFlow;
 }

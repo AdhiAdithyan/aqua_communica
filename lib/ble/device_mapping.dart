@@ -4,6 +4,7 @@ import '../core/api_error.dart';
 import '../data/auth_repository.dart' show deviceTypes, serverDeviceType;
 import '../data/customers.dart';
 import '../data/models.dart';
+import 'device_activation.dart' show ActivationLink;
 
 /// A device the server says is free, with the details to send to it.
 class FreeDevice {
@@ -11,8 +12,12 @@ class FreeDevice {
     required this.serialNumber,
     required this.encryptedUuid,
     this.deviceType,
+    this.bluetoothName,
   });
   final String serialNumber;
+
+  /// The name the unit shows over Bluetooth (`bt_name`), such as SILRX0004.
+  final String? bluetoothName;
 
   /// Encrypted by the server; the app passes it on and never reads it.
   final String encryptedUuid;
@@ -30,6 +35,7 @@ class FreeDevice {
       serialNumber: serial,
       encryptedUuid: uuid,
       deviceType: j['device_type'] as String?,
+      bluetoothName: j['bt_name'] as String?,
     );
   }
 }
@@ -105,6 +111,42 @@ class UnavailableDeviceLink implements DeviceLink {
     'Connecting to this device over Bluetooth is not available in this '
     'version of the app yet.',
   );
+}
+
+/// The real link: finds the unit by its name and reads its serial number.
+/// Nothing is written: the unit got its details in production.
+class SiteDeviceLink implements DeviceLink {
+  const SiteDeviceLink(this._link);
+  final ActivationLink _link;
+
+  @override
+  bool get simulated => false;
+
+  @override
+  Future<void> sendDetails(FreeDevice d) async {
+    final name = d.bluetoothName ?? '';
+    if (name.isEmpty) {
+      throw const MappingException(
+        'The server sent no Bluetooth name for this device. Tell the support '
+        'team.',
+      );
+    }
+    MappingException? problem;
+    for (final unit in await _link.scan(name)) {
+      if (unit.name != name) continue; // SILRX0001 is not SILRX00012.
+      try {
+        final held = await _link.readIdentity(unit);
+        if (held?.serialNumber == d.serialNumber) return;
+      } on MappingException catch (e) {
+        problem = e; // Another unit nearby may be the right one.
+      }
+    }
+    throw problem ??
+        const MappingException(
+          'The device was not found nearby. Switch it on, stand close to it '
+          'and try again.',
+        );
+  }
 }
 
 enum MappingStep { check, device, save }

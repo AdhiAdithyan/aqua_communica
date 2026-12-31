@@ -61,6 +61,9 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
   /// server is tried again.
   CreatedDevice? _cleared;
 
+  /// Reset: ended as dead or lost, so nothing was cleared.
+  bool _deadDone = false;
+
   /// A customer's or dealer's unit: released on the server before the reset.
   bool _needsRelease = false;
 
@@ -182,7 +185,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
     _givenAt = null;
     _oldUnit = null;
     _saveProblem = null;
-    _resetDone = _oldCleared = _replaceDone = false;
+    _resetDone = _oldCleared = _replaceDone = _deadDone = false;
     _error = null;
   });
 
@@ -466,6 +469,7 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
       final repo = ref.read(authRepositoryProvider);
       if (_needsRelease) await repo.releaseDevice(_cleared!, cleared: true);
       await repo.resetDevice(_cleared!);
+      await _forgetKeptNumber(details.serialNumber);
       try {
         await ref
             .read(givenDeviceStoreProvider)
@@ -527,6 +531,51 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
         _doneSerial = details.serialNumber;
         _resetDone = true;
       });
+    });
+  }
+
+  /// The number is dead on the server: an unfinished Give Life kept on this
+  /// phone must not write it into a unit again (A-16).
+  Future<void> _forgetKeptNumber(String serial) async {
+    try {
+      final store = ref.read(pendingCreateStoreProvider);
+      if ((await store.get())?.serialNumber == serial) await store.remove();
+    } catch (_) {}
+  }
+
+  /// Reset for a unit that is dead or lost: nothing is cleared, only the
+  /// server is told (A-2).
+  Future<void> _runDeadOrLost() async {
+    final details = _details!;
+    final yes = await _ask(
+      'Is the device dead or lost?',
+      'Use this only when the device cannot be reached any more. '
+          '${details.serialNumber} is ended on the server and can never be '
+          'used again. This cannot be undone.',
+      'Dead or lost',
+      'Cancel',
+    );
+    if (!yes || !mounted) return;
+    await _step(_Busy.server, () async {
+      final repo = ref.read(authRepositoryProvider);
+      if (_needsRelease) {
+        await repo.releaseDevice(details, cleared: false, deadOrLost: true);
+      }
+      await repo.resetDevice(details, deadOrLost: true);
+      await _forgetKeptNumber(details.serialNumber);
+      try {
+        await ref.read(pendingReportStoreProvider).remove(details.serialNumber);
+        await ref
+            .read(givenDeviceStoreProvider)
+            .markEnded(details.serialNumber, GivenEnd.reset);
+      } catch (_) {}
+      if (mounted) {
+        setState(() {
+          _deadDone = true;
+          _doneSerial = details.serialNumber;
+          _resetDone = true;
+        });
+      }
     });
   }
 
@@ -859,7 +908,10 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
                 if (_resetDone) ...[
                   const SizedBox(height: 16),
                   NoteBox(
-                    _clearOnly
+                    _deadDone
+                        ? '${_doneSerial ?? ''} is unregistered. The device '
+                              'itself was not cleared: do not use it again.'
+                        : _clearOnly
                         ? 'The old device is cleared. ${details!.serialNumber} '
                               'stays registered for the device that replaced '
                               'it.'
@@ -900,6 +952,19 @@ class _DeviceServiceScreenState extends ConsumerState<DeviceServiceScreen> {
                             GiveLifeScreen(previousSerial: _checkedSerial),
                       ),
                     ),
+                  ),
+                ],
+                if (_reset &&
+                    details != null &&
+                    !_clearOnly &&
+                    !_done &&
+                    !_unreported &&
+                    _busy == null) ...[
+                  const SizedBox(height: 12),
+                  TextButton(
+                    key: const Key('deadOrLost'),
+                    onPressed: _runDeadOrLost,
+                    child: const Text('The device is dead or lost'),
                   ),
                 ],
                 const SizedBox(height: 16),
