@@ -143,6 +143,21 @@ void checkCommandFrame(List<int> f, String rxUid) {
   }
 }
 
+/// Length of the signed Wi-Fi settings frame (AQRW, server ble_setup.py).
+const wifiFrameLen = 178;
+
+/// Light sanity check on a server-built Wi-Fi frame before writing it
+/// unchanged: 178 bytes, magic AQRW, the Receiver's UID at [6–9].
+void checkWifiFrame(List<int> f, String rxUid) {
+  if (f.length != wifiFrameLen ||
+      String.fromCharCodes(f.sublist(0, 4)) != 'AQRW') {
+    throw FrameException('Server frame is not an AQRW Wi-Fi frame');
+  }
+  if (_uidHex(_u32(f, 6)) != rxUid.toUpperCase()) {
+    throw FrameException('Server frame is for another receiver');
+  }
+}
+
 /// A11: a blank Receiver reports UID 0 in its status frame. It has no number,
 /// so no signed command is made for it.
 String checkedRxUid(String uid) {

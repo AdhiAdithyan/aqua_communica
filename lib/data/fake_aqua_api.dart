@@ -338,6 +338,25 @@ class FakeAquaApi implements AquaApi {
       status: 501,
     );
   }
+
+  @override
+  Future<(List<int>, String)> bleWifiFrame(
+    String rxUid, {
+    required List<int> challenge,
+    required String ssid,
+    required String password,
+    required String ip,
+    required String mask,
+    required String router,
+    required String peerIp,
+    required int port,
+    required String idempotencyKey,
+  }) async {
+    throw ApiError(
+      'Bluetooth Wi-Fi set-up needs the real server (demo data is on).',
+      status: 501,
+    );
+  }
 }
 
 class _FakeCmd {

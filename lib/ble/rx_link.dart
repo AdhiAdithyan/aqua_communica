@@ -85,6 +85,16 @@ abstract class RxProfileTransport {
   Stream<List<int>> get resultBytes;
 }
 
+/// What the Wi-Fi set-up needs: STATUS (the challenge), the Wi-Fi write
+/// characteristic (843c0007) and RESULT notifications.
+abstract class RxWifiTransport {
+  Future<List<int>> readStatusBytes();
+  Future<void> writeWifi(List<int> frame);
+
+  /// RESULT notifications (12-byte AQRA frames).
+  Stream<List<int>> get resultBytes;
+}
+
 /// Pump command round trip (spec 16.4), keyless:
 /// read STATUS -> server signs with the challenge -> write frame unchanged ->
 /// wait RESULT -> read STATUS again (the challenge changes).
@@ -165,7 +175,7 @@ Future<void> writeAwaiting(
 }
 
 /// Receiver phone service over Bluetooth (spec v1.1 section 16).
-class RxLink implements RxTransport, RxProfileTransport {
+class RxLink implements RxTransport, RxProfileTransport, RxWifiTransport {
   RxLink(this.device);
   final BluetoothDevice device;
 
@@ -174,8 +184,9 @@ class RxLink implements RxTransport, RxProfileTransport {
   static final _command = Guid('843c0002-f215-4e9f-8ac9-a019bba5bb9b');
   static final _result = Guid('843c0003-f215-4e9f-8ac9-a019bba5bb9b');
   static final _profile = Guid('843c0004-f215-4e9f-8ac9-a019bba5bb9b');
+  static final _wifi = Guid('843c0007-f215-4e9f-8ac9-a019bba5bb9b');
 
-  BluetoothCharacteristic? _st, _cmd, _res, _prof;
+  BluetoothCharacteristic? _st, _cmd, _res, _prof, _wf;
 
   /// Connects and finds the AQUA service. A weak or busy link often fails
   /// the first time (Android GATT 133), so it tries once more.
@@ -233,6 +244,8 @@ class RxLink implements RxTransport, RxProfileTransport {
     _res = c(_result);
     // Profile (0004) is optional: older firmware may not expose it.
     _prof = s.characteristics.where((x) => x.uuid == _profile).firstOrNull;
+    // Wi-Fi write (843c0007) is optional too: older firmware lacks it.
+    _wf = s.characteristics.where((x) => x.uuid == _wifi).firstOrNull;
     await _st!.setNotifyValue(true);
     await _res!.setNotifyValue(true);
   }
@@ -278,6 +291,18 @@ class RxLink implements RxTransport, RxProfileTransport {
       throw FrameException('The receiver has no profile characteristic.');
     }
     return p.write(frame, withoutResponse: false, allowLongWrite: true);
+  }
+
+  /// Writes a 178-byte AQRW Wi-Fi frame to 843c0007, unchanged.
+  @override
+  Future<void> writeWifi(List<int> frame) {
+    final w = _wf;
+    if (w == null) {
+      throw FrameException(
+        'The receiver has no Wi-Fi characteristic. Update its firmware.',
+      );
+    }
+    return w.write(frame, withoutResponse: false, allowLongWrite: true);
   }
 
   Future<RxStatus> readStatus() async =>

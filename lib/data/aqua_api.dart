@@ -48,6 +48,23 @@ abstract class AquaApi {
     required String challenge,
     required String idempotencyKey,
   });
+
+  /// POST /devices/{rxUid}/ble-wifi -> {frame: 356 hex, peerUid}: a signed,
+  /// encrypted 178-byte AQRW frame with the Wi-Fi settings. [peerUid] (the
+  /// site's Gateway) is left out when the site has only one. The server does
+  /// not store or log the password; the app does not keep it either.
+  Future<(List<int>, String)> bleWifiFrame(
+    String rxUid, {
+    required List<int> challenge,
+    required String ssid,
+    required String password,
+    required String ip,
+    required String mask,
+    required String router,
+    required String peerIp,
+    required int port,
+    required String idempotencyKey,
+  });
 }
 
 String toHex(List<int> b) =>
@@ -226,6 +243,49 @@ class HttpAquaApi implements AquaApi {
         throw ApiError('Server returned a bad frame.');
       }
       return (f, min);
+    },
+  );
+
+  @override
+  Future<(List<int>, String)> bleWifiFrame(
+    String rxUid, {
+    required List<int> challenge,
+    required String ssid,
+    required String password,
+    required String ip,
+    required String mask,
+    required String router,
+    required String peerIp,
+    required int port,
+    required String idempotencyKey,
+  }) => _call(
+    () => _dio.post(
+      '$_p/devices/${Uri.encodeComponent(rxUid)}/ble-wifi',
+      data: {
+        'challenge': toHex(challenge),
+        'ssid': ssid,
+        'password': password,
+        'ip': ip,
+        'mask': mask,
+        'router': router,
+        'peerIp': peerIp,
+        'port': port,
+      },
+      options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+    ),
+    (d) {
+      final m = d as Map;
+      final List<int> f;
+      try {
+        f = fromHex('${m['frame']}');
+      } on FormatException {
+        throw ApiError('Server returned a bad frame.');
+      }
+      final peer = m['peerUid'];
+      if (f.length != 178 || peer is! String) {
+        throw ApiError('Server returned a bad frame.');
+      }
+      return (f, peer);
     },
   );
 }
