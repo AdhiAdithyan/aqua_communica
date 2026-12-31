@@ -590,7 +590,7 @@ The app runs the check first (`check-device-serial/`, then the Bluetooth step) b
 **204.** Unlinks the device from this site only. Other sites sharing it keep it.
 
 ### `POST /customers/{id}/users`
-**Use:** Add family member (staff and the account holder). The server emails the new user a link to set a password.
+**Use:** Add family member (staff and the account holder). The server emails the new user their login email and a password, not a link.
 
 | Parameter    | In   | Type   | Required | Notes                                     |
 | ------------ | ---- | ------ | -------- | ----------------------------------------- |
@@ -774,7 +774,7 @@ Tabs: Tanks, Home, Alerts, Nearby, Account.
 | Home: assign, replace, share, remove a device | `POST /AQUACOMMUNICA/apk/check-device-serial/` [3] (then Bluetooth step); `POST /sites/{id}/devices` [7]; `PUT /sites/{id}/devices/{uid}` [7]; `DELETE /sites/{id}/devices/{uid}` [7] |
 | Home: pump and alarm settings                 | `PUT /sites/{siteId}/settings` [7]                                                                                                                                                    |
 | Home: family members                          | `POST /customers/{id}/users` [7]; `DELETE /customers/{id}/users/{userId}` [7]                                                                                                         |
-| Home: transfer ownership                      | `POST /customers/{id}/transfer-ownership` [7]                                                                                                                                         |
+| Home: transfer ownership (two steps)          | `POST /customers/{id}/transfer-ownership/request` [7], then `POST /customers/{id}/transfer-ownership/confirm` with the 6-digit code [7]                                              |
 | Nearby: Receiver pump START/STOP              | `POST /devices/{rx}/ble-command` (cmd 1, 2) [6]                                                                                                                                       |
 | Nearby: Receiver pump mode                    | `POST /devices/{rx}/ble-command` (cmd 3, CONFIG) [6]                                                                                                                                  |
 

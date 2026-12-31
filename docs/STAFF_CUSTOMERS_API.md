@@ -80,11 +80,14 @@ The app does not choose who is allocated to whom; it only reads it. The server n
 | `PUT /sites/{siteId}/devices/{uid}`       | `{"serial_number", "device_type"}`     | `SiteDevice` (200)                      | Replaces device `uid` with a new one, see the replacement rules below                                                                                                                                                                         |
 | `DELETE /sites/{siteId}/devices/{uid}`    |                                        | 204                                     | Unlinks the device from this site only; other sites sharing it keep it, and the registration stays                                                                                                                                            |
 | `PUT /sites/{siteId}/settings`            | `SiteSettings`                         | `SiteSettings`                          | 400 if a value is out of range                                                                                                                                                                                                                |
-| `POST /customers/{id}/users`              | `{"email", "first_name", "last_name"}` | `CustomerUser` (201)                    | Creates a `child_user` and emails them a link to set a password                                                                                                                                                                               |
+| `POST /customers/{id}/users`              | `{"email", "first_name", "last_name"}` | `CustomerUser` (201)                    | Creates a `child_user` and emails them their login email and a password, not a link
 | `DELETE /customers/{id}/users/{userId}`   |                                        | 204                                     | 403 for the account holder (`parent_user`)                                                                                                                                                                                                    |
-| `POST /customers/{id}/transfer-ownership` | New owner, see below                   | 204                                     | `parent_user`, own account only. Sends an `Idempotency-Key`                                                                                                                                                                                   |
+| `POST /customers/{id}/transfer-ownership/request` | New owner, as `apk/create-parent-user/` without password | `TransferRequest` (201) | Account holder only. Emails a 6-digit code to the account holder; the response holds `id` and the masked `sent_to`. Sends an `Idempotency-Key`
+| `POST /customers/{id}/transfer-ownership/confirm` | `{"transfer_id", "otp"}` | 204 | Account holder only. Moves the sites once the code is right. Sends an `Idempotency-Key`
 
-**Transfer ownership** (route on the server; not yet tested with the app). The account holder hands all tanks and devices to a new owner.
+**Transfer ownership** (two steps; not yet tested with the app). The account holder hands all tanks and devices to a new owner.
+
+1. `POST /customers/{id}/transfer-ownership/request` with the new owner's details (no password):
 
 ```jsonc
 // body: as apk/create-parent-user/, without password, confirm_password and client_type
@@ -92,15 +95,10 @@ The app does not choose who is allocated to whom; it only reads it. The server n
  "address": "2 Lake Road", "district": "Ernakulam", "state": "Kerala", "pincode": "682001", "gst_number": "…"}   // gst_number optional
 ```
 
-The server does all of this in one transaction, or none of it:
-1. Creates a `parent_user` account for the new owner with a generated password. An email that already has an account returns 400 with the message on `email`, and nothing moves.
-2. Moves every site of the customer, with its devices, settings, history and alerts, and the dealer allocation.
-3. Removes the previous owner's `child_user` accounts from the sites. The previous owner keeps an account with no sites, and `GET /customers/me` still answers for it.
-4. From then on refuses pump commands and `ble-command` signing for these devices from the previous owner and their family.
+   The server emails a 6-digit code to the account holder and answers `{"id": <transfer_id>, "sent_to": "<masked email>"}`. Nothing moves yet.
+2. `POST /customers/{id}/transfer-ownership/confirm` with `{"transfer_id": <id>, "otp": "<6 digits>"}`. Once the code is right, the server moves every site of the customer, with its devices, settings, history and alerts, and the dealer allocation. It then emails the username (the email address) and password to the new owner. Make the password temporary and ask for a new one at the first sign-in, because email is not private. Never return the password to the app or write it in a log.
 
-Then it emails the username (the email address) and password to the new owner. Make the password temporary and ask for a new one at the first sign-in, because email is not private. If the email fails, keep the transfer and let support send it again. Never return the password to the app or write it in a log.
-
-The same `Idempotency-Key` again returns the first result: the app resends after a lost answer. 400 when the customer has no sites.
+Each step sends an `Idempotency-Key`. The app resends the same key after a lost answer, so the same key returns the first result. A new code (a new request) makes the earlier code invalid. 400 when the customer has no sites.
 
 **Device assignment rules** (the app shows the server's message):
 - The serial number must belong to a device that production registered through `apk/register-device/`. Otherwise return 404: "No registered device has this serial number."
