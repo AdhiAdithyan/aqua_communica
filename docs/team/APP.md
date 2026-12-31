@@ -78,9 +78,22 @@ These come from the configuration close (29-12-2026). The firmware for all board
 
 ### A10. Unreachable mismatch branch (Open, cleanup, not blocking)
 
-- **Where:** `lib/ble/config_link.dart`, lines 134 and 241–244. The transmitter never sends `$0,mismatch#`.
+- **Where:** `lib/ble/config_link.dart`, `readIdentity` and `clearIdentity` (the `mismatch` cases). The transmitter never sends `$0,mismatch#`.
 - **Fix:** remove the branch for devices that never send it, or add a comment.
 - **Check:** analyzer clean; tests unchanged.
+
+### A-12. Gateway retry with the same set time (Done, PR #227)
+
+- **Where:** `lib/ble/config_link.dart`, `writeIdentity` (`_setTimes`).
+- **Was:** every try used a new set time. A Gateway whose second chip failed answered `store_failed` every time, and `mismatch` to a check was not sent again.
+- **Now:** a retry for the same serial sends the first try's set time. On `store_failed` then `mismatch` to a check, the same set is sent once more. A `mismatch` from `_held` raises `DeviceMismatch`, not the generic text. If it still fails: "The device could not store the details again. Use Reset Device, then send again."
+- **Check:** `test/ble_config_test.dart`, "A-12".
+
+### A-14. Receiver 1.2.0 `AQRX-` name (Done, PR #227)
+
+- **Where:** `lib/ble/device_activation.dart` (`bleNameMatches`), `lib/ble/config_link.dart` (`scan`).
+- **Now:** `AQRX-<uid>` matches no set-up type. A scan for `SILRX` that sees it reports "This Receiver has old firmware. Update it first." PR #215's acceptance is reversed.
+- **Check:** `test/ble_name_alias_test.dart`.
 
 ### A11. UID 0 read from a blank Receiver (Done)
 
