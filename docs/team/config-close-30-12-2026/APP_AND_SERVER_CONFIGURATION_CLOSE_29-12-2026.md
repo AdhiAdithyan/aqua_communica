@@ -316,7 +316,7 @@ Each decision has a real example and recommended answer. Give one letter for eac
 
 ## 5. What is NOT an issue (closed, no change needed)
 
-- Set time: the app sets it from the phone clock for every device (config_link.dart, line 505). The server does not need to send it. An earlier note asking the server to send set time was wrong and is withdrawn.
+- Set time: the app sets it from the phone clock for a new set-up (`_setFrame` call in `writeIdentity`, `config_link.dart`). A retry of the same set-up reuses the first try's set time for that serial (PR #227, A-12). The server does not need to send it. An earlier note asking the server to send set time was wrong and is withdrawn.
 - Busy and format_error handling in the app (config_link.dart 203, 277, 369-372, 403-409): already in place.
 
 ---

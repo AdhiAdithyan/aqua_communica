@@ -18,7 +18,7 @@ Detail per item: [APP.md](APP.md). Server items: [SERVER_PENDING_REPORT.md](SERV
 
 | #  | Item                                                  | Blocker                                                              | Ref     |
 | -- | ----------------------------------------------------- | -------------------------------------------------------------------- | ------- |
-| 6  | Bench checks, including the `AQRX-` blank name        | Receiver on the bench (APP-3)                                        | APP-3   |
+| 6  | Bench checks (a Receiver 1.2.0 `AQRX-` unit is refused at set-up, not set up) | Receiver on the bench (APP-3)                                        | APP-3   |
 | 7  | Live pump test                                        | Test server with a Receiver (SERVER-10)                              | APP-6   |
 | 8  | Live tests: replace, release, reset                   | Same as 7                                                            | APP-7   |
 | 9  | Live tests: staff customer write calls                | Same as 7                                                            | APP-8   |
@@ -36,7 +36,8 @@ Detail per item: [APP.md](APP.md). Server items: [SERVER_PENDING_REPORT.md](SERV
 ## Done this session (for reference)
 
 - Error texts for every production and pump code: PR #199, #214, #216 (APP-1).
-- Blank Receiver `AQRX-<uid>` scan: PR #215.
+- Blank Receiver `AQRX-<uid>` scan: PR #215, reversed by PR #227 (`AQRX-` = Receiver 1.2.0, refused as old firmware).
+- Gateway retry keeps the first try's set time; store_failed + mismatch is sent again with it once: PR #227 (A-12).
 - Config reply parser covers every reply code in 29-12 `aqua_config.c`.
 - Transfer code-entry step: PR #208 (APP-11, live test open).
 
@@ -89,7 +90,7 @@ Checked: app `main` `87ba2c8`; server GitHub `master` `0939c56`; firmware `Firmw
 **App: reply handling**
 9. Config reply parser covers every reply code in 29-12 `aqua_config.c`.
 10. Reset: `$2,not_configured#` treated as success (`config_link.dart`, clear switch). `$0,not_configured#` at check skips the clear. Read-back in `device_service_screen.dart`. Hardware not run.
-11. Blank name `AQRX-<uid>` accepted for blank scan (PR #215). Hardware not run.
+11. `AQRX-<uid>` (Receiver 1.2.0) refused at set-up with "This Receiver has old firmware. Update it first." (PR #227, replaces PR #215). Hardware not run.
 
 **Server vs app: production endpoints**
 12. Routes exist for all production endpoints; app uses the same paths.

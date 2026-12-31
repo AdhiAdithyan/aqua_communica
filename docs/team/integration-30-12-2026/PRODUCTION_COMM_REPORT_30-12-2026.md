@@ -63,7 +63,7 @@ Also open, not production: TX, FR2 and Gateway phone services `843c504d`, `843c1
 | A6 | Reset read-back not run on hardware (`device_service_screen.dart` `_clear`; `config_link.dart` clear switch) | Logic checked: `$2,not_configured#` = success; check `$0,not_configured#` skips clear | Reset on blank unit → no error, read-back blank | Logic right on paper | Not run | Bench run (APP-3) |
 | A7 | Live production tests not run (APP-7 replace, release, reset; APP-10 write bodies) | No test server with a Receiver | Replace live call untested | Catches body mismatch | Needs test server and Receiver | Run after F2 and test server exist |
 
-Done, no action: error texts for all production and pump codes (#199, #214, #216); `AQRX-` blank scan (#215); config reply parser covers all 29-12 codes; device-details fields match server response; START 600 s rule (P3, #224).
+Done, no action: error texts for all production and pump codes (#199, #214, #216); `AQRX-` blank scan (#215, reversed by #227: Receiver 1.2.0 refused as old firmware); config reply parser covers all 29-12 codes; device-details fields match server response; START 600 s rule (P3, #224).
 
 ---
 
