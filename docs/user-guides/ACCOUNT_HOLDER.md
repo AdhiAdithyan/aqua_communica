@@ -95,7 +95,7 @@ Use this when someone else takes over your tanks, for example when you sell the 
 
 1. **Home** → **Transfer ownership**.
 2. Enter the new owner's details. Use an email address that has no AQUA account yet.
-3. Tap **Transfer ownership**, check the email address, then tap **Transfer**.
+3. Tap **Transfer ownership**. AQUA COMMUNICA emails a 6-digit code to you. Enter it on the next screen and tap **Confirm**. Nothing moves until the code is right.
 
 All your tanks and devices move to the new owner, who gets the username and password by email. You and your family members can no longer see or control them. You cannot undo this.
 
