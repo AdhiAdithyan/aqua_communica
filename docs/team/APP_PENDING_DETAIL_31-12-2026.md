@@ -16,22 +16,28 @@ Note on naming: the repo's `APP.md` uses its own A-numbers (A1 to A12, A-12 to A
 
 ## Quick index
 
-| #    | Priority | Item                                                               | Evidence in repo      | Blocked by                       |
-| ---- | -------- | ------------------------------------------------------------------ | --------------------- | -------------------------------- |
-| A-1  | High     | Assign and Replace on a site always stop with the real server      | Yes (partial)         | Server or device link            |
-| A-2  | High     | Dead or lost unit cannot be released or reset                      | Yes                   | Server decision CD2              |
-| A-3  | Medium   | `device_not_cleared` text does not mention dead or lost units      | Partial               | Exact text not in repo           |
-| A-4  | Medium   | START can be blocked by a wrong phone clock                        | Partial               | None                             |
-| A-5  | Medium   | A switched-off site looks normal                                   | No                    | Not in repo                      |
-| A-6  | Medium   | No warning when tank is full and water still flows (`fullFlow`)    | No                    | Firmware reply needed (proposed) |
-| A-9  | Medium   | Running pump is hidden when tank reading is old                    | Partial               | None                             |
-| A-11 | Medium   | Wi-Fi settings over Bluetooth are missing                          | Yes                   | FIRMWARE-3 (`0x11` frame spec)   |
-| A-7  | Low      | 503 `pump_control_disabled` and `ble_signing_disabled` are retried | Partial               | None                             |
-| A-8  | Low      | Old text about family email and one-step transfer                  | Partial               | Exact text not in repo           |
-| A-10 | Low      | "Receiver state" shows the tank level state                        | Partial               | None                             |
-| A-13 | Low      | Unknown warnings are shown                                         | Yes: no change needed | None                             |
+Updated 31-12-2026 after PRs #230 (app fixes), #231 (docs A-8) and #232 (Receiver Wi-Fi, A-11). The per-item sections below are the analysis from before the fixes: read this index for the current state.
 
-Done in #227: A-12 (Gateway retry keeps the first set time) and A-14 (`AQRX-` Receiver refused as old firmware).
+| #    | Priority | Item                                                               | Status                                              | Still to do                                                                 |
+| ---- | -------- | ------------------------------------------------------------------ | --------------------------------------------------- | --------------------------------------------------------------------------- |
+| A-1  | High     | Assign and Replace on a site always stop with the real server      | Done, PR #230 (`SiteDeviceLink`)                    | Test on a real unit                                                         |
+| A-2  | High     | Dead or lost unit cannot be released or reset                      | Done, PR #230 (server option B, live)               | Test on a real unit                                                         |
+| A-3  | Medium   | `device_not_cleared` text does not mention dead or lost units      | Done, PR #230                                       | None                                                                        |
+| A-4  | Medium   | START can be blocked by a wrong phone clock                        | Done, PR #230 (server `ageS`)                       | None                                                                        |
+| A-5  | Medium   | A switched-off site looks normal                                   | Done, PR #230 (`"active": false`)                   | None                                                                        |
+| A-6  | Medium   | No warning when tank is full and water still flows (`fullFlow`)    | Done, PR #230                                       | None; source is `GET /sites/<id>/level`                                     |
+| A-7  | Low      | 503 `pump_control_disabled` and `ble_signing_disabled` are retried | Done, PR #230                                       | None                                                                        |
+| A-8  | Low      | Old text about family email and one-step transfer                  | Done, PR #231 (docs)                                | None                                                                        |
+| A-9  | Medium   | Running pump is hidden when tank reading is old                    | Done, PR #230                                       | None                                                                        |
+| A-10 | Low      | "Receiver state" shows the tank level state                        | Done, PR #230 (row renamed "Level data")            | None                                                                        |
+| A-11 | Medium   | Wi-Fi settings over Bluetooth are missing                          | Receiver done, PR #232                              | Gateway Wi-Fi (`AQGW`, 843c1007); hardware test; firmware frame size (178 or 64 bytes) |
+| A-12 | Medium   | Gateway retry: fixed for a failed store, not a power cut           | Done (#227, and PR #230)                            | None                                                                        |
+| A-13 | Low      | Unknown warnings are shown                                         | Closed: no change needed                            | None                                                                        |
+| A-14 | Low      | `AQRX-` Receiver refused as old firmware                           | Done (#227); see A-15                               | None                                                                        |
+| A-15 | High     | One old Receiver nearby stops set-up of every good Receiver        | Done, PR #230                                       | None                                                                        |
+| A-16 | Medium   | After Reset Device, the app offers the ended number again          | Done, PR #230                                       | None                                                                        |
+
+Not on the list, still open: real-device tests of assign, replace, Receiver set-up and reset; live server tests (Wi-Fi returns 503 `ble_signing_disabled` until the server Bluetooth key is set; the 8 live tests need `LIVE_TOKEN`); one run with the real `aqua_kit` instead of the stand-in for `aqua_codec`.
 
 ---
 
@@ -222,9 +228,11 @@ Done in #227: A-12 (Gateway retry keeps the first set time) and A-14 (`AQRX-` Re
 
 ## Open decisions to record
 
-| #    | Decision           | Options                                   | Status            |
-| ---- | ------------------ | ----------------------------------------- | ----------------- |
-| A-2  | Dead or lost reset | A, B (recommended), C                     | Server team (CD2) |
-| A-1  | Live device link   | Connect now, or after CD7                 | Open              |
-| A-6  | `fullFlow` source  | Firmware flow reading, or existing code 2 | Open              |
-| A-11 | Wi-Fi screen       | Wait for FIRMWARE-3, or build on `0x10`   | Wait recommended  |
+Updated 31-12-2026.
+
+| #    | Decision           | Options                                   | Status                                                    |
+| ---- | ------------------ | ----------------------------------------- | --------------------------------------------------------- |
+| A-2  | Dead or lost reset | A, B (recommended), C                     | Done: option B is live on the server; app in PR #230      |
+| A-1  | Live device link   | Connect now, or after CD7                 | Done: connected now (PR #230)                             |
+| A-6  | `fullFlow` source  | Firmware flow reading, or existing code 2 | Done: `GET /sites/<id>/level` (server answer, PR #230)    |
+| A-11 | Wi-Fi screen       | Wait for FIRMWARE-3, or build on `0x10`   | Done: Receiver screen built on `ble-wifi` (PR #232); Gateway open |
