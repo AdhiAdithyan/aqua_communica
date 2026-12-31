@@ -57,6 +57,7 @@ aqua_communica/
 │   │   ├── config_frames.dart        `$0/$1/$2` text frames, CRC32C, HMAC-SHA256; fields of a config set
 │   │   ├── rx_config.dart            Receiver CONFIG 0x03: pump mode bits and starter pulse
 │   │   ├── rx_profile.dart           Receiver profile write: stored-limit check, retry once on BAD_AUTH / BAD_CHALLENGE, restart
+│   │   ├── wifi_setup.dart           Receiver Wi-Fi: signed AQRW frame, write 843c0007, result 0x11, one re-sign on BAD_CHALLENGE
 │   │   └── tx_scanner.dart           Classifies Bluetooth adverts as AQUA transmitters and Receivers
 │   │
 │   └── features/
@@ -79,7 +80,8 @@ aqua_communica/
 │       │   ├── customer_detail_screen.dart  One account: contact, sites, family users; Transfer ownership on Home
 │       │   ├── site_config_screen.dart    One site: details, devices, pump and alarm settings
 │       │   ├── tank_fields.dart           Tank type, height, capacity, sensors (Add and Edit site)
-│       │   └── receiver_config_screen.dart  Receiver pump mode over Bluetooth (CONFIG 0x03)
+│       │   ├── receiver_config_screen.dart  Receiver pump mode over Bluetooth (CONFIG 0x03)
+│       │   └── receiver_wifi_screen.dart  Receiver Wi-Fi over Bluetooth (AQRW, 0x11); from Nearby
 │       ├── devices/
 │       │   ├── register_device_screen.dart  Production: Register tab, three buttons and the device list
 │       │   ├── give_life_screen.dart   Read, create or change, write, read back
