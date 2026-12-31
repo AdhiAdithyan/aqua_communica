@@ -477,6 +477,17 @@ The app checks the Receiver's AQRA read-back (mode [10], pulse [11]) against wha
 
 **App flow** (`lib/ble/rx_profile.dart`, `runRxProfile`): read STATUS (challenge) and the Profile → this call → check the frame (`AQRP`, Receiver UID) → write it to 843c0004 → wait for the RESULT with command `0x10`: `0` stored, `9` refused, `10` could not store, `4`/`5` a moved challenge (signed again once). A `0` is success: the profile read still shows the **active** limit until a restart, so no read-back is compared. The limit becomes active after a restart.
 
+### `POST /devices/{rxUid}/ble-wifi`
+**Use:** sets the Receiver's Wi-Fi over Bluetooth (Receiver Wi-Fi, opened from Nearby by staff and the account holder). Not child users or production. The device must be on one of the caller's sites.
+
+Body: `challenge` (16 hex digits, from the device's status), `ssid` (1 to 32 bytes), `password` (8 to 63 plain characters), `ip`, `mask`, `router`, `peerIp` (the Gateway of the site), `port` (1024 to 65535, the same on both ends), and optional `peerUid` (only when the site has more than one Gateway). `Idempotency-Key` header, one per write.
+
+**200:** `{"frame": "<356 hex>", "peerUid": "<8 hex>"}`: `frame` is the signed, encrypted 178-byte AQRW frame, written unchanged to characteristic 843c0007. The password is never stored, logged or returned.
+
+**App flow** (`lib/ble/wifi_setup.dart`, `runWifiSetup`): read STATUS → this call → check the frame (`AQRW`, length 178, Receiver UID) → write it to 843c0007 → wait for the RESULT with command `0x11`: `0` saved, `11` refused (check the settings), `4`/`5` a moved challenge (signed again once). A timeout says the settings may or may not be saved. Gateway Wi-Fi (`AQGW`, 843c1007) is not in the app yet.
+
+**Errors:** 400 (the message names the field); 401; 403; 404; 409 `device_not_on_site`, `peer_not_on_site`, `peer_ambiguous`; 503 `ble_signing_disabled`.
+
 ### Restart the Receiver (`ble-command`, cmd 48)
 
 After a stored `ble-profile` write (`restartRequired: true`), the app offers **Restart receiver now**. It is the same signed command as the pump flow: `POST /devices/{rxUid}/ble-command` with `{"cmd": 48, "arg1": 0, "arg2": 0, "challenge": "<16 hex>"}` and an `Idempotency-Key`; the 32-byte AQRC frame is written unchanged to the command characteristic (843c0002). The RESULT for command `0x30` comes first; the Receiver restarts about 1 s later, so the Bluetooth link drops (the app does not report it as a loss). Result `3` (BUSY) means a pump pattern or an update is running: the stored limit stays pending. Restarting is optional: a power cycle does the same.

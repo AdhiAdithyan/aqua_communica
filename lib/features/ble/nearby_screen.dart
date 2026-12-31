@@ -9,6 +9,7 @@ import '../../data/providers.dart';
 import '../common/theme.dart';
 import '../common/widgets.dart';
 import '../customers/receiver_config_screen.dart';
+import '../customers/receiver_wifi_screen.dart';
 import 'rx_control_screen.dart';
 
 /// Scans for transmitter adverts (0x2ED0 Origin24, legacy 0x01D9) and
@@ -208,8 +209,8 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
                 // mode; family members only control the pump.
                 final staff =
                     ref.read(currentUserProvider)?.role.canEditSites ?? false;
-                final settings = staff
-                    ? await showModalBottomSheet<bool>(
+                final choice = staff
+                    ? await showModalBottomSheet<String>(
                         context: context,
                         builder: (ctx) => SafeArea(
                           child: Column(
@@ -219,7 +220,7 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
                                 leading: const Icon(Icons.power_settings_new),
                                 title: const Text('Pump control'),
                                 subtitle: const Text('Start or stop the pump'),
-                                onTap: () => Navigator.pop(ctx, false),
+                                onTap: () => Navigator.pop(ctx, 'control'),
                               ),
                               ListTile(
                                 leading: const Icon(Icons.tune),
@@ -227,18 +228,31 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
                                 subtitle: const Text(
                                   'Start-hold, stop-until-start, starter pulse',
                                 ),
-                                onTap: () => Navigator.pop(ctx, true),
+                                onTap: () => Navigator.pop(ctx, 'settings'),
+                              ),
+                              ListTile(
+                                leading: const Icon(Icons.wifi),
+                                title: const Text('Receiver Wi-Fi'),
+                                subtitle: const Text(
+                                  'Network name, password and addresses',
+                                ),
+                                onTap: () => Navigator.pop(ctx, 'wifi'),
                               ),
                             ],
                           ),
                         ),
                       )
-                    : false;
-                if (settings == null || !mounted) return;
+                    : 'control';
+                if (choice == null || !mounted) return;
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => settings
+                    builder: (_) => choice == 'settings'
                         ? ReceiverConfigScreen(
+                            device: device,
+                            siteRxUid: widget.siteRxUid,
+                          )
+                        : choice == 'wifi'
+                        ? ReceiverWifiScreen(
                             device: device,
                             siteRxUid: widget.siteRxUid,
                           )
