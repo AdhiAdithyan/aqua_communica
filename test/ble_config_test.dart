@@ -466,6 +466,22 @@ void main() {
       expect(port.sent.length, 2);
     });
 
+    test('A-12: store_failed then mismatch is sent again with the same set time', () async {
+      final port = FakePort(
+        (f, n) => f.startsWith(r'$0')
+            ? [r'$0,mismatch#']
+            : [
+                n == 1
+                    ? r'$1,store_failed#'
+                    : r'$1,saved,10000002,202611TX00000002#',
+              ],
+      );
+      await linkWith(port).writeIdentity(tx, txIdentity());
+      final sets = port.sent.where((f) => f.startsWith(r'$1')).toList();
+      expect(sets.length, 2);
+      expect(sets[1], sets[0]);
+    });
+
     test('a failed write is tried once more, then saved', () async {
       final port = FakePort((f, n) => [r'$1,saved,10000002,202611TX00000002#'])
         ..sendFailures = 1;

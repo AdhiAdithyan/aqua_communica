@@ -6,11 +6,10 @@ import '../data/auth_repository.dart' show deviceTypes;
 import 'device_mapping.dart' show MappingException;
 
 /// True when an advertised [name] belongs to a device of the type named
-/// [bluetoothName] (SILRX, SILGW, ...). Receivers from firmware 30-12-2026
-/// advertise `AQRX-<uid>` instead of `SILRX`, so that prefix is accepted too.
+/// [bluetoothName] (SILRX, SILGW, ...). A Receiver 1.2.0 advertises
+/// `AQRX-<uid>`: it cannot be set up, so that name does not match (A-14).
 bool bleNameMatches(String name, String bluetoothName) =>
-    name.startsWith(bluetoothName) ||
-    (bluetoothName == 'SILRX' && name.startsWith('AQRX-'));
+    name.startsWith(bluetoothName);
 
 /// A product type that can be given life, with the Bluetooth name its blank
 /// devices show. The name filters the scan.
