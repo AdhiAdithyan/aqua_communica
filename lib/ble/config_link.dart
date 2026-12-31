@@ -64,6 +64,11 @@ class ConfigLink implements ActivationLink {
   /// Bluetooth addresses whose last set got no clear answer (A-23).
   final _maybeSaved = <String>{};
 
+  /// A-12: the set time of the first try for each serial number, kept until
+  /// that set is saved. A retry sends the same time: a Gateway whose second
+  /// chip failed only repairs itself with the same time.
+  final _setTimes = <String, int>{};
+
   /// Wait before the one more try after a `busy` reply.
   static const busyWait = Duration(seconds: 1);
 
@@ -83,10 +88,17 @@ class ConfigLink implements ActivationLink {
       throw const MappingException('Turn Bluetooth on, then scan again.');
     }
     final seen = <String, NearbyDevice>{};
+    // A-14: a Receiver 1.2.0 advertises AQRX-<uid>. It has no set-up service,
+    // so it is refused after the scan, not taken as a device.
+    var oldReceiver = false;
     final sub = FlutterBluePlus.onScanResults.listen((list) {
       for (final r in list) {
         final adv = r.advertisementData.advName;
         final name = adv.isNotEmpty ? adv : r.device.platformName;
+        if (bluetoothName == 'SILRX' && name.startsWith('AQRX-')) {
+          oldReceiver = true;
+          continue;
+        }
         if (!bleNameMatches(name, bluetoothName)) continue;
         final address = r.device.remoteId.str;
         final old = seen[address];
@@ -118,6 +130,11 @@ class ConfigLink implements ActivationLink {
       throw const MappingException('The Bluetooth scan failed. Try again.');
     } finally {
       await sub.cancel();
+    }
+    if (oldReceiver) {
+      throw const MappingException(
+        'This Receiver has old firmware. Update it first.',
+      );
     }
     return seen.values.toList();
   }
@@ -152,7 +169,11 @@ class ConfigLink implements ActivationLink {
     NearbyDevice device,
     CreatedDevice identity,
   ) async {
-    final frame = _setFrame(identity);
+    // A-12: a retry reuses the set time of the first try for this serial.
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+    final setTime = _setTimes[identity.serialNumber] ?? now;
+    final frame = _setFrame(identity, setTime);
+    _setTimes[identity.serialNumber] = setTime;
     // A set that got no clear answer may have been saved. The next try reads
     // the unit first, and does not send the set again if it holds it (A-23).
     final unsure = _maybeSaved.contains(device.address);
@@ -175,7 +196,21 @@ class ConfigLink implements ActivationLink {
           }
         }
         _maybeSaved.add(device.address);
-        final r = await _exchange(p, device, frame, 1);
+        var r = await _exchange(p, device, frame, 1);
+        if (r.status == 'store_failed') {
+          // A-12: store_failed, then mismatch to a check: the Gateway's second
+          // chip failed. Send the same set again, with the same set time, once.
+          final check = await _exchange(p, device, configCheckFrame, 0);
+          if (check.status == 'mismatch') {
+            r = await _exchange(p, device, frame, 1);
+            if (r.status == 'store_failed') {
+              throw const MappingException(
+                'The device could not store the details again. Use Reset '
+                'Device, then send again.',
+              );
+            }
+          }
+        }
         switch (r.status) {
           case 'saved':
             if (r.fields.length < 2 ||
@@ -236,6 +271,7 @@ class ConfigLink implements ActivationLink {
       },
     );
     _maybeSaved.remove(device.address);
+    _setTimes.remove(identity.serialNumber);
     // The device restarts now and shows its new name.
     if (settle > Duration.zero) await Future<void>.delayed(settle);
   }
@@ -462,6 +498,9 @@ class ConfigLink implements ActivationLink {
       'format_error' => throw const MappingException(
         'The device did not understand the check. Tell the support team.',
       ),
+      // A-12: a Gateway or repeater holding another number is not "answered
+      // mismatch": the user is told to clear it.
+      'mismatch' => throw const DeviceMismatch(),
       _ => throw _unexpected(r),
     };
   }
@@ -502,7 +541,7 @@ class ConfigLink implements ActivationLink {
 
   /// Checks [identity] against the document's field rules, then builds `$1`.
   /// Nothing is sent when a field is wrong.
-  String _setFrame(CreatedDevice identity) {
+  String _setFrame(CreatedDevice identity, int setTime) {
     final code = _typeCode[identity.deviceType];
     final encUid = identity.encUid;
     final proof = identity.proof;
@@ -555,7 +594,7 @@ class ConfigLink implements ActivationLink {
         licStart: start,
         licEnd: end,
         flag: identity.licenceCheck,
-        setTime: DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
+        setTime: setTime,
         proof: proof,
       ),
     );
