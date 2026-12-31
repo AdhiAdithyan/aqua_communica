@@ -24,7 +24,7 @@ New AQUA COMMUNICA mobile app. Keep `../aqua_kit` cloned next to this folder: `a
 superadmin (cannot log in to the app), executive, dealer, dealer_executive, production, parent_user (customer), child_user, technician (neither app lets it in: the server gives it no customer data).
 - dealer_executive: same tabs and rights as a dealer, for the dealer's customers in their district.
 - production: Register device tab with Give Life To Device (`apk/create-device/`), Reset Device and Replace device; no manual entry, no sheet import.
-- dealer, executive: My customers tab (allocated customers: sites, devices, pump and alarm settings, family users, Receiver pump mode over Bluetooth), Alerts, Nearby, Account. The customers API is on the server (`/api/v1/customers...`); the read calls are verified against the app by the live test, the write calls are not yet. Contract in `docs/STAFF_CUSTOMERS_API.md`; `FakeStaffApi` serves it with `USE_FAKE_DATA=true`.
+- dealer, executive: My customers tab (allocated customers: sites, devices, pump and alarm settings, family users, Receiver pump mode and Wi-Fi over Bluetooth), Alerts, Nearby, Account. The customers API is on the server (`/api/v1/customers...`); the read calls are verified against the app by the live test, the write calls are not yet. Contract in `docs/STAFF_CUSTOMERS_API.md`; `FakeStaffApi` serves it with `USE_FAKE_DATA=true`.
 - customers: Tanks, Home, Alerts, Nearby, Account. Home is their own account (`GET /customers/me`): sites, devices, settings, family.
 - Permissions (`UserRole` in `lib/data/models.dart`):
   - production registers devices (`canRegisterDevices`).
