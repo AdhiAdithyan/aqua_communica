@@ -211,15 +211,15 @@ Run on a Receiver and a production phone:
 
 ## 5. Decisions the app team needs
 
-| Decision | Question | Items |
-|---|---|---|
-| D-3 | Level hidden during a run: keep, or show when not stopping | A-4 |
-| D-6 | Gateway checksum vector in app tests | A-7 (done) |
-| CD7 | Connect the real device link in the live build | APP-D1 |
-| CD8 | Delete the secret on the phone after a set | APP-C |
-| D-11 | Family member acknowledges alerts: no | A-12 (done) |
-| D-12 | Password change at first sign-in | A-13 |
-| CD1–CD8 | Configuration decisions (see DECISIONS.md) | A-items above |
+| Decision | Question                                                   | Items         |
+| -------- | ---------------------------------------------------------- | ------------- |
+| D-3      | Level hidden during a run: keep, or show when not stopping | A-4           |
+| D-6      | Gateway checksum vector in app tests                       | A-7 (done)    |
+| CD7      | Connect the real device link in the live build             | APP-D1        |
+| CD8      | Delete the secret on the phone after a set                 | APP-C         |
+| D-11     | Family member acknowledges alerts: no                      | A-12 (done)   |
+| D-12     | Password change at first sign-in                           | A-13          |
+| CD1–CD8  | Configuration decisions (see DECISIONS.md)                 | A-items above |
 
 ## 6. Done before this doc (no action)
 

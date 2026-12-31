@@ -15,13 +15,13 @@ Status updated 30-12-2026 against app `main` 98da793 (PR #216 merged; PRs #184 t
 
 Use these replies in the app. The word on the left is what the device sends.
 
-| Device reply | Meaning | What the app should do |
-|---|---|---|
-| $1,format_error# or $2,format_error# | The frame or the value is not allowed (for example an all-zero secret, a UID below the repeater range, a wrong enc_uid, a reversed licence) | Stop. Show the correct text. Do not send again with the same data. |
-| $0,busy# or $1,busy# or $2,busy# | The device is busy or cannot confirm its state | Wait about one second and try once more, then show "The device is busy. Try again." |
-| $1,store_failed# or $2,store_failed# | The device could not store or clear | Tell the user it could not be stored or cleared and to try again. |
-| $0,store_failed# (Receiver unreadable record) | The device's stored record cannot be read | Stop. Do not configure it. Say the record cannot be read and to contact support. Do not say "send again". |
-| $0,not_configured# | The device is blank | Only treat it as blank after a real check reply. |
+| Device reply                                  | Meaning                                                                                                                                     | What the app should do                                                                                    |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| $1,format_error# or $2,format_error#          | The frame or the value is not allowed (for example an all-zero secret, a UID below the repeater range, a wrong enc_uid, a reversed licence) | Stop. Show the correct text. Do not send again with the same data.                                        |
+| $0,busy# or $1,busy# or $2,busy#              | The device is busy or cannot confirm its state                                                                                              | Wait about one second and try once more, then show "The device is busy. Try again."                       |
+| $1,store_failed# or $2,store_failed#          | The device could not store or clear                                                                                                         | Tell the user it could not be stored or cleared and to try again.                                         |
+| $0,store_failed# (Receiver unreadable record) | The device's stored record cannot be read                                                                                                   | Stop. Do not configure it. Say the record cannot be read and to contact support. Do not say "send again". |
+| $0,not_configured#                            | The device is blank                                                                                                                         | Only treat it as blank after a real check reply.                                                          |
 
 ---
 

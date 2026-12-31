@@ -16,20 +16,20 @@ Note on naming: the repo's `APP.md` uses its own A-numbers (A1 to A12, A-12 to A
 
 ## Quick index
 
-| # | Priority | Item | Evidence in repo | Blocked by |
-|---|---|---|---|---|
-| A-1 | High | Assign and Replace on a site always stop with the real server | Yes (partial) | Server or device link |
-| A-2 | High | Dead or lost unit cannot be released or reset | Yes | Server decision CD2 |
-| A-3 | Medium | `device_not_cleared` text does not mention dead or lost units | Partial | Exact text not in repo |
-| A-4 | Medium | START can be blocked by a wrong phone clock | Partial | None |
-| A-5 | Medium | A switched-off site looks normal | No | Not in repo |
-| A-6 | Medium | No warning when tank is full and water still flows (`fullFlow`) | No | Firmware reply needed (proposed) |
-| A-9 | Medium | Running pump is hidden when tank reading is old | Partial | None |
-| A-11 | Medium | Wi-Fi settings over Bluetooth are missing | Yes | FIRMWARE-3 (`0x11` frame spec) |
-| A-7 | Low | 503 `pump_control_disabled` and `ble_signing_disabled` are retried | Partial | None |
-| A-8 | Low | Old text about family email and one-step transfer | Partial | Exact text not in repo |
-| A-10 | Low | "Receiver state" shows the tank level state | Partial | None |
-| A-13 | Low | Unknown warnings are shown | Yes: no change needed | None |
+| #    | Priority | Item                                                               | Evidence in repo      | Blocked by                       |
+| ---- | -------- | ------------------------------------------------------------------ | --------------------- | -------------------------------- |
+| A-1  | High     | Assign and Replace on a site always stop with the real server      | Yes (partial)         | Server or device link            |
+| A-2  | High     | Dead or lost unit cannot be released or reset                      | Yes                   | Server decision CD2              |
+| A-3  | Medium   | `device_not_cleared` text does not mention dead or lost units      | Partial               | Exact text not in repo           |
+| A-4  | Medium   | START can be blocked by a wrong phone clock                        | Partial               | None                             |
+| A-5  | Medium   | A switched-off site looks normal                                   | No                    | Not in repo                      |
+| A-6  | Medium   | No warning when tank is full and water still flows (`fullFlow`)    | No                    | Firmware reply needed (proposed) |
+| A-9  | Medium   | Running pump is hidden when tank reading is old                    | Partial               | None                             |
+| A-11 | Medium   | Wi-Fi settings over Bluetooth are missing                          | Yes                   | FIRMWARE-3 (`0x11` frame spec)   |
+| A-7  | Low      | 503 `pump_control_disabled` and `ble_signing_disabled` are retried | Partial               | None                             |
+| A-8  | Low      | Old text about family email and one-step transfer                  | Partial               | Exact text not in repo           |
+| A-10 | Low      | "Receiver state" shows the tank level state                        | Partial               | None                             |
+| A-13 | Low      | Unknown warnings are shown                                         | Yes: no change needed | None                             |
 
 Done in #227: A-12 (Gateway retry keeps the first set time) and A-14 (`AQRX-` Receiver refused as old firmware).
 
@@ -43,10 +43,10 @@ Done in #227: A-12 (Gateway retry keeps the first set time) and A-14 (`AQRX-` Re
 
 **Likely cause (to confirm against the 31-12 file):** the device link stub in the live build, not the server.
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                                   | Pros                                  | Cons                                        |
+| ------------------------------------------------------------------------ | ------------------------------------- | ------------------------------------------- |
 | Connect the real device link in the live build (APP-D1, after CD7 = yes) | Assign and Replace work on real units | Needs the Bluetooth link tested on hardware |
-| Skip the Bluetooth confirmation for assignment (P4, rejected 30-12) | Simple, no hardware needed | Rejected: a wrong unit could be assigned |
+| Skip the Bluetooth confirmation for assignment (P4, rejected 30-12)      | Simple, no hardware needed            | Rejected: a wrong unit could be assigned    |
 
 **Check.** Live assign and replace against the test server with a Receiver (blocked by SERVER-10).
 
@@ -58,11 +58,11 @@ Done in #227: A-12 (Gateway retry keeps the first set time) and A-14 (`AQRX-` Re
 
 **Example.** A unit was never cleared and still advertises `SILRX0004`. It cannot be reached over Bluetooth. The technician taps Reset. The app cannot send a clear, and it does not offer the confirmation that releases the unit, so the technician has no way forward.
 
-| Option | Pros | Cons |
-|---|---|---|
-| A. Allow reset of any unit (current server behaviour) | Technician is never stuck | A dead number is still advertised; the number can never be reused |
-| B. Refuse reset unless the unit was cleared, or the technician confirms it is dead or lost (`old_unit: "released"`) (**recommended** in `SERVER.md`) | Prevents orphan numbers | Technician must confirm; needs the confirmation screen |
-| C. *Proposed:* show the confirmation only when the clear fails | Normal path unchanged | Two code paths to test |
+| Option                                                                                                                                               | Pros                      | Cons                                                              |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ----------------------------------------------------------------- |
+| A. Allow reset of any unit (current server behaviour)                                                                                                | Technician is never stuck | A dead number is still advertised; the number can never be reused |
+| B. Refuse reset unless the unit was cleared, or the technician confirms it is dead or lost (`old_unit: "released"`) (**recommended** in `SERVER.md`) | Prevents orphan numbers   | Technician must confirm; needs the confirmation screen            |
+| C. *Proposed:* show the confirmation only when the clear fails                                                                                       | Normal path unchanged     | Two code paths to test                                            |
 
 **App work.** Show the dead-or-lost confirmation when the clear cannot reach the unit, then send `old_unit: "released"`. Test: `release-device/` returns 200 on the test server (`APP.md`, APP-G).
 
@@ -76,10 +76,10 @@ Done in #227: A-12 (Gateway retry keeps the first set time) and A-14 (`AQRX-` Re
 
 **Example.** Reset is refused with `device_not_cleared`. The text says the unit must be cleared first. A technician whose unit is dead or lost has no clear to run, so the text gives no next step.
 
-| Option | Pros | Cons |
-|---|---|---|
-| Add "If the unit is dead or lost, confirm it on the next screen." | Points to the A-2 path | Text is longer |
-| Keep the text; A-2 handles dead units | No text change | Technician still sees the clear-first wording first |
+| Option                                                            | Pros                   | Cons                                                |
+| ----------------------------------------------------------------- | ---------------------- | --------------------------------------------------- |
+| Add "If the unit is dead or lost, confirm it on the next screen." | Points to the A-2 path | Text is longer                                      |
+| Keep the text; A-2 handles dead units                             | No text change         | Technician still sees the clear-first wording first |
 
 **Check.** Widget test: the text on `device_not_cleared` names the dead-or-lost path.
 
@@ -95,11 +95,11 @@ Done in #227: A-12 (Gateway retry keeps the first set time) and A-14 (`AQRX-` Re
 
 **Example.** The phone clock is 20 minutes slow. The app compares the level reading's time with the phone clock. The reading looks old, so START is blocked with "data is old", although the tank data is fresh.
 
-| Option | Pros | Cons |
-|---|---|---|
-| Compare the server's own timestamp with the server's clock (server sends an age) | Phone clock does not matter | Server change |
-| Show a "check your phone clock" message when the age is negative or over a day | No server change | Does not fix the block itself |
-| Keep as is; document the automatic-clock requirement | No change | Technicians with wrong clocks stay blocked |
+| Option                                                                           | Pros                        | Cons                                       |
+| -------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------ |
+| Compare the server's own timestamp with the server's clock (server sends an age) | Phone clock does not matter | Server change                              |
+| Show a "check your phone clock" message when the age is negative or over a day   | No server change            | Does not fix the block itself              |
+| Keep as is; document the automatic-clock requirement                             | No change                   | Technicians with wrong clocks stay blocked |
 
 **Check.** Unit test: a phone clock 20 minutes behind does not block START when the server age is fresh.
 
@@ -111,10 +111,10 @@ Done in #227: A-12 (Gateway retry keeps the first set time) and A-14 (`AQRX-` Re
 
 **Example.** Not in repo. Expected: a site the owner has switched off shows the same as a running site.
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                            | Pros        | Cons                                            |
+| ------------------------------------------------- | ----------- | ----------------------------------------------- |
 | Show an "off" badge on the site and disable Start | Clear state | Needs the server's off flag (confirm it exists) |
-| Keep as is | No work | Users read a stopped site as healthy |
+| Keep as is                                        | No work     | Users read a stopped site as healthy            |
 
 **Check.** Confirm with the 31-12 file what "switched off" means on the server.
 
@@ -126,10 +126,10 @@ Done in #227: A-12 (Gateway retry keeps the first set time) and A-14 (`AQRX-` Re
 
 **Example.** Not in repo in full. Expected: the tank reads full, but the inlet keeps running, so water overflows and the app shows nothing.
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                                     | Pros                        | Cons                                           |
+| -------------------------------------------------------------------------- | --------------------------- | ---------------------------------------------- |
 | Show a warning when the level is full and the inlet flow is still reported | Alerts the user to overflow | Needs a flow reading from the server or device |
-| Use the existing "Tank is full" result (code 2) only | No new data | Does not cover flow with no pump run |
+| Use the existing "Tank is full" result (code 2) only                       | No new data                 | Does not cover flow with no pump run           |
 
 **Check.** Confirm with the 31-12 file where `fullFlow` comes from.
 
@@ -141,10 +141,10 @@ Done in #227: A-12 (Gateway retry keeps the first set time) and A-14 (`AQRX-` Re
 
 **Example.** Expected, not confirmed in code: the pump is running. The tank reading is 12 minutes old. The pump card hides the running state, so the user sees "no data" and no Stop button.
 
-| Option | Pros | Cons |
-|---|---|---|
-| Always show a running pump, with the data age, and keep Stop available | User can stop a running pump | Card shows more while data is old |
-| Keep hiding when data is old | Simpler screen | Running pump cannot be stopped from the card |
+| Option                                                                 | Pros                         | Cons                                         |
+| ---------------------------------------------------------------------- | ---------------------------- | -------------------------------------------- |
+| Always show a running pump, with the data age, and keep Stop available | User can stop a running pump | Card shows more while data is old            |
+| Keep hiding when data is old                                           | Simpler screen               | Running pump cannot be stopped from the card |
 
 **Check.** Widget test: a running pump with an old reading shows Stop.
 
@@ -159,10 +159,10 @@ Done in #227: A-12 (Gateway retry keeps the first set time) and A-14 (`AQRX-` Re
 
 **Example.** A technician needs to put a Receiver on the customer's Wi-Fi. The app has no screen for it, so the Receiver stays offline.
 
-| Option | Pros | Cons |
-|---|---|---|
-| Build the Wi-Fi screen after the `0x11` frame spec arrives (FIRMWARE-3) | Matches firmware exactly | Blocked until firmware sends the spec |
-| Build it now on the frame layout of `0x10` and test with a bench unit | Early progress | Risk of a wrong frame; not allowed without the spec |
+| Option                                                                  | Pros                     | Cons                                                |
+| ----------------------------------------------------------------------- | ------------------------ | --------------------------------------------------- |
+| Build the Wi-Fi screen after the `0x11` frame spec arrives (FIRMWARE-3) | Matches firmware exactly | Blocked until firmware sends the spec               |
+| Build it now on the frame layout of `0x10` and test with a bench unit   | Early progress           | Risk of a wrong frame; not allowed without the spec |
 
 **Check.** Bench write of `0x11`, then read back the network status.
 
@@ -174,10 +174,10 @@ Done in #227: A-12 (Gateway retry keeps the first set time) and A-14 (`AQRX-` Re
 
 **Example.** The server has pump control switched off (`pump_control_disabled`, 503). The HTTP retry layer retries a 503 on a pump command (1 s, then 3 s, Idempotency-Key request). The user waits about 4 s, then sees the error. The wait gives nothing.
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                              | Pros              | Cons                     |
+| --------------------------------------------------- | ----------------- | ------------------------ |
 | Do not retry these two codes; show the text at once | Immediate message | Must match codes exactly |
-| Keep retrying | No change | Waits without a result |
+| Keep retrying                                       | No change         | Waits without a result   |
 
 **Check.** Unit test: a 503 with `pump_control_disabled` is not retried.
 
@@ -189,8 +189,8 @@ Done in #227: A-12 (Gateway retry keeps the first set time) and A-14 (`AQRX-` Re
 
 **Example.** Not in repo in full. Expected: a family-member screen tells the user the email sends a password, and the transfer dialog describes a single step.
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                       | Pros                  | Cons                                        |
+| -------------------------------------------- | --------------------- | ------------------------------------------- |
 | Update the text to the OTP and two-step flow | Matches the live flow | Needs the exact strings from the 31-12 file |
 
 **Check.** Grep the app for the old wording; no match after the change.
@@ -203,10 +203,10 @@ Done in #227: A-12 (Gateway retry keeps the first set time) and A-14 (`AQRX-` Re
 
 **Example.** The Receiver is online and the pump is stopped. The "Receiver state" line shows "Tank low", which is the tank level, not the Receiver's state.
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                              | Pros                      | Cons                                           |
+| ------------------------------------------------------------------- | ------------------------- | ---------------------------------------------- |
 | Show the Receiver's own state (online, pump state) under that label | Label matches the content | Needs the Receiver state field from the server |
-| Rename the label to "Tank state" | No data change | Label change in the wireframes |
+| Rename the label to "Tank state"                                    | No data change            | Label change in the wireframes                 |
 
 **Check.** Widget test: the label content matches the field name.
 
@@ -222,9 +222,9 @@ Done in #227: A-12 (Gateway retry keeps the first set time) and A-14 (`AQRX-` Re
 
 ## Open decisions to record
 
-| # | Decision | Options | Status |
-|---|---|---|---|
-| A-2 | Dead or lost reset | A, B (recommended), C | Server team (CD2) |
-| A-1 | Live device link | Connect now, or after CD7 | Open |
-| A-6 | `fullFlow` source | Firmware flow reading, or existing code 2 | Open |
-| A-11 | Wi-Fi screen | Wait for FIRMWARE-3, or build on `0x10` | Wait recommended |
+| #    | Decision           | Options                                   | Status            |
+| ---- | ------------------ | ----------------------------------------- | ----------------- |
+| A-2  | Dead or lost reset | A, B (recommended), C                     | Server team (CD2) |
+| A-1  | Live device link   | Connect now, or after CD7                 | Open              |
+| A-6  | `fullFlow` source  | Firmware flow reading, or existing code 2 | Open              |
+| A-11 | Wi-Fi screen       | Wait for FIRMWARE-3, or build on `0x10`   | Wait recommended  |
